@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Opponent Puzzle</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Same scoreboard look as Shorts Mode: a 1080×1920 stage scaled to fit the screen */
+:root{--bg:#0e1013;--panel:#171a1e;--line:#2a2e34;--ink:#f5f3ec;--mute:#9a9fa6;--acc:#f0a04b}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:15px/1.45 Barlow,system-ui,sans-serif}
+#app{display:grid;grid-template-columns:360px minmax(0,1fr);height:100dvh}
+#panel{overflow:auto;border-right:1px solid var(--line);background:var(--panel);padding:18px 18px 40px}
+#panel h1{font:700 30px/1.05 "Barlow Condensed",sans-serif;margin:0 0 4px}
+#panel .lede{color:var(--mute);margin:0 0 14px;font-size:14px}
+#panel h2{font:600 13px Barlow,sans-serif;text-transform:uppercase;letter-spacing:.08em;color:var(--mute);margin:20px 0 8px}
+label{display:block;font-size:13px;color:var(--mute);margin:10px 0 3px}
+label.chk{display:flex;gap:8px;align-items:center;color:var(--ink);font-size:14px;min-height:32px;margin:6px 0 0}
+select,input[type=text],button{font:inherit;font-size:15px;min-height:40px;border-radius:6px;border:1px solid var(--line);background:#0f1215;color:var(--ink);padding:0 10px;width:100%}
+button{cursor:pointer;width:auto;font-weight:600}
+button:hover{border-color:#4a5058}
+select:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:1px}
+.row2{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+.row2b{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.seg{display:flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.seg button{flex:1;border:0;border-radius:0;min-height:38px;font-weight:500;padding:0 6px;background:transparent}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.btns button.primary{background:var(--acc);color:#1a1205;border-color:var(--acc)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.chips button{min-height:32px;font-size:13px;font-weight:500;border-radius:16px;padding:0 11px}
+.chips button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.note{margin:0 0 6px;font-size:14px}
+.ok{color:#7fd495}.warn{color:var(--acc)}.sub{color:var(--mute);font-size:13px}
+table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+td,th{padding:4px 2px;border-bottom:1px solid var(--line);text-align:right}
+th{color:var(--mute);font-weight:500}
+td:first-child,th:first-child{text-align:left}
+tr.in td{color:var(--acc);font-weight:600}
+.hint{color:var(--mute);font-size:13px;margin:10px 0 0}
+[hidden]{display:none!important}
+#view{position:relative;display:grid;place-items:center;overflow:hidden;padding:16px}
+#frame{position:relative;overflow:hidden;border-radius:14px;box-shadow:0 20px 50px -20px #000}
+#stage{position:absolute;left:0;top:0;width:1080px;height:1920px;transform-origin:0 0;overflow:hidden;background:var(--bg)}
+body.rec #app{grid-template-columns:1fr}
+body.rec #panel{display:none}
+body.rec #view{padding:0;cursor:pointer}
+body.rec #frame{border-radius:0;box-shadow:none}
+#tapper{position:absolute;inset:0;display:grid;place-content:center;background:#000b;z-index:5;font:700 34px "Barlow Condensed",sans-serif;text-align:center;padding:20px}
+#tapper small{display:block;font:500 16px Barlow,sans-serif;color:#cfd2d6;margin-top:8px}
+#endbar{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);display:flex;gap:8px;z-index:20}
+#endbar button{background:#000c;border-color:#555}
+
+/* ---- stage: keep clear of the Shorts caption (below 1560) and buttons (right edge) ---- */
+.bg{position:absolute;inset:0;background:radial-gradient(900px 700px at 0% 15%,#f0a04b22,transparent 70%),linear-gradient(#0e1013,#0b0c0e);transition:background .4s}
+.abs{position:absolute;left:80px;right:140px;text-align:center}
+.pill{top:130px}
+.pill span{display:inline-block;font:700 30px "Barlow Condensed",sans-serif;letter-spacing:.12em;text-transform:uppercase;padding:8px 22px;border-radius:40px;background:#ffffff14;border:2px solid #ffffff26}
+.hook{top:205px;font:800 86px/1 "Barlow Condensed",sans-serif;text-wrap:balance;text-shadow:0 4px 24px #0009}
+.kicker{top:400px;font:600 40px/1.15 Barlow,sans-serif;color:var(--acc)}
+.rows{top:495px;display:flex;flex-direction:column;gap:14px;text-align:left}
+.r{display:grid;grid-template-columns:84px 140px minmax(0,1fr) 190px;align-items:center;gap:14px;height:158px;padding:0 24px 0 20px;border-radius:24px;background:#ffffff10;border:2px solid #ffffff1f}
+.rows.three{top:520px;gap:22px}
+.rows.three .r{height:240px;grid-template-columns:84px 200px minmax(0,1fr) 190px}
+.rk{font:800 58px "Barlow Condensed",sans-serif;color:var(--mute)}
+.lg{display:grid;place-items:center;height:136px}
+.lg img{max-width:130px;max-height:130px;filter:drop-shadow(0 6px 10px #0008)}
+.rows.three .lg{height:200px}
+.rows.three .lg img{max-width:190px;max-height:190px}
+.nm{font:700 52px/1 "Barlow Condensed",sans-serif;overflow-wrap:anywhere}
+.val{text-align:right;font:800 84px/.95 "Barlow Condensed",sans-serif}
+.val small{display:block;font:700 28px "Barlow Condensed",sans-serif;letter-spacing:.1em;color:var(--mute)}
+.val em{display:block;font:500 26px Barlow,sans-serif;font-style:normal;color:#d8d4ca;margin-top:4px}
+.q{font:800 76px "Barlow Condensed",sans-serif;color:#ffffff55;grid-column:2;text-align:center;display:none}
+.r.off{background:#ffffff08}
+.r.off .lg,.r.off .nm,.r.off .val{visibility:hidden;position:absolute}
+.r.off .q{display:block}
+.r.anim{animation:pop .35s ease-out}
+@keyframes pop{from{transform:scale(.94);opacity:0}to{transform:none;opacity:1}}
+.disc{display:grid;place-items:center;width:120px;height:120px;border-radius:50%;background:var(--c);border:6px solid var(--c2);font:800 44px "Barlow Condensed",sans-serif;color:#fff;text-shadow:0 2px 4px #000a}
+.ans{top:1366px;height:186px;display:flex;align-items:center;justify-content:center;gap:30px}
+.ans .big{font:800 150px/1 "Barlow Condensed",sans-serif;color:var(--acc)}
+.ans .wait{font:700 58px "Barlow Condensed",sans-serif;color:#e6e2d8}
+.ans img{max-width:180px;max-height:180px;filter:drop-shadow(0 8px 14px #000a)}
+.ans.anim img,.ans.anim .disc{animation:pop .35s ease-out}
+.ans .who{text-align:left;font:800 86px/.95 "Barlow Condensed",sans-serif}
+.ans .who small{display:block;font:600 34px Barlow,sans-serif;color:#e6e2d8;margin-top:10px}
+@media(max-width:760px){
+  #app{grid-template-columns:minmax(0,1fr);height:auto}
+  #panel{border-right:0;border-top:1px solid var(--line);order:2}
+  #view{height:78dvh}
+  body.rec #view{height:100dvh}
+}
+@media(prefers-reduced-motion:reduce){.r.anim,.ans.anim img,.ans.anim .disc{animation:none}}
+</style>
+</head>
+<body>
+<div id="app">
+  <aside id="panel">
+    <h1>Opponent Puzzle</h1>
+    <p class="lede">Name the team from who it has played. Set it up, press Record mode, start your screen recording, then tap the screen.</p>
+
+    <label for="team">Answer team</label>
+    <div class="row2"><select id="team" disabled></select><button id="rand">Random</button></div>
+    <label>Clues are</label>
+    <div class="seg" id="cat"><button data-v="played">Most played</button><button data-v="wins">Most wins</button><button data-v="losses">Most losses</button></div>
+    <label>How many</label>
+    <div class="seg" id="n"><button data-v="5">5 (easier)</button><button data-v="3">3 (harder)</button></div>
+    <label for="from">Games from</label>
+    <select id="from">
+      <option value="1869">All time (since 1869)</option>
+      <option value="1936">1936 on (AP poll era)</option>
+      <option value="1978">1978 on (FBS split)</option>
+      <option value="2000">2000 on</option>
+    </select>
+    <label class="chk"><input type="checkbox" id="fbs"> Only current top-division opponents</label>
+
+    <h2>Answer check</h2>
+    <div id="check" class="note sub">Loading games…</div>
+    <div id="ties"></div>
+    <div class="btns"><button class="primary" id="rec">Record mode</button><button id="play">Preview</button></div>
+
+    <h2>Video</h2>
+    <label for="hook">Headline</label><input id="hook" type="text" value="Name the college football team">
+    <label for="end">Closing line</label><input id="end" type="text" value="Comment your guess 👇">
+    <div class="row2b">
+      <div><label for="spd">Seconds per clue</label><select id="spd"><option>3</option><option selected>4</option><option>5</option></select></div>
+      <div><label for="cd">Guess countdown</label><select id="cd"><option selected>3</option><option>5</option></select></div>
+    </div>
+    <label class="chk"><input type="checkbox" id="names" checked> Show opponent names</label>
+    <label class="chk"><input type="checkbox" id="recs" checked> Show records</label>
+
+    <h2>Top 10</h2>
+    <table id="top10"></table>
+    <p class="hint">Counts come from the game file behind the college football sim. Games count as played, vacated wins included.</p>
+  </aside>
+
+  <main id="view">
+    <div id="frame">
+      <div id="stage">
+        <div class="bg" id="bg"></div>
+        <div class="abs pill"><span id="sSpan"></span></div>
+        <div class="abs hook" id="sHook"></div>
+        <div class="abs kicker" id="sKick"></div>
+        <div class="abs rows" id="rows"></div>
+        <div class="abs ans" id="ans"></div>
+      </div>
+      <div id="tapper" hidden>Tap to play<small>Start your screen recording first</small></div>
+    </div>
+  </main>
+</div>
+<div id="endbar" hidden><button id="again">Replay</button><button id="exitRec">Exit record mode</button></div>
+
+<script>
+'use strict';
+const SIM='https://zachzc3.github.io/cfb-cross-era-sim/';
+const ESPN='https://a.espncdn.com/i/teamlogos/ncaa/';
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const st={team:'130',cat:'played',n:5,from:1869,fbs:false,pick:[]};
+const CAT={played:{unit:'games',kick:n=>`by its ${n} most-played opponents`},wins:{unit:'wins',kick:n=>`by the ${n} teams it has beaten the most`},losses:{unit:'losses',kick:n=>`by the ${n} teams that have beaten it the most`}};
+let T=null,GAMES=null,CUR=[],curSet=new Set(),clues=[],timers=[];
+const cache={};
+
+/* ---------- data ---------- */
+const name=id=>(T[id]||['?'])[0];
+function records(){
+  const key=st.from+'|'+st.fbs;
+  if(cache[key])return cache[key];
+  const R={};
+  const add=(me,op,mine,theirs)=>{
+    if(st.fbs&&!curSet.has(op))return;
+    const m=R[me]||(R[me]={});
+    const r=m[op]||(m[op]=[0,0,0]);
+    r[mine>theirs?0:mine<theirs?1:2]++;
+  };
+  for(const g of GAMES){
+    if(g[0]<st.from||g[4]==null||g[5]==null)continue;
+    const a=String(g[2]),b=String(g[3]);
+    add(a,b,g[4],g[5]);add(b,a,g[5],g[4]);
+  }
+  return cache[key]=R;
+}
+const val=r=>!r?0:st.cat==='wins'?r[0]:st.cat==='losses'?r[1]:r[0]+r[1]+r[2];
+function ranking(team){
+  const m=records()[team]||{};
+  return Object.keys(m).map(id=>({id,r:m[id],v:val(m[id]),g:m[id][0]+m[id][1]+m[id][2]}))
+    .filter(o=>o.v>0).sort((a,b)=>b.v-a.v||b.g-a.g||name(a.id).localeCompare(name(b.id)));
+}
+
+/* ---------- puzzle ---------- */
+function compute(){
+  const list=ranking(st.team),n=st.n;
+  let tie=null,top=list.slice(0,n);
+  if(list.length>n&&list[n].v===list[n-1].v){
+    const v=list[n-1].v,above=list.filter(o=>o.v>v),group=list.filter(o=>o.v===v),spots=n-above.length;
+    st.pick=st.pick.filter(id=>group.some(o=>o.id===id)).slice(-spots);
+    for(const o of group){if(st.pick.length>=spots)break;if(!st.pick.includes(o.id))st.pick.push(o.id)}
+    top=above.concat(group.filter(o=>st.pick.includes(o.id)));
+    tie={v,group,spots};
+  }
+  clues=top;
+  return{list,tie};
+}
+function lookalikes(){
+  const S=new Set(clues.map(o=>o.id)),R=records(),fits=[];
+  let close=null,best=0;
+  for(const u of CUR){
+    if(u===st.team)continue;
+    const m=R[u]||{};
+    let min=Infinity,max=0;
+    for(const id of S)min=Math.min(min,val(m[id]));
+    for(const id in m)if(!S.has(id))max=Math.max(max,val(m[id]));
+    if(min>0&&min>=max){fits.push(u);continue}
+    const shared=ranking(u).slice(0,st.n).filter(o=>S.has(o.id)).length;
+    if(shared>best){best=shared;close=u}
+  }
+  return{fits,close,best};
+}
+
+/* ---------- drawing ---------- */
+const initials=id=>name(id).split(/[\s-]+/).map(w=>w[0]).join('').slice(0,3).toUpperCase();
+const logo=id=>`<img alt="" data-id="${esc(id)}" data-step="0" src="${ESPN}500-dark/${encodeURIComponent(id)}.png">`;
+document.addEventListener('error',e=>{
+  const i=e.target;
+  if(i.tagName!=='IMG'||!i.dataset.id)return;
+  const id=i.dataset.id;
+  if(i.dataset.step==='0'){i.dataset.step='1';i.src=ESPN+'500/'+encodeURIComponent(id)+'.png';return}
+  if(i.dataset.step==='1'){i.dataset.step='2';i.src=SIM+'logos/'+encodeURIComponent(id)+'.png';return}
+  const t=T[id]||[],d=document.createElement('div');
+  d.className='disc';d.style.setProperty('--c','#'+(t[1]||'555555'));d.style.setProperty('--c2','#'+(t[2]||'cccccc'));
+  d.textContent=initials(id);i.replaceWith(d);
+},true);
+
+function record(r){return r[2]?`${r[0]}-${r[1]}-${r[2]}`:`${r[0]}-${r[1]}`}
+function build(){
+  const N=clues.length,unit=CAT[st.cat].unit;
+  $('sSpan').textContent='College football · '+(st.from===1869?'all time':'since '+st.from);
+  $('sHook').textContent=$('hook').value;
+  $('sKick').textContent=CAT[st.cat].kick(N);
+  $('rows').className='abs rows'+(st.n===3?' three':'');
+  // top row is the last-ranked clue, bottom row is #1
+  $('rows').innerHTML=clues.map((o,i)=>({o,rank:i+1})).reverse().map(({o,rank})=>
+    `<div class="r off"><div class="rk">#${rank}</div><div class="q">?</div><div class="lg">${logo(o.id)}</div>`+
+    `<div class="nm">${$('names').checked?esc(name(o.id)):''}</div>`+
+    `<div class="val">${o.v}<small>${unit.toUpperCase()}</small>${$('recs').checked?`<em>${record(o.r)}</em>`:''}</div></div>`).join('');
+}
+function reveal(count,live){[...$('rows').children].forEach((el,i)=>{el.classList.toggle('anim',!!live&&el.classList.contains('off')&&i<count);el.classList.toggle('off',i>=count)})}
+function answer(mode,left,live){
+  const a=$('ans'),bg=$('bg');
+  a.classList.toggle('anim',!!live);
+  bg.style.background='';
+  if(mode==='shown'){
+    a.innerHTML=`${logo(st.team)}<div class="who">${esc(name(st.team))}<small>${esc($('end').value)}</small></div>`;
+    const c=(T[st.team]||[])[1];
+    if(c)bg.style.background=`radial-gradient(1100px 800px at 50% 80%,#${c}cc,transparent 70%),linear-gradient(#0e1013,#0b0c0e)`;
+  }else if(mode==='count')a.innerHTML=`<div class="wait">Your guess?</div><div class="big">${left}</div>`;
+  else a.innerHTML='<div class="wait">Who is it?</div>';
+}
+function stop(){timers.forEach(clearTimeout);timers=[]}
+const later=(ms,fn)=>timers.push(setTimeout(fn,ms));
+function showFinal(){stop();reveal(clues.length);answer('shown')}
+function showStart(){stop();reveal(0);answer('hidden')}
+function play(){
+  if(!clues.length)return;
+  stop();answer('hidden');
+  const spd=+$('spd').value*1000,cd=+$('cd').value,N=clues.length;
+  reveal(0);reveal(1,true);                    // first clue is on screen at 0.0s
+  for(let i=2;i<=N;i++)later((i-1)*spd,()=>reveal(i,true));
+  for(let c=cd;c>=1;c--)later(N*spd+(cd-c)*1000,()=>answer('count',c));
+  later(N*spd+cd*1000,()=>answer('shown',0,true));
+  later(N*spd+cd*1000+3000,()=>{timers=[];if(document.body.classList.contains('rec'))$('endbar').hidden=false});
+}
+
+/* ---------- panel ---------- */
+function update(){
+  if(!GAMES)return;
+  const{list,tie}=compute(),{fits,close,best}=lookalikes(),unit=CAT[st.cat].unit;
+  let h=fits.length
+    ?`<p class="note warn">⚠ Also fits: ${fits.map(id=>esc(name(id))).join(', ')}. Viewers could argue for ${fits.length>1?'them':'it'}.</p>`
+    :`<p class="note ok">✓ Only ${esc(name(st.team))} has these as its top ${clues.length}.</p>`;
+  if(close&&best)h+=`<p class="note sub">Closest lookalike: ${esc(name(close))} shares ${best} of ${clues.length}.</p>`;
+  if(clues.length<st.n)h+=`<p class="note warn">⚠ Only ${clues.length} opponents qualify with these settings.</p>`;
+  $('check').className='';$('check').innerHTML=h;
+  $('ties').innerHTML=tie?`<p class="note warn">⚠ ${tie.group.length} teams are tied at ${tie.v} ${unit}. Pick ${tie.spots}:</p><div class="chips">${tie.group.map(o=>`<button type="button" data-id="${esc(o.id)}" aria-pressed="${st.pick.includes(o.id)}">${esc(name(o.id))}</button>`).join('')}</div>`:'';
+  const shown=new Set(clues.map(o=>o.id));
+  $('top10').innerHTML='<tr><th>Opponent</th><th>Games</th><th>W-L-T</th></tr>'+list.slice(0,10).map(o=>`<tr class="${shown.has(o.id)?'in':''}"><td>${esc(name(o.id))}</td><td>${o.g}</td><td>${o.r.join('-')}</td></tr>`).join('');
+  build();showFinal();
+  history.replaceState(null,'',`#team=${st.team}&cat=${st.cat}&n=${st.n}&from=${st.from}&fbs=${st.fbs?1:0}`);
+}
+function press(){
+  for(const k of['cat','n'])for(const b of $(k).children)b.setAttribute('aria-pressed',String(b.dataset.v===String(st[k])));
+}
+for(const k of['cat','n'])$(k).onclick=e=>{const b=e.target.closest('button');if(!b)return;st[k]=k==='n'?+b.dataset.v:b.dataset.v;st.pick=[];press();update()};
+$('team').onchange=()=>{st.team=$('team').value;st.pick=[];update()};
+$('rand').onclick=()=>{if(!CUR.length)return;let t;do t=CUR[Math.floor(Math.random()*CUR.length)];while(t===st.team);st.team=$('team').value=t;st.pick=[];update()};
+$('from').onchange=()=>{st.from=+$('from').value;st.pick=[];update()};
+$('fbs').onchange=()=>{st.fbs=$('fbs').checked;st.pick=[];update()};
+$('ties').onclick=e=>{const b=e.target.closest('button');if(!b)return;const id=b.dataset.id;st.pick=st.pick.filter(x=>x!==id).concat(id);update()};
+for(const k of['hook','end','names','recs'])$(k).oninput=()=>{if(!GAMES)return;build();showFinal()};
+$('play').onclick=()=>{play();if(matchMedia('(max-width:760px)').matches)$('view').scrollIntoView()};
+
+/* ---------- scaling + record mode ---------- */
+function fit(){
+  const v=$('view'),cs=getComputedStyle(v),
+    pw=v.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight),
+    ph=v.clientHeight-parseFloat(cs.paddingTop)-parseFloat(cs.paddingBottom),
+    k=Math.max(.05,Math.min(pw/1080,ph/1920));
+  $('stage').style.transform=`scale(${k})`;
+  $('frame').style.width=1080*k+'px';$('frame').style.height=1920*k+'px';
+}
+new ResizeObserver(fit).observe($('view'));addEventListener('resize',fit);
+function enterRec(){
+  if(!GAMES)return;
+  document.body.classList.add('rec');$('tapper').hidden=false;$('endbar').hidden=true;showStart();scrollTo(0,0);
+  if(document.documentElement.requestFullscreen&&matchMedia('(pointer:fine)').matches)document.documentElement.requestFullscreen().catch(()=>{});
+  setTimeout(fit,50);
+}
+function exitRec(){
+  document.body.classList.remove('rec');$('tapper').hidden=true;$('endbar').hidden=true;showFinal();
+  if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});
+  setTimeout(fit,50);
+}
+$('rec').onclick=enterRec;
+$('view').addEventListener('click',()=>{
+  if(!document.body.classList.contains('rec'))return;
+  if(!$('tapper').hidden){$('tapper').hidden=true;stop();later(700,play);return}
+  if(!timers.length)$('endbar').hidden=!$('endbar').hidden;
+});
+$('again').onclick=()=>{$('endbar').hidden=true;$('tapper').hidden=false;showStart()};
+$('exitRec').onclick=exitRec;
+addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&document.body.classList.contains('rec'))exitRec();
+  else if(e.key===' '&&e.target===document.body){e.preventDefault();$('tapper').hidden=true;play()}
+});
+
+/* ---------- start ---------- */
+(async()=>{
+  try{
+    const res=await fetch(SIM+'history.json');
+    if(!res.ok)throw new Error(res.status);
+    const d=await res.json();
+    T=d.teams;GAMES=d.games;
+  }catch(e){
+    $('check').className='note warn';$('check').textContent='Could not load the game file ('+e.message+'). Refresh to try again.';return;
+  }
+  // "current" = top-division teams with a real schedule in the latest full season
+  const bySeason={};
+  for(const g of GAMES)bySeason[g[0]]=(bySeason[g[0]]||0)+1;
+  const last=Math.max(...Object.keys(bySeason).map(Number).filter(y=>bySeason[y]>=500));
+  const played={};
+  for(const g of GAMES)if(g[0]===last)for(const t of[String(g[2]),String(g[3])])played[t]=(played[t]||0)+1;
+  CUR=Object.keys(played).filter(t=>played[t]>=8&&T[t]&&T[t][4]===1).sort((a,b)=>name(a).localeCompare(name(b)));
+  curSet=new Set(CUR);
+  const q=new URLSearchParams(location.hash.slice(1));
+  if(curSet.has(q.get('team')))st.team=q.get('team');
+  if(CAT[q.get('cat')])st.cat=q.get('cat');
+  if(q.get('n')==='3')st.n=3;
+  if(['1869','1936','1978','2000'].includes(q.get('from')))st.from=+q.get('from');
+  st.fbs=q.get('fbs')==='1';
+  $('team').innerHTML=CUR.map(t=>`<option value="${esc(t)}">${esc(name(t))}</option>`).join('');
+  $('team').disabled=false;$('team').value=st.team;$('from').value=String(st.from);$('fbs').checked=st.fbs;
+  press();update();
+})();
+press();fit();
+</script>
+</body>
+</html>

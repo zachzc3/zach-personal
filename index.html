@@ -73,11 +73,14 @@ footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px}
 {
 const U='https://zachzc3.github.io/',G='https://github.com/zachzc3/';
 const CATS=[
- {id:'rambles',name:'Rambles',blurb:'Ideas and voice notes, sorted. These are private Claude pages, so they open only when signed in to Claude.'},
+ {id:'rambles',name:'Rambles',blurb:'My rambles, transcribed and sorted. These open only for me: the Drive files need my Google sign-in and the boards need my Claude sign-in.'},
  {id:'fitness',name:'Fitness',blurb:'Training at my gym.'},
  {id:'youtube',name:'YouTube',blurb:'Tools for making and checking videos.'}
 ];
 const SITES=[
+ {cat:'rambles',sym:'Rf',name:'Rambles folder',href:'https://drive.google.com/drive/folders/1LY0iEJE8wD9a9mN6hVE5jX4C7AqRdSAj',tag:'Google Drive',d:'Everything in one place: the raw transcripts plus the summaries and ideas built from them.'},
+ {cat:'rambles',sym:'Rs',name:'Ramble summaries',href:'https://docs.google.com/document/d/15gwAW2fxojzkEbecP-rIa8o6DpjryonBJXxFqq49IAU/edit',tag:'Google Doc',d:'A summary of each ramble.'},
+ {cat:'rambles',sym:'Ra',name:'Ramble ideas & actions',href:'https://docs.google.com/spreadsheets/d/1_NkhrrcGrlAS3M5OFvWn_Pljr4MvmA17Xd0Ml-LvRkQ/edit',tag:'Google Sheet',d:'The ideas and to-dos pulled out of the rambles, in one sheet.'},
  {cat:'rambles',sym:'Ri',name:'Ramble Idea Board',href:'https://claude.ai/artifact/77WzuSDVAX3SumjbMhebZd',tag:'Private Claude page',d:'My rambles turned into an idea board.'},
  {cat:'rambles',sym:'Rr',name:'Ramble Register',href:'https://claude.ai/artifact/R67MowCj966zciJZ3DWkuh',tag:'Private Claude page',d:'The running register of rambles.'},
  {cat:'fitness',sym:'Sl',name:'SETLOG',repo:'SETLOG',path:'Workout_Tracker.html',d:'Phone-friendly workout logger built around one gym: exercise drawings, a muscle map, a rest timer, last-time numbers, PR badges and weekly progress charts.'},

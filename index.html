@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Zach Personal</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Same family as the public hub (zachzc3.github.io): element tiles up top, one band per section below. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#101216);--ink:light-dark(#121418,#eef0f4);--mute:light-dark(#5a6070,#a3a9b6);--line:light-dark(#e3e5ea,#262a33);--card:light-dark(#f6f7f9,#181b21);
+--rambles:light-dark(#5b4a9e,#a593f0);--fitness:light-dark(#0f7a6c,#3cc7b2);--youtube:light-dark(#c4262e,#f05a5f)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+a{color:inherit}
+a:focus-visible{outline:3px solid var(--rambles);outline-offset:2px}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font:800 clamp(34px,5vw,52px)/1.05 Archivo,system-ui,sans-serif;letter-spacing:-.02em;margin:0}
+.lede{margin:10px 0 0;color:var(--mute);max-width:60ch}
+.table{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:28px}
+.el{display:flex;flex-direction:column;justify-content:space-between;aspect-ratio:1/1;min-height:140px;padding:12px 14px;border-radius:12px;background:var(--c);color:#fff;text-decoration:none;transition:transform .15s ease,box-shadow .15s ease}
+.el:hover{transform:translateY(-3px);box-shadow:0 10px 20px -12px var(--c)}
+.el .n{font:600 13px Inter,sans-serif;opacity:.85}
+.el .sym{font:800 clamp(40px,5vw,56px)/1 Archivo,sans-serif;letter-spacing:-.03em}
+.el .nm{font:600 14px/1.25 Inter,sans-serif}
+@media(prefers-color-scheme:dark){.el{color:#0c0e12}}
+.legend{display:flex;flex-wrap:wrap;gap:8px 20px;margin-top:16px;font-size:14px;color:var(--mute)}
+.legend a{display:inline-flex;align-items:center;gap:8px;text-decoration:none;min-height:32px}
+.legend a:hover{color:var(--ink)}
+.legend i{width:14px;height:14px;border-radius:4px;background:var(--c)}
+section.cat{border-top:1px solid var(--line)}
+.cat .wrap{display:grid;grid-template-columns:minmax(0,260px) minmax(0,1fr);gap:24px 48px}
+.cat h2{font:800 clamp(26px,3vw,34px)/1.05 Archivo,sans-serif;letter-spacing:-.02em;margin:0;color:var(--c)}
+.cat .count{margin:8px 0 0;color:var(--mute);font-size:15px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px}
+.card{display:flex;flex-direction:column;gap:8px;padding:18px 18px 14px;border-radius:12px;background:var(--card);border:1px solid var(--line)}
+.card h3{margin:0;font:700 19px/1.2 Archivo,sans-serif;display:flex;align-items:center;gap:10px}
+.card h3 b{display:inline-grid;place-items:center;width:34px;height:34px;border-radius:8px;background:var(--c);color:var(--bg);font:800 15px Archivo,sans-serif;flex:none}
+.card p{margin:0;color:var(--mute);font-size:15px;flex:1}
+.links{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;font-size:14px;margin-top:4px}
+.go{font-weight:600;color:var(--c);text-decoration:none;min-height:36px;display:inline-flex;align-items:center}
+.go:hover{text-decoration:underline}
+.src{color:var(--mute);text-decoration:none}
+.src:hover{color:var(--ink)}
+.tag{margin-left:auto;color:var(--mute);font-size:13px;white-space:nowrap}
+footer{border-top:1px solid var(--line);color:var(--mute);font-size:14px}
+footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px}
+@media(max-width:720px){.cat .wrap{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.table{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.el{min-height:0;padding:10px}.el .nm{font-size:13px}.el .sym{font-size:34px}}
+@media(max-width:380px){.table{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(prefers-reduced-motion:reduce){.el{transition:none}.el:hover{transform:none}}
+</style>
+</head>
+<body>
+<header class="band">
+  <div class="wrap">
+    <h1>Zach Personal</h1>
+    <p class="lede">My own corner: rambles, training and the YouTube channel. Tap a tile to open it.</p>
+    <nav class="table" id="table" aria-label="All personal sites"></nav>
+    <div class="legend" id="legend"></div>
+  </div>
+</header>
+<main id="cats"></main>
+<footer class="band">
+  <div class="wrap">
+    <span>Personal page. The public projects are at <a href="https://zachzc3.github.io/" target="_blank" rel="noopener">zachzc3.github.io</a>.</span>
+  </div>
+</footer>
+<script>
+{
+const U='https://zachzc3.github.io/',G='https://github.com/zachzc3/';
+const CATS=[
+ {id:'rambles',name:'Rambles',blurb:'Ideas and voice notes, sorted. These are private Claude pages, so they open only when signed in to Claude.'},
+ {id:'fitness',name:'Fitness',blurb:'Training at my gym.'},
+ {id:'youtube',name:'YouTube',blurb:'Tools for making and checking videos.'}
+];
+const SITES=[
+ {cat:'rambles',sym:'Ri',name:'Ramble Idea Board',href:'https://claude.ai/artifact/77WzuSDVAX3SumjbMhebZd',tag:'Private Claude page',d:'My rambles turned into an idea board.'},
+ {cat:'rambles',sym:'Rr',name:'Ramble Register',href:'https://claude.ai/artifact/R67MowCj966zciJZ3DWkuh',tag:'Private Claude page',d:'The running register of rambles.'},
+ {cat:'fitness',sym:'Sl',name:'SETLOG',repo:'SETLOG',path:'Workout_Tracker.html',d:'Phone-friendly workout logger built around one gym: exercise drawings, a muscle map, a rest timer, last-time numbers, PR badges and weekly progress charts.'},
+ {cat:'youtube',sym:'Cs',name:'Channel Stats',repo:'channel-stats',src:'zachzc3.github.io/tree/main/channel-stats',d:'Drop in a YouTube Studio export and compare video formats against hook, retention and subscriber benchmarks.'},
+ {cat:'youtube',sym:'Sh',name:'Shorts Mode',repo:'shorts',src:'zachzc3.github.io/tree/main/shorts',d:'A vertical 9:16 view of the NFL, college football, NBA and MLB cross-era sims, made to screen-record into a YouTube Short.'}
+];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const url=s=>s.href||U+s.repo+'/'+(s.path||'');
+const col=c=>`--c:var(--${c})`;
+let n=0;
+const ordered=CATS.flatMap(c=>SITES.filter(s=>s.cat===c.id));
+document.getElementById('table').innerHTML=ordered.map(s=>`<a class="el" target="_blank" rel="noopener" style="${col(s.cat)}" href="${esc(url(s))}"><span class="n">${++n}</span><span class="sym">${esc(s.sym)}</span><span class="nm">${esc(s.name)}</span></a>`).join('');
+document.getElementById('legend').innerHTML=CATS.map(c=>`<a href="#${c.id}" style="${col(c.id)}"><i></i>${esc(c.name)}</a>`).join('');
+document.getElementById('cats').innerHTML=CATS.map(c=>{const ss=SITES.filter(s=>s.cat===c.id);return `<section class="cat band" id="${c.id}" style="${col(c.id)}"><div class="wrap"><div><h2>${esc(c.name)}</h2><p class="count">${esc(c.blurb)}</p></div><div class="cards">${ss.map(s=>`<article class="card"><h3><b>${esc(s.sym)}</b>${esc(s.name)}</h3><p>${esc(s.d)}</p><div class="links"><a class="go" target="_blank" rel="noopener" href="${esc(url(s))}">Open →</a>${s.repo?`<a class="src" target="_blank" rel="noopener" href="${esc(G+(s.src||s.repo))}">Source</a>`:''}${s.tag?`<span class="tag">${esc(s.tag)}</span>`:''}</div></article>`).join('')}</div></div></section>`}).join('');
+}
+</script>
+</body>
+</html>

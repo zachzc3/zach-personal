@@ -147,6 +147,7 @@ async function teams(lg){
   const list=raw.map(t=>{
     const eras=(t.names||[]).filter(n=>n&&n[2]).map(n=>({a:n[0],b:n[1],nm:n[2],city:n[3]||''}));
     const cur=t.active===true||t.active===1||!!t.cur;
+    const le=eras.at(-1);if(lg==='MLB'&&le&&le.nm==='Los Angeles Angels of Anaheim'&&(le.b==null||le.b>2015)){le.b=2015;eras.push({a:2016,b:null,nm:'Los Angeles Angels',city:le.city})}   /* the sim data has the old name; it's been "Los Angeles Angels" since 2016 */
     const name=t.nm||(eras.length?eras[eras.length-1].nm:t.id);
     if(cur&&eras.length)eras[eras.length-1].b=null;
     const first=t.first??(eras[0]||{}).a,last=cur?9999:(t.last??(eras.at(-1)||{}).b);
@@ -381,12 +382,56 @@ function topSeasonQ(lg,tt,list,{id,label,val,line,kick}){   // list: team-season
   return[Q({id:`${lg}-rec-${id}`,lg,type:'rec',q:`Which team holds the ${lg} record for ${label}?`,opts:o,ans:nm(s[0]),
     det:`${season(lg,s[0].s)} ${nm(s[0])}, ${line(s[0])}. Next: ${s.slice(1,4).map(x=>`${season(lg,x.s)} ${nm(x)} ${line(x)}`).join(' · ')} (${thru(lg)})`,kicker:kick,team:tt.byId[s[0].id],fmt:teamFmt(o)})];
 }
+/* MLB: each current franchise's own game file (teams/ID.json rows: yyyymmdd, opponent, 0 away / 1 home / 2 neutral, runs, runs against, postseason round, …) */
+async function mlbGames(tt){
+  if(GM.MLB)return GM.MLB;
+  const cur=tt.list.filter(t=>t.cur),out={};
+  await Promise.all(cur.map(async t=>{const r=await get('MLB','teams/'+t.id);
+    out[t.id]=r.map(g=>({y:Math.floor(g[0]/1e4),d:`${String(g[0]).slice(0,4)}-${String(g[0]).slice(4,6)}-${String(g[0]).slice(6,8)}`,opp:g[1],ha:g[2],my:g[3],th:g[4],po:!!g[5]})).filter(g=>g.y<=DONE.MLB)}));
+  return GM.MLB=out;
+}
+async function mlbRecs(tt){
+  const G=await mlbGames(tt),out=[],ids=Object.keys(G);
+  const count=(f,won)=>Object.fromEntries(ids.map(id=>[id,G[id].filter(g=>f(g,id)&&(!won||g.my>g.th)).length]));
+  const first={};for(const id of ids)for(const g of G[id])if(!g.po&&(!first[id+g.y]||g.d<first[id+g.y].d))first[id+g.y]=g;
+  const isOpener=(g,id)=>first[id+g.y]===g;
+  const specs=[
+    {id:'openingday',f:(g,id)=>g.y>=1901&&isOpener(g,id),won:'won the most Opening Day games',kick:'Opening Day',note:'each season\'s first game since 1901'},
+    {id:'july4',f:g=>!g.po&&g.d.endsWith('-07-04'),won:'won the most games on the Fourth of July',played:'played the most games on the Fourth of July',kick:'Fourth of July baseball'},
+    {id:'postseasonwins',f:g=>g.po&&g.y>=1903,won:'won the most postseason games',kick:'MLB postseason',note:'from the 1903 World Series on'}];
+  for(const sp of specs){
+    out.push(...mostQs('MLB',tt,count(sp.f,true),{id:sp.id,verb:sp.won,kick:sp.kick,note:sp.note}));
+    if(sp.played)out.push(...mostQs('MLB',tt,count(sp.f,false),{id:sp.id+'-played',verb:sp.played,kick:sp.kick,note:sp.note}));
+  }
+  const ss=(await get('MLB','seasons')).filter(x=>x.s>=1961&&x.s<=DONE.MLB&&(x.lg==='AL'||x.lg==='NL'));
+  out.push(...topSeasonQ('MLB',tt,ss,{id:'mostwins162',label:'the most wins in a 162-game season (since 1961)',val:x=>x.w,line:x=>`${x.w}–${x.l}`,kick:'MLB records'}));
+  /* winning streaks: by MLB's convention a tie doesn't end a streak */
+  const st=[];
+  for(const id of ids){let c=null,b=null;for(const g of G[id]){if(g.po)continue;if(g.my===g.th)continue;
+    if(g.my>g.th){c=c||{n:0,from:g.d,id,s:g.y};c.n++;c.to=g.d;if(!b||c.n>b.n)b={...c}}else c=null}if(b)st.push(b)}
+  st.sort((a,b)=>b.n-a.n);
+  if(st.length>=4&&st[0].n>st[1].n){const nm=x=>nameAt(tt.byId[x.id],x.s),o=shuffle(st.slice(0,4).map(nm));
+    if(new Set(o).size===4)out.push(Q({id:'MLB-rec-streak',lg:'MLB',type:'rec',q:'Which team holds the MLB record for the longest winning streak?',opts:o,ans:nm(st[0]),
+      det:`${nm(st[0])}, ${st[0].n} straight (${fmtDate(st[0].from)} – ${fmtDate(st[0].to)}; a tie doesn't end a streak). Next: ${st.slice(1,4).map(x=>`${nm(x)} ${x.n}`).join(' · ')} (${thru('MLB')})`,kicker:'MLB records',team:tt.byId[st[0].id],fmt:teamFmt(o)}))}
+  /* most lopsided win of the modern era */
+  const all=ids.flatMap(id=>G[id].filter(g=>g.y>=1901&&g.my>g.th).map(g=>({...g,id}))).sort((a,b)=>(b.my-b.th)-(a.my-a.th));
+  if(all.length>1&&all[0].my-all[0].th>all[1].my-all[1].th){const r=all[0],wn=nameAt(tt.byId[r.id],r.y),ln=tt.byId[r.opp]?nameAt(tt.byId[r.opp],r.y):r.opp;
+    const o=opts(wn,[ln,...shuffle(activeAt(tt,r.y).map(t=>nameAt(t,r.y)))]);
+    if(o)out.push(Q({id:'MLB-rec-blowout',lg:'MLB',type:'rec',q:`Which team won the most lopsided game of MLB's modern era, ${r.my}–${r.th} on ${fmtDate(r.d)}?`,opts:o,ans:wn,det:`${wn} ${r.my}, ${ln} ${r.th} · ${fmtDate(r.d)} (since 1901)`,kicker:'MLB records',team:tt.byId[r.id],fmt:teamFmt(o)}))}
+  /* the opponent each team has beaten most */
+  for(const id of ids){const t=tt.byId[id],w={};for(const g of G[id])if(g.my>g.th&&tt.byId[g.opp]&&tt.byId[g.opp].cur&&g.opp!==id)w[g.opp]=(w[g.opp]||0)+1;
+    const rank=Object.entries(w).sort((a,b)=>b[1]-a[1]);if(rank.length<4||rank[0][1]-rank[1][1]<3)continue;
+    const o=rank.slice(0,4).map(([i])=>tt.byId[i].name);
+    out.push(Q({id:`MLB-rec-beaten-${id}`,lg:'MLB',type:'rec',q:`Which opponent have the ${t.name} beaten more times than any other?`,opts:shuffle(o),ans:o[0],
+      det:`${rank.slice(0,4).map(([i,c])=>`${tt.byId[i].name} ${c}`).join(' · ')} (wins, postseason included, ${thru('MLB')})`,kicker:'Rivalries',team:t,fmt:teamFmt(o)}))}
+  return out;
+}
 GEN.rec=async function(lg){
   const tt=await teams(lg),out=[];
   const [verb,f,kick,note]=FINALS[lg],fa={};
   (await champRows(lg)).filter(f).forEach(r=>[r.w,r.l].forEach(i=>{if(i&&own(lg,i,r.y))fa[i]=(fa[i]||0)+1}));
   out.push(...mostQs(lg,tt,fa,{id:'finals',verb,kick,note}));
-  if(lg==='MLB')return out;
+  if(lg==='MLB')return out.concat(await mlbRecs(tt));
   const g=(await games(lg)).filter(r=>own(lg,r[2],r[0])||own(lg,r[3],r[0]));
   const ok=(id,y)=>own(lg,id,y);
   for(const sp of SPECIAL[lg]){

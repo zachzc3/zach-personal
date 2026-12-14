@@ -167,6 +167,7 @@ body.in-thumbs #filters,body.in-thumbs #grid,body.in-thumbs .empty{display:none!
 .td-hist li b{font:600 12px ui-monospace,Consolas,monospace;color:var(--mute);min-width:84px;flex:none}
 .td-hist li:last-child{font-weight:700}
 .td-tag{display:inline-block;font:700 11px Inter,sans-serif;letter-spacing:.04em;text-transform:uppercase;border:1px solid var(--line);border-radius:99px;padding:1px 8px;color:var(--mute);margin-right:4px}
+.td-conf{display:flex;flex-wrap:wrap;align-items:center;gap:8px;text-transform:none;letter-spacing:0}.td-conf .nm{border-radius:99px;padding:4px 12px;font:800 13px Inter,sans-serif;letter-spacing:.04em;text-transform:uppercase}.td-conf .sw{display:flex;border-radius:8px;overflow:hidden;border:1px solid var(--line)}.td-conf .sw button{border:0;padding:4px 8px;font:700 11px ui-monospace,Consolas,monospace;cursor:pointer;min-height:28px}
 .td-grid.small{grid-template-columns:repeat(auto-fill,minmax(240px,1fr))}
 .td-card.gone .td-top{min-height:60px}
 details.td-more>summary{cursor:pointer;font:700 15px Inter,sans-serif;margin:18px 0 8px;color:var(--mute)}
@@ -967,7 +968,7 @@ function tdBuild(){
   document.getElementById('tdcount').textContent=T.length;
   const lgs=['All',...new Set(T.map(t=>t.lg))],F=window.FORMER||[];
   box.innerHTML=`<div class="td-bar">${lgs.map(l=>`<button class="chip" data-lg="${l}" aria-pressed="${l==tdLg}">${l=='CFB'?'College football':l}</button>`).join('')}<span class="sp"></span><input type="search" id="tdq" placeholder="Search teams, conferences, old names" aria-label="Search teams"></div>
-  <p class="td-note">${M?`Logos and stadium photos come from my image library (this computer only). Tap a swatch to copy its hex, a picture to copy its Image ID, or the entity name to copy it for the Post Queue.`:`Team colours for every NFL, NBA, MLB, NHL and college football team. Tap a swatch to copy its hex. Logos and stadium photos show only on my own computer.`} Each team lists every name it has played under, and each league ends with its ${F.length} former teams. NBA and NHL years are the year a season ended (1979–80 shows as 1980).</p><div id="tdlist"></div>`;
+  <p class="td-note">${M?`Logos and stadium photos come from my image library (this computer only). Conference headings show each conference’s own colours, sampled from its official logo. Tap a swatch to copy its hex, a picture to copy its Image ID, or the entity name to copy it for the Post Queue.`:`Team colours for every NFL, NBA, MLB, NHL and college football team. Conference headings show each conference’s own colours, sampled from its official logo (college football conferences, plus the AFC and NFC; NBA, MLB and NHL conferences have no colours of their own). Tap a swatch to copy its hex. Logos and stadium photos show only on my own computer.`} Each team lists every name it has played under, and each league ends with its ${F.length} former teams. NBA and NHL years are the year a season ended (1979–80 shows as 1980).</p><div id="tdlist"></div>`;
   box.addEventListener('click',e=>{
     const b=e.target.closest('[data-lg]');if(b){tdLg=b.dataset.lg;box.querySelectorAll('[data-lg]').forEach(x=>x.setAttribute('aria-pressed',x==b));tdDraw();return}
     const c=e.target.closest('[data-copy]');if(c){navigator.clipboard?.writeText(c.dataset.copy).catch(()=>{});flash('Copied '+c.dataset.copy)}
@@ -991,6 +992,12 @@ function tdGone(t){
   ${t.c.length?`<div class="td-sw">${c.map((h,i)=>`<button data-copy="${h}" style="background:${h};color:${onC(h)}" title="Copy ${h}"><i>${['Primary','Secondary'][i]} · approx.</i>${h}</button>`).join('')}</div>`:''}
   ${hist||t.note||t.nel?`<div class="td-body">${t.nel?'<span><span class="td-tag">Negro leagues</span></span>':''}${t.note?`<span class="old">${esc(t.note)}</span>`:''}${hist}</div>`:''}</article>`;
 }
+const CONFC={AFC:['#CE1126','#FFFFFF'],NFC:['#003B66','#FFFFFF'],SEC:['#1D366C','#FDD540'],'Big Ten':['#0088CE'],ACC:['#013CA6','#A8A9AA'],'Big 12':['#CE1141','#8E979D'],'Pac-12':['#004B91','#000007'],American:['#041E41','#E2231A'],'Conference USA':['#003865','#A6192E','#75787B','#BBBCBC'],MAC:['#0D2647','#00A160','#AEAFAA'],'Mountain West':['#4F2D7F','#AFAFAF'],'Sun Belt':['#0C2340','#F2A900']};
+function tdConf(lg,conf,grp){
+  const key=lg=='NFL'?grp:conf,c=CONFC[key];
+  if(!c)return `<h3 class="td-sub">${esc(conf)}</h3>`;
+  return `<h3 class="td-sub td-conf"><span class="nm" style="background:${c[0]};color:${onC(c[0])}">${esc(conf)}</span>${lg=='NFL'&&conf.endsWith('East')||lg!='NFL'?`<span class="sw" aria-label="${esc(key)} colours">${c.map(h=>`<button data-copy="${h}" style="background:${h};color:${onC(h)}" title="Copy ${h}">${h}</button>`).join('')}</span>`:''}</h3>`;
+}
 function tdDraw(){
   const T=window.TEAMS||[],list=document.getElementById('tdlist');if(!list)return;
   const hit=t=>(tdLg=='All'||t.lg==tdLg)&&(!tdQ||[t.nm,t.ab,t.conf,t.grp,t.lg,...(t.h||[]).map(x=>x[2])].join(' ').toLowerCase().includes(tdQ));
@@ -1001,7 +1008,7 @@ function tdDraw(){
     const ts=T.filter(t=>t.lg==lg&&hit(t)),fs=F.filter(t=>t.lg==lg&&hitF(t));if(!ts.length&&!fs.length)continue;n+=ts.length+fs.length;
     html+=`<h2 class="td-h">${lg=='CFB'?'College football':lg} <span class="td-note">${ts.length}</span></h2>`;
     for(const conf of [...new Set(ts.map(t=>t.conf||'Other'))]){
-      html+=`<h3 class="td-sub">${esc(conf)}</h3><div class="td-grid">${ts.filter(t=>(t.conf||'Other')==conf).map(tdCard).join('')}</div>`;
+      const g=ts.filter(t=>(t.conf||'Other')==conf);html+=`${tdConf(lg,conf,g[0].grp)}<div class="td-grid">${g.map(tdCard).join('')}</div>`;
     }
     if(fs.length){const lab=lg=='NBA'?'Former teams (incl. BAA and ABA)':lg=='NFL'?'Former teams (incl. AAFC)':lg=='MLB'?'Former teams (incl. 19th-century clubs and Negro leagues)':'Former teams';
       html+=`<details class="td-more"${tdQ?' open':''}><summary>${lab} · ${fs.length}</summary><div class="td-grid small">${fs.sort((a,b)=>a.y0-b.y0||a.nm.localeCompare(b.nm)).map(tdGone).join('')}</div></details>`}

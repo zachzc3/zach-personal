@@ -32,7 +32,8 @@ h1{font:800 clamp(34px,5vw,52px)/1.05 Archivo,system-ui,sans-serif;letter-spacin
 .tph::after{content:attr(data-lbl);position:absolute;inset:0;display:grid;place-items:center;font:800 4.4cqmin Inter,sans-serif;color:#4a5060;letter-spacing:.04em}
 .tbox{border:.5cqmin dashed #6a7080;background:rgba(235,238,243,.92);color:#3f4552;border-radius:2cqmin;display:grid;place-items:center;font:800 3.6cqmin/1.1 Inter,sans-serif;width:100%;aspect-ratio:1;text-align:center}
 .size{position:absolute;top:1.6cqmin;right:1.6cqmin;font:700 2.4cqmin Inter,sans-serif;background:rgba(0,0,0,.55);color:#fff;padding:.4cqmin 1.2cqmin;border-radius:1cqmin;z-index:9}
-.meta{display:flex;align-items:center;gap:10px}
+.meta{display:flex;align-items:center;gap:6px}
+.meta .flip{padding:0 8px}.meta .nope,.meta .star{width:36px}
 .meta .n{font:800 13px Archivo,sans-serif;color:var(--mute);width:30px}
 .meta .nm{font:700 15px/1.2 Archivo,sans-serif;flex:1}
 .meta .fam{font-size:12px;color:var(--mute)}
@@ -70,6 +71,41 @@ svg.sil{fill:currentColor}
 .post .circ{display:inline-block;border:.6cqmin solid #D7263D;border-radius:50%;padding:0 1.4cqmin;margin:0 -1.4cqmin}
 .flip{height:40px;padding:0 10px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:700 13px Inter,sans-serif;cursor:pointer;flex:none}
 .item.rev .flip{background:#1E9E4F;border-color:#1E9E4F;color:#fff}
+.tiles4{display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:1fr;gap:2.4cqmin;flex:1;min-height:0}
+@container (aspect-ratio > 1.4){.tiles4{grid-template-columns:repeat(4,1fr)}}
+.opt.bt{flex-direction:column;justify-content:center;text-align:center;gap:1.6cqmin;font-size:4.2cqmin;line-height:1.15;padding:2cqmin;border-radius:3cqmin}
+.opt.bt i{width:11cqmin;height:11cqmin;font-size:6.6cqmin;border-radius:2.6cqmin}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:2cqmin}
+.live{background:#E4252B;color:#fff;font:800 3cqmin Inter,sans-serif;padding:.8cqmin 2cqmin;border-radius:.8cqmin;letter-spacing:.06em}
+.bug{background:color-mix(in srgb,var(--f) 14%,transparent);color:var(--f);font:700 3cqmin Inter,sans-serif;padding:.8cqmin 2cqmin;border-radius:.8cqmin;text-transform:uppercase;letter-spacing:.06em}
+.lt{background:var(--s);color:var(--sf);border-radius:2cqmin;padding:2.6cqmin 3.4cqmin;box-shadow:0 1.4cqmin 3cqmin rgba(0,0,0,.25)}
+.ltk{display:inline-block;background:var(--a);color:var(--af);font:800 3cqmin Inter,sans-serif;text-transform:uppercase;letter-spacing:.08em;padding:.5cqmin 1.6cqmin;border-radius:.6cqmin;margin-bottom:1.2cqmin}
+.opt.ch{background:transparent;color:var(--f);border:.5cqmin solid color-mix(in srgb,var(--f) 45%,transparent);font-size:4cqmin;padding:1.6cqmin 2.2cqmin}
+.opt.ch i{width:6.2cqmin;height:6.2cqmin;font-size:3.3cqmin}
+.ed{display:grid;grid-template-columns:repeat(4,1fr);gap:2.4cqmin}
+.opt.edo{flex-direction:column;align-items:flex-start;gap:1cqmin;background:transparent;color:var(--f);border-top:.7cqmin solid var(--f);border-radius:0;padding:2cqmin 1cqmin 1cqmin;font:900 10cqmin/1 'Playfair Display',serif}
+.opt.edo i{width:auto;height:auto;background:none;color:var(--a);font:800 3.4cqmin Inter,sans-serif}
+.clock{align-self:center;flex:none;width:17cqmin;height:17cqmin;border-radius:50%;background:conic-gradient(var(--a) calc(var(--p) * 360deg),color-mix(in srgb,var(--f) 15%,transparent) 0);display:grid;place-items:center}
+.clock span{width:13cqmin;height:13cqmin;border-radius:50%;background:var(--b);display:grid;place-items:center;font:400 8cqmin Anton,sans-serif;color:var(--f)}
+.opt.lg{flex-direction:column;justify-content:center;position:relative;gap:1.2cqmin;font-size:3.8cqmin;background:#fff;color:#13294B;padding:2cqmin;min-height:0}
+.opt.lg img{height:12cqmin;width:auto;max-width:80%;aspect-ratio:1;object-fit:contain;flex:1 1 auto;min-height:0}
+.opt.lg .tbox{flex:1 1 0;min-height:0;width:60%;aspect-ratio:auto;font-size:2.8cqmin}
+.opt.lg i{position:absolute;top:1.6cqmin;left:1.6cqmin;width:6cqmin;height:6cqmin;font-size:3.3cqmin}
+.lvl{display:flex;justify-content:space-between;align-items:flex-end;font:800 3.4cqmin Inter,sans-serif;text-transform:uppercase;letter-spacing:.08em;color:var(--a)}
+.meter{display:flex;align-items:flex-end;gap:.8cqmin}
+.meter b{width:2.4cqmin;border-radius:.5cqmin;background:color-mix(in srgb,var(--f) 20%,transparent)}
+.meter em{font-style:normal;margin-left:1.4cqmin;color:var(--f)}
+.stk{background:#fff;padding:4cqmin 5cqmin;border-radius:3cqmin;box-shadow:0 1.4cqmin 0 rgba(0,0,0,.25);transform:rotate(-2.5deg);text-align:center}
+.stk4{display:grid;grid-template-columns:1fr 1fr;gap:3cqmin;width:100%}
+@container (aspect-ratio > 1.4){.stk4{grid-template-columns:repeat(4,1fr)}}
+.opt.sb{border-radius:99cqmin;justify-content:center;font-size:4.2cqmin;background:var(--a);color:var(--af);box-shadow:0 1cqmin 0 rgba(0,0,0,.25)}
+.opt.sb i{background:var(--af);color:var(--a);width:6.4cqmin;height:6.4cqmin;font-size:3.4cqmin}
+.nope{width:40px;height:40px;border-radius:10px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-size:17px;line-height:1;color:var(--mute);flex:none}
+.nope[aria-pressed=true]{background:#D7263D;border-color:#D7263D;color:#fff}
+.item.noped .post{opacity:.3;filter:grayscale(1)}
+.toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:20;display:flex;gap:10px;align-items:center;background:var(--ink);color:var(--bg);padding:10px 12px 10px 16px;border-radius:12px;font:600 14px Inter,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.3);max-width:94vw}
+.toast[hidden]{display:none}
+.toast button{font:700 13px Inter,sans-serif;border:0;border-radius:8px;padding:7px 10px;cursor:pointer;background:var(--bg);color:var(--ink)}
 .disc{width:11cqmin;height:11cqmin;border-radius:50%;background:#fff;display:grid;place-items:center;box-shadow:0 0 0 .5cqmin var(--a);flex:none}
 .disc img,.disc .tbox{width:74%;height:74%;object-fit:contain;aspect-ratio:auto}
 .lu{display:grid;grid-template-columns:repeat(4,1fr);grid-auto-rows:1fr;gap:2cqmin;flex:1;min-height:0}
@@ -131,7 +167,7 @@ svg.sil{fill:currentColor}
   <div class="wrap">
     <a class="back" href="../">← Zach Personal</a>
     <h1>Post Formats</h1>
-    <p class="lede">188 ideas for trivia posts: 47 layouts, each in 4 colour themes. Formats 101–148 come from my Quiz Format Backlog and the Soluna mechanic map; 161–180 are my Image Creations tools (Map Creator, Formation Builder, Pictogram); 181–188 are the college lineup in card and field modes. Switch sizes for YouTube/X (1:1), Instagram (4:5), TikTok/Stories (9:16) or wide 16:9. Tap a post (or its Answer button) to see the answer reveal. Tap ☆ on the ones you like. Your picks are saved in this browser; hit “Copy my picks” and paste the list to Claude to turn them into Photoshop templates and builder code.</p>
+    <p class="lede">220 ideas for trivia posts: 55 layouts, each in 4 colour themes. Formats 101–148 come from my Quiz Format Backlog and the Soluna mechanic map; 161–180 are my Image Creations tools (Map Creator, Formation Builder, Pictogram); 181–188 are the college lineup in card and field modes; 189–220 are a new set of multiple-choice designs. Switch sizes for YouTube/X (1:1), Instagram (4:5), TikTok/Stories (9:16) or wide 16:9. Tap a post (or its Answer button) to see the answer reveal. Tap ☆ on the ones you like and ✕ on the ones you don't (X'd designs hide; “Show X'd” brings them back). Your picks are saved in this browser; hit “Copy my picks” and paste the list to Claude to turn them into Photoshop templates and builder code.</p>
   </div>
 </header>
 
@@ -305,6 +341,28 @@ L.push(
  {name:'College lineup: cards',fam:'Lineup',r:t=>`<div class="pad col" style="gap:2.4cqmin"><p class="k" style="text-align:center">Super Bowl champs · starters by college</p><div class="lu">${BUCS.map(([pos,k,c])=>`<div class="c"><em>${pos}</em>${disc(k,c)}<b>${c}</b></div>`).join('')}<div class="c"><span class="big" style="font-size:10cqmin;color:var(--x)">?</span><b>Team</b></div></div><p class="q" style="font-size:5.2cqmin;text-align:center">Name the team and the season.</p></div>${HANDLE}`},
  {name:'College lineup: field',fam:'Lineup',r:t=>`<div class="pad col" style="gap:2.4cqmin"><p class="k" style="text-align:center">Super Bowl champs · starters by college</p><div class="fld"><i class="los"></i>${[36,43,50,57,64].map(x=>`<i class="ol" style="left:${x}%;top:54%"></i>`).join('')}${BUCS.map(([pos,k,c,,x,y])=>`<div class="fp" style="left:${x}%;top:${y}%">${disc(k,c)}<em>${pos}</em></div>`).join('')}</div><p class="q" style="font-size:5.2cqmin;text-align:center">Name the team and the season.</p></div>${HANDLE}`}
 );
+// Multiple choice, take two. Each: q, options, index of the right one.
+const MC={
+ tiles:['Which stadium hosted Super Bowl I?',['Rose Bowl','LA Memorial Coliseum','Orange Bowl','Tulane Stadium'],1],
+ hero:['Which two teams share this stadium?',['Giants & Jets','Rams & Chargers','Bears & Cardinals','Raiders & 49ers'],0],
+ tv:['Who went first overall in the 2003 NBA Draft?',['Carmelo Anthony','LeBron James','Darko Miličić','Chris Bosh'],1],
+ ed:["Wilt Chamberlain's record game. How many points?",['81','92','100','73'],2],
+ clock:['Who holds the NFL record for career rushing yards?',['Walter Payton','Barry Sanders','Emmitt Smith','Frank Gore'],2],
+ logo:['Where did Tom Brady play college football?',[['osu','Ohio State'],['lsu','LSU'],['mich','Michigan'],['tamu','Texas A&M']],2],
+ lvl:['Who won the first World Series, in 1903?',['Pittsburgh Pirates','Boston Americans','Chicago Cubs','New York Giants'],1],
+ stick:['Who did Team USA beat in the "Miracle on Ice"?',['Canada','Soviet Union','Sweden','Finland'],1]
+};
+const AB='ABCD';
+L.push(
+ {name:'Big letter tiles',fam:'Multiple choice',r:t=>`<div class="pad col" style="gap:3cqmin"><p class="k" style="text-align:center">Super Bowl history</p><p class="q" style="text-align:center;font-size:6cqmin">${MC.tiles[0]}</p><div class="tiles4">${MC.tiles[1].map((o,k)=>`<div class="opt bt"><i>${AB[k]}</i><span>${o}</span></div>`).join('')}</div></div>${HANDLE}`},
+ {name:'Photo hero + 2×2',fam:'Multiple choice',r:t=>`<div class="ph" style="position:absolute;inset:0 0 44%;background-image:url(${IMG.met})"></div><div style="position:absolute;inset:0 0 44%;background:linear-gradient(transparent 35%,var(--b))"></div><div class="pad col" style="justify-content:flex-end;gap:2.4cqmin"><p class="k">Name the tenants</p><p class="q" style="font-size:6cqmin">${MC.hero[0]}</p><div class="g2">${MC.hero[1].map((o,k)=>`<div class="opt" style="font-size:4cqmin;padding:1.8cqmin 2.4cqmin"><i style="width:6.4cqmin;height:6.4cqmin;font-size:3.4cqmin">${AB[k]}</i>${o}</div>`).join('')}</div></div>${HANDLE}`},
+ {name:'Broadcast',fam:'Multiple choice',r:t=>`<div style="position:absolute;inset:0;background:radial-gradient(circle at 80% 15%,color-mix(in srgb,var(--a) 28%,transparent),transparent 55%)"></div><p class="big deco" style="position:absolute;right:5cqmin;top:9cqmin;font-size:46cqmin;opacity:.1">#1</p><div style="position:absolute;top:6cqmin;left:6cqmin;display:flex;gap:1.4cqmin"><span class="live">● LIVE</span><span class="bug">NBA Draft · 2003</span></div><div class="pad col" style="justify-content:flex-end;gap:2.4cqmin"><div class="lt"><span class="ltk">Pick #1</span><p class="q" style="font-size:5.6cqmin">${MC.tv[0]}</p></div><div class="g2">${MC.tv[1].map((o,k)=>`<div class="opt ch"><i>${AB[k]}</i>${o}</div>`).join('')}</div></div>${HANDLE}`},
+ {name:'Editorial',fam:'Multiple choice',r:t=>`<div class="pad col" style="gap:4cqmin;justify-content:center"><p class="k">The record book</p><p style="font:900 7.4cqmin/1.12 'Playfair Display',serif;color:var(--f)">${MC.ed[0]}</p><div class="ed">${MC.ed[1].map((o,k)=>`<div class="opt edo"><i>${AB[k]}</i>${o}</div>`).join('')}</div><p style="font:600 3.6cqmin Inter;opacity:.75">Answer in the comments</p></div>${HANDLE}`},
+ {name:'Countdown',fam:'Multiple choice',r:t=>`<div class="pad col" style="gap:2.6cqmin;justify-content:center"><div class="clock" style="--p:.72"><span>10</span></div><p class="q" style="text-align:center;font-size:5.6cqmin">${MC.clock[0]}</p>${opts(MC.clock[1],1.8)}</div>${HANDLE}`},
+ {name:'Logo choices',fam:'Multiple choice',r:t=>`<div class="pad col" style="gap:3cqmin"><p class="k" style="text-align:center">Name the school</p><p class="q" style="text-align:center;font-size:6cqmin">${MC.logo[0]}</p><div class="tiles4">${MC.logo[1].map(([k,n],j)=>`<div class="opt lg"><i>${AB[j]}</i><img class="logo" src="${LOGO[k]}" alt="${n} logo"><span>${n}</span></div>`).join('')}</div></div>${HANDLE}`},
+ {name:'Level up',fam:'Multiple choice',r:t=>`<div class="pad col" style="gap:3cqmin;justify-content:center"><div class="lvl"><span>Level 7 / 10</span><span class="meter">${[1,2,3,4,5].map(n=>`<b style="height:${(n*1.1+1.2).toFixed(1)}cqmin;${n<=4?'background:var(--a)':''}"></b>`).join('')}<em>Hard</em></span></div><p class="q" style="font-size:6cqmin">${MC.lvl[0]}</p>${opts(MC.lvl[1],1.8)}<p style="font:700 3.4cqmin Inter;opacity:.75;text-align:center">Get it right to unlock level 8</p></div>${HANDLE}`},
+ {name:'Sticker quiz',fam:'Multiple choice',r:t=>`<div class="pad cen" style="gap:5cqmin"><div class="stk"><p class="k" style="color:var(--x)">Olympic hockey · 1980</p><p class="q" style="font-size:6cqmin;color:#13294B;margin-top:1.4cqmin">${MC.stick[0]}</p></div><div class="stk4">${MC.stick[1].map((o,k)=>`<div class="opt sb" style="transform:rotate(${[-3,2,2,-2][k]}deg)"><i>${AB[k]}</i>${o}</div>`).join('')}</div></div>${HANDLE}`}
+);
 const SN={[IMG.arrow]:['Arrowhead Stadium','Kansas City Chiefs'],[IMG.met]:['MetLife Stadium','New York Giants & Jets'],[IMG.azteca]:['Estadio Azteca','Mexico City']};
 const YRS={[IMG.arrow]:['1994','2003','2013','2021',2],[IMG.met]:['1996','2005','2014','2022',2],[IMG.azteca]:['1986','1999','2011','2024',3]};
 // answer helpers: find the deepest element whose text is exactly `old`, swap its text
@@ -363,11 +421,21 @@ Object.assign(ANS,{
  'College lineup: cards':p=>{p.querySelectorAll('.lu .c').forEach((e,k)=>{if(BUCS[k])e.insertAdjacentHTML('beforeend',`<span class="who">${BUCS[k][3].split(' ').pop()}</span>`)});T(p,'?','BUCS','font-size:7cqmin');T(p,'Name the team and the season.','2020 Tampa Bay Buccaneers (won Super Bowl LV)')},
  'College lineup: field':p=>{p.querySelectorAll('.fp').forEach((e,k)=>e.insertAdjacentHTML('beforeend',`<span class="who">${BUCS[k][3].split(' ').pop()}</span>`));T(p,'Name the team and the season.','2020 Tampa Bay Buccaneers (won Super Bowl LV)')}
 });
+Object.assign(ANS,{
+ 'Big letter tiles':p=>mark(p,MC.tiles[2]),
+ 'Photo hero + 2×2':p=>{mark(p,MC.hero[2]);T(p,'Name the tenants','MetLife Stadium','',0)},
+ 'Broadcast':p=>{mark(p,MC.tv[2]);T(p,'Pick #1','Pick #1 · Cleveland','',0)},
+ 'Editorial':p=>{mark(p,MC.ed[2]);T(p,'Answer in the comments','March 2, 1962 vs the Knicks','',0)},
+ 'Countdown':p=>{mark(p,MC.clock[2]);const c=p.querySelector('.clock');c.style.setProperty('--p',0);c.querySelector('span').textContent='0'},
+ 'Logo choices':p=>mark(p,MC.logo[2]),
+ 'Level up':p=>{mark(p,MC.lvl[2]);T(p,'Get it right to unlock level 8','Level 8 unlocked ✓','',0)},
+ 'Sticker quiz':p=>mark(p,MC.stick[2])
+});
 const ALL=[]; L.forEach((l,li)=>THEMES.forEach((t,ti)=>ALL.push({n:li*4+ti+1,l,t,ti,li})));
 const SIZES=[
   {name:'YouTube / X · 1:1',w:1080,h:1080,cw:'280px'},
   {name:'Instagram · 4:5',w:1080,h:1350,cw:'260px'},
-  {name:'TikTok / Stories · 9:16',w:1080,h:1920,cw:'220px'},
+  {name:'TikTok / Stories · 9:16',w:1080,h:1920,cw:'250px'},
   {name:'Wide · 16:9',w:1280,h:720,cw:'360px'}
 ];
 let size=+(localStorage.getItem('zp-post-format-size')||0);
@@ -376,6 +444,9 @@ function setSize(k){size=k;const z=SIZES[k],g=document.getElementById('grid');
   document.querySelectorAll('[data-z]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.z===k));
   document.querySelectorAll('.post .size').forEach(e=>e.textContent=z.w+' × '+z.h);
   localStorage.setItem('zp-post-format-size',k)}
+const NOPE='zp-post-format-nope';
+let nope=new Set(JSON.parse(localStorage.getItem(NOPE)||'[]')),showNope=false;
+const saveNope=()=>localStorage.setItem(NOPE,JSON.stringify([...nope]));
 const KEY='zp-post-format-picks';
 let picks=new Set(JSON.parse(localStorage.getItem(KEY)||'[]'));
 const save=()=>localStorage.setItem(KEY,JSON.stringify([...picks]));
@@ -388,12 +459,12 @@ grid.innerHTML=ALL.map(({n,l,t,ti})=>{
   return `<article class="item" data-n="${n}" data-fam="${l.fam}" data-theme="${t.name}">
     <div class="post" style="${vars}" role="img" aria-label="Format ${n}: ${l.name}, ${t.name} theme"></div>
     <div class="meta"><span class="n">${n}</span><span><span class="nm">${l.name}</span><br><span class="fam">${l.fam} · ${t.name}</span></span><span style="flex:1"></span>
-    <button class="flip" aria-label="Flip format ${n} between question and answer">Answer</button><button class="star" aria-pressed="false" aria-label="Pick format ${n}">☆</button></div></article>`}).join('');
+    <button class="flip" aria-label="Flip format ${n} between question and answer">Answer</button><button class="nope" aria-pressed="false" aria-label="X out format ${n}" title="Not for me">✕</button><button class="star" aria-pressed="false" aria-label="Pick format ${n}">☆</button></div></article>`}).join('');
 
 const F=document.getElementById('filters');
 F.innerHTML=fams.map(f=>`<button class="chip" data-f="${f}" aria-pressed="${f=='All'}">${f}</button>`).join('')
  +`<span style="width:10px"></span>`+['All',...THEMES.map(t=>t.name)].map(x=>`<button class="chip" data-t="${x}" aria-pressed="${x=='All'}">${x=='All'?'All colours':x}</button>`).join('')
- +`<span class="sp"></span>`+SIZES.map((z,k)=>`<button class="chip" data-z="${k}" aria-pressed="false" title="${z.w} × ${z.h}">${z.name}</button>`).join('')+`<button class="chip" id="ans" aria-pressed="false">Show answers</button><button class="chip" id="tpl" aria-pressed="false">Template view</button><span class="count" id="cnt"></span><button class="chip" id="only" aria-pressed="false">Show my picks</button><button class="chip act" id="copy">Copy my picks</button>`;
+ +`<span class="sp"></span>`+SIZES.map((z,k)=>`<button class="chip" data-z="${k}" aria-pressed="false" title="${z.w} × ${z.h}">${z.name}</button>`).join('')+`<button class="chip" id="ans" aria-pressed="false">Show answers</button><button class="chip" id="tpl" aria-pressed="false">Template view</button><span class="count" id="cnt"></span><button class="chip" id="only" aria-pressed="false">Show my picks</button><button class="chip" id="shownope" aria-pressed="false">Show X'd</button><button class="chip act" id="copy">Copy my picks</button>`;
 
 let tplOn=false,allRev=false;
 function draw(item){const x=ALL[+item.dataset.n-1],p=item.querySelector('.post'),rev=item.classList.contains('rev');
@@ -411,7 +482,7 @@ function templatize(post){
   while(walker.nextNode())nodes.push(walker.currentNode);
   for(const n of nodes){
     const txt=n.nodeValue.trim();if(!txt||!/[A-Za-z0-9]/.test(txt)||/^(VS|OR)$/i.test(txt))continue;   // keep arrows, ?, emoji, dots as they are
-    const pe=n.parentElement;if(pe.closest('.h,.tbox,.size'))continue;
+    const pe=n.parentElement;if(pe.closest('.h,.tbox,.size,.deco'))continue;
     if(/^[A-Z]$/.test(txt)&&!pe.closest('.ax'))continue;   // single letter tiles stay as they are
     if(pe.closest('.opt')&&pe.tagName==='I')continue;
     const role=pe.closest('.ax,.opt,.q,.k,.big')||pe;
@@ -423,7 +494,7 @@ function templatize(post){
     else if(role.matches('.k'))lbl='LABEL';
     else if(role.matches('.big'))lbl=/^[\d?,.]+$/.test(txt)?'#'+(++c.num):'HEADLINE';
     else lbl=/^[\d?,.#–-]+$/.test(txt)?'#'+(++c.num):'Text '+(++c.txt);
-    done.set(role,1);n.nodeValue=lbl;
+    done.set(role,1);n.nodeValue=lbl;if(role.matches('.edo'))role.style.fontSize='4cqmin';
   }
   const sz=document.createElement('span');sz.className='size';sz.textContent=SIZES[size].w+' × '+SIZES[size].h;post.appendChild(sz);
 }
@@ -434,25 +505,36 @@ function setTemplate(on){
 function refresh(){
   let shown=0;
   grid.querySelectorAll('.item').forEach(el=>{
-    const n=+el.dataset.n, p=picks.has(n);
+    const n=+el.dataset.n, p=picks.has(n), x=nope.has(n);
     el.classList.toggle('picked',p); const b=el.querySelector('.star'); b.setAttribute('aria-pressed',p); b.textContent=p?'★':'☆';
-    const vis=(fam=='All'||el.dataset.fam==fam)&&(theme=='All'||el.dataset.theme==theme)&&(!only||p);
+    el.classList.toggle('noped',x); el.querySelector('.nope').setAttribute('aria-pressed',x);
+    const vis=(fam=='All'||el.dataset.fam==fam)&&(theme=='All'||el.dataset.theme==theme)&&(!only||p)&&(!x||showNope);
     el.hidden=!vis; if(vis)shown++;
   });
-  document.getElementById('cnt').textContent=`${picks.size} picked`;
+  document.getElementById('cnt').textContent=`${picks.size} picked · ${nope.size} X'd`;document.getElementById('shownope').textContent=`Show X'd (${nope.size})`;
   document.getElementById('empty').style.display=only&&!picks.size?'block':'none';
 }
 grid.addEventListener('click',e=>{if(e.target.closest('.flip,.post')){const it=e.target.closest('.item');it.classList.toggle('rev');draw(it);return}
-  const b=e.target.closest('.star');if(!b)return;const n=+b.closest('.item').dataset.n;picks.has(n)?picks.delete(n):picks.add(n);save();refresh()});
+  const xb=e.target.closest('.nope');if(xb){const n=+xb.closest('.item').dataset.n;if(nope.has(n)){nope.delete(n);hideToast()}else{nope.add(n);picks.delete(n);save();askAll(n)}saveNope();refresh();return}
+  const b=e.target.closest('.star');if(!b)return;const n=+b.closest('.item').dataset.n;picks.has(n)?picks.delete(n):(picks.add(n),nope.delete(n),saveNope());save();refresh()});
+// after an X: offer to X the other colours of the same design, or undo
+const toast=document.createElement('div');toast.className='toast';toast.hidden=true;document.body.appendChild(toast);let toastT;
+function hideToast(){toast.hidden=true;clearTimeout(toastT)}
+function askAll(n){const x=ALL[n-1],sib=ALL.filter(y=>y.li===x.li&&y.n!==n).map(y=>y.n);
+  toast.innerHTML=`<span>X'd #${n} ${x.l.name}</span><button data-a="all">X all 4 colours</button><button data-a="undo">Undo</button>`;toast.hidden=false;
+  toast.onclick=e=>{const a=e.target.dataset.a;if(!a)return;if(a=='all')sib.forEach(m=>{nope.add(m);picks.delete(m)});else nope.delete(n);save();saveNope();refresh();hideToast()};
+  clearTimeout(toastT);toastT=setTimeout(hideToast,7000)}
 F.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
   if(b.dataset.f){fam=b.dataset.f;F.querySelectorAll('[data-f]').forEach(x=>x.setAttribute('aria-pressed',x==b))}
   else if(b.dataset.t){theme=b.dataset.t;F.querySelectorAll('[data-t]').forEach(x=>x.setAttribute('aria-pressed',x==b))}
   else if(b.id=='only'){only=!only;b.setAttribute('aria-pressed',only)}
+  else if(b.id=='shownope'){showNope=!showNope;b.setAttribute('aria-pressed',showNope)}
   else if(b.dataset.z){setSize(+b.dataset.z);return}
   else if(b.id=='ans'){allRev=!allRev;b.setAttribute('aria-pressed',allRev);grid.querySelectorAll('.item').forEach(it=>{it.classList.toggle('rev',allRev);draw(it)});return}
   else if(b.id=='tpl'){setTemplate(b.getAttribute('aria-pressed')!=='true');return}
   else if(b.id=='copy'){const list=ALL.filter(x=>picks.has(x.n)).map(x=>`#${x.n} ${x.l.name} (${x.l.fam}, ${x.t.name} theme)`);
-    document.getElementById('out').value=list.length?`My post format picks (${list.length}):\n`+list.join('\n')+`\n\nMake each one as a question post and an answer reveal.\nSizes to make: `+SIZES.map(z=>`${z.name} (${z.w}×${z.h})`).join(', '):'No picks yet.';dlg.showModal()}
+    const gone=[...new Set(ALL.filter(x=>nope.has(x.n)).map(x=>{const all=ALL.filter(y=>y.li===x.li).every(y=>nope.has(y.n));return all?`${x.l.name} (all colours)`:`#${x.n} ${x.l.name} (${x.t.name})`}))];
+    document.getElementById('out').value=(list.length?`My post format picks (${list.length}):\n`+list.join('\n')+`\n\nMake each one as a question post and an answer reveal.\nSizes to make: `+SIZES.map(z=>`${z.name} (${z.w}×${z.h})`).join(', '):'No picks yet.')+(gone.length?`\n\nX'd, not for me (${gone.length}):\n`+gone.join('\n'):'');dlg.showModal()}
   refresh()});
 document.getElementById('cp').onclick=()=>{navigator.clipboard.writeText(document.getElementById('out').value);document.getElementById('cp').textContent='Copied ✓'};
 tplOn=!!localStorage.getItem('zp-post-format-template');grid.querySelectorAll('.item').forEach(draw);

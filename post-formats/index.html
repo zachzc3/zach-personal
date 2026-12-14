@@ -142,6 +142,14 @@ body.in-teams #filters,body.in-teams #grid,body.in-teams .empty{display:none!imp
 .td-m.ph{width:calc(50% - 4px);padding:0;overflow:hidden;align-items:stretch}
 .td-m.ph img{width:100%;height:110px;object-fit:cover}
 .td-m.ph span{padding:4px 8px 6px}
+.td-hist{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:2px;border-left:2px solid var(--line);padding-left:10px}
+.td-hist li{display:flex;gap:8px}
+.td-hist li b{font:600 12px ui-monospace,Consolas,monospace;color:var(--mute);min-width:84px;flex:none}
+.td-hist li:last-child{font-weight:700}
+.td-tag{display:inline-block;font:700 11px Inter,sans-serif;letter-spacing:.04em;text-transform:uppercase;border:1px solid var(--line);border-radius:99px;padding:1px 8px;color:var(--mute);margin-right:4px}
+.td-grid.small{grid-template-columns:repeat(auto-fill,minmax(240px,1fr))}
+.td-card.gone .td-top{min-height:60px}
+details.td-more>summary{cursor:pointer;font:700 15px Inter,sans-serif;margin:18px 0 8px;color:var(--mute)}
 .td-ent{align-self:flex-start;font:600 12px ui-monospace,Consolas,monospace;border:1px dashed var(--line);background:none;color:var(--mute);border-radius:8px;padding:4px 8px;cursor:pointer}
 .toast button{font:700 13px Inter,sans-serif;border:0;border-radius:8px;padding:7px 10px;cursor:pointer;background:var(--bg);color:var(--ink)}
 .disc{width:calc(11*var(--u));height:calc(11*var(--u));border-radius:50%;background:#fff;display:grid;place-items:center;box-shadow:0 0 0 calc(.5*var(--u)) var(--a);flex:none}
@@ -635,9 +643,9 @@ function teamDir(){
 function tdBuild(){
   const box=document.getElementById('teamdir'),T=window.TEAMS||[],M=window.TEAM_MEDIA;
   document.getElementById('tdcount').textContent=T.length;
-  const lgs=['All',...new Set(T.map(t=>t.lg))];
+  const lgs=['All',...new Set(T.map(t=>t.lg))],F=window.FORMER||[];
   box.innerHTML=`<div class="td-bar">${lgs.map(l=>`<button class="chip" data-lg="${l}" aria-pressed="${l==tdLg}">${l=='CFB'?'College football':l}</button>`).join('')}<span class="sp"></span><input type="search" id="tdq" placeholder="Search teams, conferences, old names" aria-label="Search teams"></div>
-  <p class="td-note">${M?`Logos and stadium photos come from my image library (this computer only). Tap a swatch to copy its hex, a picture to copy its Image ID, or the entity name to copy it for the Post Queue.`:`Team colours for every NFL, NBA, MLB, NHL and college football team. Tap a swatch to copy its hex. Logos and stadium photos show only on my own computer.`}</p><div id="tdlist"></div>`;
+  <p class="td-note">${M?`Logos and stadium photos come from my image library (this computer only). Tap a swatch to copy its hex, a picture to copy its Image ID, or the entity name to copy it for the Post Queue.`:`Team colours for every NFL, NBA, MLB, NHL and college football team. Tap a swatch to copy its hex. Logos and stadium photos show only on my own computer.`} Each team lists every name it has played under, and each league ends with its ${F.length} former teams. NBA and NHL years are the year a season ended (1979–80 shows as 1980).</p><div id="tdlist"></div>`;
   box.addEventListener('click',e=>{
     const b=e.target.closest('[data-lg]');if(b){tdLg=b.dataset.lg;box.querySelectorAll('[data-lg]').forEach(x=>x.setAttribute('aria-pressed',x==b));tdDraw();return}
     const c=e.target.closest('[data-copy]');if(c){navigator.clipboard?.writeText(c.dataset.copy).catch(()=>{});flash('Copied '+c.dataset.copy)}
@@ -647,22 +655,34 @@ function tdBuild(){
 function tdCard(t){
   const M=(window.TEAM_MEDIA||{})[t.e]||[],c=t.c.length?t.c:['#555555'],bg=c[0],logo=M.find(m=>m.k=='logo');
   const names=['Primary','Secondary','Tertiary'];
-  return `<article class="td-card"><div class="td-top" style="background:${bg};color:${onC(bg)}">${logo?`<img src="${logo.u}" alt="" loading="lazy">`:''}<div><b>${esc(t.nm)}</b><small>${esc([t.ab,t.conf].filter(Boolean).join(' · '))}</small></div></div>
+  const hist=t.h&&t.h.length?`<ul class="td-hist" aria-label="Name history">${t.h.map(([a,b,n])=>`<li><b>${a}${b===null?'–now':b!=a?'–'+b:''}</b><span>${esc(n)}</span></li>`).join('')}</ul>`:'';
+  return `<article class="td-card"><div class="td-top" style="background:${bg};color:${onC(bg)}">${logo?`<img src="${logo.u}" alt="" loading="lazy">`:''}<div><b>${esc(t.nm)}</b><small>${esc([t.ab,t.conf,t.y0?'since '+t.y0:''].filter(Boolean).join(' · '))}</small></div></div>
   <div class="td-sw">${c.slice(0,5).map((h,i)=>`<button data-copy="${h}" style="background:${h};color:${onC(h)}" title="Copy ${h}"><i>${names[i]||'Extra'}</i>${h}</button>`).join('')}</div>
-  <div class="td-body">${t.old?`<span class="old">Also: ${esc(t.old)}</span>`:''}
+  <div class="td-body">${hist}
   ${M.length?`<div class="td-media">${M.map(m=>`<button class="td-m${m.k=='photo'?' ph':''}" data-copy="I-${m.id}" title="Copy I-${m.id}"><img src="${m.u}" alt="${esc(t.nm+' '+m.l)}" loading="lazy"><span>${esc(m.l)} · I-${m.id}</span></button>`).join('')}</div>`:''}
   ${LOCALHOST?`<button class="td-ent" data-copy="${esc(t.e)}" title="Copy for the Post Queue Team column">${esc(t.e)}</button>`:''}</div></article>`;
 }
+function tdGone(t){
+  const c=t.c.length?t.c:['#6b7280'],bg=c[0],when=t.y0==t.y1?t.y0:`${t.y0}–${t.y1}`;
+  const hist=t.h.length?`<ul class="td-hist">${t.h.map(([a,b,n])=>`<li><b>${a}${b!=a?'–'+b:''}</b><span>${esc(n)}</span></li>`).join('')}</ul>`:'';
+  return `<article class="td-card gone"><div class="td-top" style="background:${bg};color:${onC(bg)}"><div><b>${esc(t.nm)}</b><small>${esc(when)}${t.c.length?'':' · colours unknown'}</small></div></div>
+  ${t.c.length?`<div class="td-sw">${c.map((h,i)=>`<button data-copy="${h}" style="background:${h};color:${onC(h)}" title="Copy ${h}"><i>${['Primary','Secondary'][i]} · approx.</i>${h}</button>`).join('')}</div>`:''}
+  ${hist||t.note||t.nel?`<div class="td-body">${t.nel?'<span><span class="td-tag">Negro leagues</span></span>':''}${t.note?`<span class="old">${esc(t.note)}</span>`:''}${hist}</div>`:''}</article>`;
+}
 function tdDraw(){
   const T=window.TEAMS||[],list=document.getElementById('tdlist');if(!list)return;
-  const hit=t=>(tdLg=='All'||t.lg==tdLg)&&(!tdQ||[t.nm,t.ab,t.conf,t.grp,t.old,t.lg].join(' ').toLowerCase().includes(tdQ));
+  const hit=t=>(tdLg=='All'||t.lg==tdLg)&&(!tdQ||[t.nm,t.ab,t.conf,t.grp,t.lg,...(t.h||[]).map(x=>x[2])].join(' ').toLowerCase().includes(tdQ));
   let html='',n=0;
+  const F=window.FORMER||[];
+  const hitF=t=>(tdLg=='All'||t.lg==tdLg)&&(!tdQ||[t.nm,t.ab,t.note,t.lg,...t.h.map(x=>x[2]),t.nel?'negro leagues':''].join(' ').toLowerCase().includes(tdQ));
   for(const lg of [...new Set(T.map(t=>t.lg))]){
-    const ts=T.filter(t=>t.lg==lg&&hit(t));if(!ts.length)continue;n+=ts.length;
+    const ts=T.filter(t=>t.lg==lg&&hit(t)),fs=F.filter(t=>t.lg==lg&&hitF(t));if(!ts.length&&!fs.length)continue;n+=ts.length+fs.length;
     html+=`<h2 class="td-h">${lg=='CFB'?'College football':lg} <span class="td-note">${ts.length}</span></h2>`;
     for(const conf of [...new Set(ts.map(t=>t.conf||'Other'))]){
       html+=`<h3 class="td-sub">${esc(conf)}</h3><div class="td-grid">${ts.filter(t=>(t.conf||'Other')==conf).map(tdCard).join('')}</div>`;
     }
+    if(fs.length){const lab=lg=='NBA'?'Former teams (incl. BAA and ABA)':lg=='NFL'?'Former teams (incl. AAFC)':lg=='MLB'?'Former teams (incl. 19th-century clubs and Negro leagues)':'Former teams';
+      html+=`<details class="td-more"${tdQ?' open':''}><summary>${lab} · ${fs.length}</summary><div class="td-grid small">${fs.sort((a,b)=>a.y0-b.y0||a.nm.localeCompare(b.nm)).map(tdGone).join('')}</div></details>`}
   }
   list.innerHTML=html||'<p class="td-note">No teams match.</p>';
 }

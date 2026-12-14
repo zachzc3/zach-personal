@@ -119,6 +119,26 @@ body.in-discarded .item.noped .post{opacity:1;filter:none}
 .toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:20;display:flex;gap:10px;align-items:center;background:var(--ink);color:var(--bg);padding:10px 12px 10px 16px;border-radius:12px;font:600 14px Inter,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.3);max-width:94vw}
 .toast[hidden]{display:none}
 body.in-teams #filters,body.in-teams #grid,body.in-teams .empty{display:none!important}
+body.in-thumbs #filters,body.in-thumbs #grid,body.in-thumbs .empty{display:none!important}
+#thumbdir{padding-top:18px}.tbrules{display:flex;flex-wrap:wrap;gap:8px 16px;margin:10px 0 18px;font:600 13px Inter;color:var(--mute)}.tbrules span{display:flex;align-items:center;gap:6px}.tbrules i{width:16px;height:16px;border-radius:4px;border:1px solid var(--line)}
+.tbgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:18px}.tbcard{border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--card)}.tbinfo{padding:12px 14px 14px}.tbinfo h3{margin:0 0 6px;font:800 16px Archivo,sans-serif;display:flex;gap:8px;align-items:center}.tbinfo h3 span{font:700 12px Inter;background:var(--ink);color:var(--bg);border-radius:6px;padding:2px 6px}.tbinfo p{margin:3px 0;font:500 13px/1.4 Inter;color:var(--mute)}.tbinfo p b{color:var(--ink);font-weight:700}
+.tb{position:relative;aspect-ratio:16/9;container-type:inline-size;overflow:hidden;background:radial-gradient(120% 90% at 50% 100%,#1E5BD8 0,#0B1B3F 75%);color:#fff;font-family:Anton,sans-serif;text-transform:uppercase}
+.tbh{position:absolute;left:0;right:0;top:0;height:16cqw;background:#FFC629;color:#0B1B3F;display:flex;align-items:center;justify-content:center;gap:.26em;font-size:9.6cqw;line-height:1;letter-spacing:.01em;white-space:nowrap;border-bottom:1.1cqw solid #0B1B3F;box-shadow:0 .8cqw 2cqw rgba(0,0,0,.4)}.tbh b{color:#E63946;font-weight:400}
+.tbb{position:absolute;left:3cqw;right:3cqw;top:20cqw;bottom:3cqw;display:flex;align-items:center;gap:2.5cqw}
+.tbtag{position:absolute;right:1.6cqw;bottom:1.2cqw;font:800 2.2cqw Archivo,sans-serif;letter-spacing:.06em;color:#fff;opacity:.75;text-transform:none}
+.tbt{display:grid;place-items:center;border-radius:2cqw;font-size:9cqw;line-height:.95;text-align:center;box-shadow:0 .6cqw 0 rgba(0,0,0,.35);border:.6cqw solid #fff;position:relative}.tbt.sm{font-size:5.4cqw}.tbt em{position:absolute;left:-1.5cqw;top:-1.5cqw;width:6cqw;height:6cqw;border-radius:50%;background:#FFC629;color:#0B1B3F;font:400 4cqw/6cqw Anton;font-style:normal}
+.tbg2{flex:0 0 58%;height:100%;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:2cqw}
+.tbhd{flex:1;align-self:stretch;display:grid;place-items:end center}.tbhd.r{flex:0 0 26%}.tb .tbhead{width:100%;max-height:100%;filter:drop-shadow(0 0 1.4cqw rgba(255,198,41,.55))}.tb .tbhead .qm{font-size:34px}.tb .tbhead.sm{width:62%;filter:none}
+.tbar{position:absolute;width:16cqw}.tbar.a1{left:52%;top:52%}.tbar.a2{right:24%;top:24cqw;transform:scaleY(-1) rotate(-10deg)}
+.tbg3{flex:1;height:100%;display:grid;grid-template-columns:repeat(3,1fr);gap:1.6cqw;margin-bottom:10.5cqw}.tbp,.tbbig{background-size:cover;background-position:center;border-radius:1.6cqw;border:.5cqw solid #fff;display:grid;place-items:center;position:relative}.tbp i,.tbbig i,.tbsw i{font-style:normal;font-size:7cqw;color:#fff;text-shadow:0 0 1.5cqw #000,0 0 .5cqw #000}
+.tbsub{position:absolute;left:0;right:0;bottom:0;height:9cqw;background:#E63946;color:#fff;display:grid;place-items:center;font-size:5.6cqw}
+.tbg4{flex:1;height:100%;display:grid;grid-template-columns:repeat(4,1fr);gap:1.8cqw}.tbsw{border-radius:1.8cqw;border:.5cqw solid #fff;display:grid;place-items:center}
+.tbpath{flex:1;display:flex;align-items:center;gap:1cqw}.tbc{flex:1;aspect-ratio:1;border-radius:50%;display:grid;place-items:center;font-size:5.6cqw;border:.6cqw solid #fff}.tbto{font-size:7cqw;color:#FFC629}
+.tbteam{flex:1;height:100%;display:grid;grid-template-columns:repeat(4,1fr);gap:1.8cqw}.tbpl{border-radius:1.8cqw;border:.5cqw solid #fff;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;overflow:hidden}.tbpl b{font-size:5cqw;line-height:1;margin:.6cqw 0 1cqw}.tbpl span{position:absolute;left:1cqw;top:1cqw;width:5.4cqw;height:5.4cqw;border-radius:50%;background:#FFC629;color:#0B1B3F;display:grid;place-items:center;font-size:3.6cqw}
+.tbvs{flex:1;height:100%;display:flex;align-items:stretch;gap:2cqw}.tbvs .tbt{flex:1;font-size:12cqw}.tbtro{flex:0 0 22%;display:flex;flex-direction:column;align-items:center;justify-content:center}.tbtro svg{height:60%}.tbtro b{font-size:7cqw;color:#FFC629;font-weight:400}
+.tbbig{flex:1;height:100%}.tbbig i{font-size:16cqw}
+.tbn{position:absolute;right:3cqw;bottom:4cqw;width:17cqw;height:17cqw;border-radius:50%;background:#E63946;border:.9cqw solid #fff;display:grid;place-items:center;font-size:9cqw;box-shadow:0 .6cqw 1.6cqw rgba(0,0,0,.45)}
+.tblad{flex:0 0 74%;height:100%;display:flex;flex-direction:column;justify-content:space-between}.tblad div{height:22%;border-radius:1.6cqw;display:flex;align-items:center;padding-left:2.4cqw;font-size:6cqw;color:#0B1B3F;border:.4cqw solid #fff}
 #teamdir{padding-top:18px}
 .td-bar{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center}
 .td-bar input{font:500 15px Inter,sans-serif;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:7px 14px;min-height:36px;width:min(280px,100%)}
@@ -284,12 +304,12 @@ details.td-more>summary{cursor:pointer;font:700 15px Inter,sans-serif;margin:18p
   <div class="wrap">
     <a class="back" href="../">← Zach Personal</a>
     <h1>Post Formats</h1>
-    <p class="lede">416 ideas for trivia posts: 104 layouts, each in 4 colour themes. Formats 101–148 come from my Quiz Format Backlog and the Soluna mechanic map; 161–180 are my Image Creations tools (Map Creator, Formation Builder, Pictogram); 181–188 are the college lineup in card and field modes; 189–220 are a new set of multiple-choice designs; 221–252 are stat and map games (head to head, biggest stadium in the square, top 5 reveal, over/under, which came first, record card, played for both, closest guess); 253–292 add furthest north, blind résumé, quick fire, stat bracket, moving map, do the math, a 2×2 grid, timeline slot, spot the fake and same nickname; 293–332 add fill the score, name origin, missing vowels, where are they now, draft board, hidden bar chart, believe it or not, three teams one city, price check and spin the wheel; 333–372 are player games: silhouette with hints, clue ladder, body double, nickname match, career colour bar, silhouette stat, trophy shelf, first and last game, scouting report and two-sport star; 373–376 is the hint ring (four hints around a mystery head); 377–416 add season card, what links them, stadium nicknames, on this date, dynamic duo, score bug, Venn diagram, odometer, never wore it and who's older. Switch sizes for YouTube/X (1:1), Instagram (4:5), TikTok/Stories (9:16) or wide 16:9. Tap a post (or its Answer button) to see the answer reveal. Templates shows one of each design; Variations shows every colour version. Tap ☆ on the ones you like and ✕ on the ones you don't: those move to the Discarded templates tab, where ↩ restores them. Your picks are saved in this browser; hit “Copy my picks” and paste the list to Claude to turn them into Photoshop templates and builder code. The Team directory tab lists the colours of every NFL, NBA, MLB, NHL and college football team. To find questions to fill these designs, use <a href="../research/">Trivia Research</a>.</p>
+    <p class="lede">416 ideas for trivia posts: 104 layouts, each in 4 colour themes. Formats 101–148 come from my Quiz Format Backlog and the Soluna mechanic map; 161–180 are my Image Creations tools (Map Creator, Formation Builder, Pictogram); 181–188 are the college lineup in card and field modes; 189–220 are a new set of multiple-choice designs; 221–252 are stat and map games (head to head, biggest stadium in the square, top 5 reveal, over/under, which came first, record card, played for both, closest guess); 253–292 add furthest north, blind résumé, quick fire, stat bracket, moving map, do the math, a 2×2 grid, timeline slot, spot the fake and same nickname; 293–332 add fill the score, name origin, missing vowels, where are they now, draft board, hidden bar chart, believe it or not, three teams one city, price check and spin the wheel; 333–372 are player games: silhouette with hints, clue ladder, body double, nickname match, career colour bar, silhouette stat, trophy shelf, first and last game, scouting report and two-sport star; 373–376 is the hint ring (four hints around a mystery head); 377–416 add season card, what links them, stadium nicknames, on this date, dynamic duo, score bug, Venn diagram, odometer, never wore it and who's older. Switch sizes for YouTube/X (1:1), Instagram (4:5), TikTok/Stories (9:16) or wide 16:9. Tap a post (or its Answer button) to see the answer reveal. Templates shows one of each design; Variations shows every colour version. Tap ☆ on the ones you like and ✕ on the ones you don't: those move to the Discarded templates tab, where ↩ restores them. Your picks are saved in this browser; hit “Copy my picks” and paste the list to Claude to turn them into Photoshop templates and builder code. The Team directory tab lists the colours of every NFL, NBA, MLB, NHL and college football team. The Thumbnail templates tab has 8 YouTube thumbnail layouts in one house style. To find questions to fill these designs, use <a href="../research/">Trivia Research</a>.</p>
   </div>
 </header>
 
 <div class="bar band" style="padding-block:0">
-  <div class="wrap views" id="views" role="tablist"><button role="tab" data-v="main" aria-selected="true">Templates <span id="tcount">0</span></button><button role="tab" data-v="vars" aria-selected="false">Variations <span id="vcount">0</span></button><button role="tab" data-v="discarded" aria-selected="false">Discarded templates <span id="dcount">0</span></button><button role="tab" data-v="teams" aria-selected="false">Team directory <span id="tdcount">322</span></button></div>
+  <div class="wrap views" id="views" role="tablist"><button role="tab" data-v="main" aria-selected="true">Templates <span id="tcount">0</span></button><button role="tab" data-v="vars" aria-selected="false">Variations <span id="vcount">0</span></button><button role="tab" data-v="discarded" aria-selected="false">Discarded templates <span id="dcount">0</span></button><button role="tab" data-v="teams" aria-selected="false">Team directory <span id="tdcount">322</span></button><button role="tab" data-v="thumbs" aria-selected="false">Thumbnail templates <span>8</span></button></div>
   <div class="wrap" id="filters"></div>
 </div>
 
@@ -298,6 +318,7 @@ details.td-more>summary{cursor:pointer;font:700 15px Inter,sans-serif;margin:18p
     <div class="grid" id="grid"></div>
     <p class="empty" id="empty">No picks yet. Tap ☆ on a format to pick it.</p>
     <section id="teamdir" hidden></section>
+    <section id="thumbdir" hidden></section>
     <p class="empty" id="dempty">Nothing discarded yet. Tap ✕ on a design you don't like and it moves here.</p>
   </div>
 </main>
@@ -734,7 +755,7 @@ function setSize(k){size=k;const z=SIZES[k],g=document.getElementById('grid');
 const refitAll=()=>{grid.querySelectorAll('.item').forEach(i=>delete i.dataset.fit);fitSoon()};
 window.addEventListener('load',refitAll);document.fonts.ready.then(refitAll);
 const NOPE='zp-post-format-nope';
-let nope=new Set(JSON.parse(localStorage.getItem(NOPE)||'[]')),view=({'#discarded':'discarded','#variations':'vars','#teams':'teams'})[location.hash]||'main';
+let nope=new Set(JSON.parse(localStorage.getItem(NOPE)||'[]')),view=({'#discarded':'discarded','#variations':'vars','#teams':'teams','#thumbnails':'thumbs'})[location.hash]||'main';
 const saveNope=()=>localStorage.setItem(NOPE,JSON.stringify([...nope]));
 const KEY='zp-post-format-picks';
 let picks=new Set(JSON.parse(localStorage.getItem(KEY)||'[]'));
@@ -827,6 +848,7 @@ function refresh(){
   document.getElementById('dempty').style.display=view=='discarded'&&!nope.size?'block':'none';
   document.body.classList.toggle('in-discarded',view=='discarded');
   document.body.classList.toggle('in-teams',view=='teams');document.getElementById('teamdir').hidden=view!='teams';if(view=='teams'&&typeof teamDir=='function')teamDir();
+  document.body.classList.toggle('in-thumbs',view=='thumbs');document.getElementById('thumbdir').hidden=view!='thumbs';if(view=='thumbs'&&typeof thumbDir=='function')thumbDir();
   document.querySelectorAll('#views [data-v]').forEach(t=>t.setAttribute('aria-selected',t.dataset.v==view));fitSoon();
 }
 grid.addEventListener('click',e=>{if(e.target.closest('.flip,.post')){const it=e.target.closest('.item');it.classList.toggle('rev');draw(it);return}
@@ -835,7 +857,7 @@ grid.addEventListener('click',e=>{if(e.target.closest('.flip,.post')){const it=e
     else if(view=='main'){const was=sibs(it).filter(m=>!nope.has(m));was.forEach(m=>{nope.add(m);picks.delete(m)});save();undoToast(was,it.l.name)}
     else{nope.add(n);picks.delete(n);save();askAll(n)}saveNope();refresh();return}
   const b=e.target.closest('.star');if(!b)return;const n=+b.closest('.item').dataset.n;picks.has(n)?picks.delete(n):(picks.add(n),nope.delete(n),saveNope());save();refresh()});
-document.getElementById('views').addEventListener('click',e=>{const t=e.target.closest('[data-v]');if(!t)return;view=t.dataset.v;history.replaceState(null,'',({discarded:'#discarded',vars:'#variations',teams:'#teams'})[view]||location.pathname);refresh();window.scrollTo({top:document.querySelector('.bar').offsetTop})});
+document.getElementById('views').addEventListener('click',e=>{const t=e.target.closest('[data-v]');if(!t)return;view=t.dataset.v;history.replaceState(null,'',({discarded:'#discarded',vars:'#variations',teams:'#teams',thumbs:'#thumbnails'})[view]||location.pathname);refresh();window.scrollTo({top:document.querySelector('.bar').offsetTop})});
 // after an X: offer to X the other colours of the same design, or undo
 const toast=document.createElement('div');toast.className='toast';toast.hidden=true;document.body.appendChild(toast);let toastT;
 function hideToast(){toast.hidden=true;clearTimeout(toastT)}
@@ -925,6 +947,38 @@ function tdDraw(){
   list.innerHTML=html||'<p class="td-note">No teams match.</p>';
 }
 if(view=='teams')refresh();
+</script>
+<script>
+/* Thumbnail templates: one house style (yellow banner, navy/blue body, red arrows, Anton).
+   Team colour blocks and drawn heads stand in for logos and player cut-outs. */
+const TB=(top,body,extra='')=>`<div class="tb"><div class="tbh">${top}</div><div class="tbb">${body}</div>${extra}<span class="tbtag">ZST</span></div>`;
+const tile=(bg,fg,txt,cls='')=>`<div class="tbt ${cls}" style="background:${bg};color:${fg}">${txt}</div>`;
+const arrowSvg=(cls)=>`<svg class="tbar ${cls}" viewBox="0 0 100 60" aria-hidden="true"><path d="M4 44C30 50 56 40 74 20" fill="none" stroke="#E63946" stroke-width="9" stroke-linecap="round"/><path d="M60 14l22-4-6 22z" fill="#E63946"/></svg>`;
+const THUMBS=[
+ {name:'4 clues',use:'Guess the player by 4 clues (any league)',title:'Guess the NFL Player by 4 Clues 🏈',swap:'League word, 4 clue tiles (team colour block, number, position, college), mystery head',
+  html:()=>TB('Guess the <b>NFL</b> player',`<div class="tbg2">${tile('#E31837','#FFB81C','KC')}${tile('#1E5BD8','#fff','15')}${tile('#fff','#0B1B3F','QB','sm')}${tile('#CC0000','#fff','Texas<br>Tech','sm')}</div><div class="tbhd">${head('tbhead')}</div>`,arrowSvg('a1'))},
+ {name:'Name all N',use:'Big “name every” videos (stadiums, logos, helmets)',title:'Can You Name All 136 College Football Stadiums? 🏟️',swap:'The number, the topic line, 6 photos or colour tiles',
+  html:()=>TB('Name all <b>136</b>',`<div class="tbg3">${[IMG.arrow,IMG.met,IMG.arrow,IMG.met,IMG.arrow,IMG.met].map((u,k)=>`<div class="tbp" style="background-image:url('${u}');${k%2?'background-position:30% 40%':''}"><i>?</i></div>`).join('')}</div>`,`<div class="tbsub">College football stadiums</div>`)},
+ {name:'Guess the team',use:'Guess the team by logo, colours, mascot or old logo',title:'Guess the NFL Team by Its Colors 🏈',swap:'8 team tiles (logos in the real thumbnail), the clue type in the banner',
+  html:()=>TB('Guess the <b>team</b>',`<div class="tbg4">${[['#203731','#FFB612'],['#008E97','#FC4C02'],['#4F2683','#FFC62F'],['#FB4F14','#002244'],['#002244','#69BE28'],['#00338D','#C60C30'],['#101820','#FFB612'],['#0B1B3F','#E31837']].map(([a,b])=>`<div class="tbsw" style="background:linear-gradient(135deg,${a} 0 55%,${b} 55%)"><i>?</i></div>`).join('')}</div>`)},
+ {name:'Who did they play for',use:'Career path / trade history',title:'Guess the NBA Player by Their Teams 🏀',swap:'Team stops in order (colour blocks or logos), years, mystery head',
+  html:()=>TB('Who is <b>it?</b>',`<div class="tbpath">${[['#860038','#FDBB30','CLE'],['#98002E','#F9A01B','MIA'],['#860038','#FDBB30','CLE'],['#552583','#FDB927','LAL']].map(([a,b,t],k)=>`${k?'<span class="tbto">›</span>':''}<div class="tbc" style="background:${a};color:${b}">${t}</div>`).join('')}</div><div class="tbhd r">${head('tbhead')}</div>`,arrowSvg('a2'))},
+ {name:'Build your team',use:'Build your ultimate team (pick one per round)',title:'Build Your Ultimate NFL Team 🏈',swap:'League, 4 player cut-outs in team colours, position labels',
+  html:()=>TB('Build your <b>NFL</b> team!',`<div class="tbteam">${[['#E31837','QB'],['#002244','WR'],['#203731','RB'],['#00338D','TE']].map(([c,p],k)=>`<div class="tbpl" style="background:${c}">${head('tbhead sm')}<b>${p}</b><span>${k+1}</span></div>`).join('')}</div>`)},
+ {name:'Guess the winner',use:'Guess the champion by year',title:'Guess the Super Bowl Winner by Year! 🏆',swap:'Event + year, the two finalists (colour blocks or logos), trophy',
+  html:()=>TB('Guess the <b>winner</b>',`<div class="tbvs">${tile('#A71930','#000','ATL<em>A</em>','big')}<div class="tbtro"><svg viewBox="0 0 60 100" aria-hidden="true"><path d="M30 6c8 0 13 6 11 14L35 70h-10L19 20C17 12 22 6 30 6z" fill="#cfd5dc"/><rect x="18" y="72" width="24" height="10" rx="2" fill="#cfd5dc"/><rect x="12" y="84" width="36" height="10" rx="2" fill="#9aa3ad"/></svg><b>2017</b></div>${tile('#002244','#fff','NE<em>B</em>','big')}</div>`)},
+ {name:'Name the stadium',use:'Single-topic photo quizzes (stadiums, arenas)',title:'Name the NFL Stadium 🏟️ 25 Questions',swap:'One big photo, the count badge',
+  html:()=>TB('Name the <b>stadium</b>',`<div class="tbbig" style="background-image:url('${IMG.arrow}')"><i>?</i></div>`,`<div class="tbn">25</div>`)},
+ {name:'Easy to impossible',use:'Mixed trivia with difficulty levels',title:'NFL Quiz: Easy to Impossible 🏈 40 Questions',swap:'League, 4 difficulty bars (colours stay fixed)',
+  html:()=>TB('<b>NFL</b> quiz',`<div class="tblad">${[['Easy','#2BB673',35],['Medium','#FFC629',55],['Hard','#F7931E',75],['Impossible','#E63946',100]].map(([l,c,w])=>`<div style="width:${w}%;background:${c}">${l}</div>`).join('')}</div>`,`<div class="tbn">40</div>`)}
+];
+function thumbDir(){
+  const box=document.getElementById('thumbdir');if(box.dataset.done)return;box.dataset.done=1;
+  box.innerHTML=`<p class="td-note">One house style for every YouTube thumbnail, built on what the biggest sports quiz channels share: a fixed banner that says what you do (“Guess the…”, “Name all…”), 4–9 big things to recognise, a number, and the same colours on every video so people know it's yours before they read it. On the real thumbnails, swap the colour blocks for logos and the heads for player cut-outs.</p>
+  <div class="tbrules"><span><i style="background:#FFC629"></i>Banner #FFC629</span><span><i style="background:#0B1B3F"></i>Navy #0B1B3F</span><span><i style="background:#1E5BD8"></i>Blue #1E5BD8</span><span><i style="background:#E63946"></i>Red #E63946</span><span>Font: Anton, all caps · 1280 × 720 · banner ≤ 4 words · one word in red</span></div>
+  <div class="tbgrid">${THUMBS.map((t,k)=>`<article class="tbcard">${t.html()}<div class="tbinfo"><h3><span>T${k+1}</span>${esc(t.name)}</h3><p><b>For</b> ${esc(t.use)}</p><p><b>Title</b> ${esc(t.title)}</p><p><b>Swap each video</b> ${esc(t.swap)}</p></div></article>`).join('')}</div>`;
+}
+if(view=='thumbs')thumbDir();
 </script>
 </body>
 </html>

@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Trivia Research · Zach Personal</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#101216);--ink:light-dark(#121418,#eef0f4);--mute:light-dark(#5a6070,#a3a9b6);--line:light-dark(#e3e5ea,#262a33);--card:light-dark(#f6f7f9,#181b21);--yt:light-dark(#c4262e,#f05a5f);--ok:light-dark(#1e7d3e,#4fd07c)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip;padding-bottom:90px}
+a{color:inherit}
+.band{padding-block:clamp(22px,4vw,44px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1180px;margin:0 auto}
+.back{font-size:14px;color:var(--mute);text-decoration:none}
+h1{font:800 clamp(34px,5vw,52px)/1.05 Archivo,system-ui,sans-serif;letter-spacing:-.02em;margin:8px 0 0}
+.lede{margin:10px 0 0;color:var(--mute);max-width:72ch}
+.bar{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(8px);border-block:1px solid var(--line)}
+.row{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;padding:10px 0}
+.views{display:flex;gap:4px;border-bottom:1px solid var(--line);padding-top:8px}
+.views button{font:700 15px Inter,sans-serif;background:none;border:0;border-bottom:3px solid transparent;color:var(--mute);padding:8px 14px 9px;cursor:pointer}
+.views button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--yt)}
+.chip{font:600 14px Inter,sans-serif;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:7px 14px;cursor:pointer;min-height:36px}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chip.act{background:var(--yt);border-color:var(--yt);color:#fff}
+.chip:disabled{opacity:.45;cursor:default}
+.lab{font:700 12px Inter,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);margin-right:2px}
+input,select{font:500 15px Inter,sans-serif;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:7px 12px;min-height:36px}
+input[type=number]{width:92px}
+.sp{flex:1}
+.status{color:var(--mute);font-size:14px;margin:14px 0 0}
+.list{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:14px;margin-top:16px}
+.q{border:1px solid var(--line);border-radius:14px;background:var(--card);padding:14px 16px;display:flex;flex-direction:column;gap:10px}
+.q.in{border-color:var(--ok);box-shadow:0 0 0 1px var(--ok) inset}
+.k{font:700 11px Inter,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--yt)}
+.qt{font:700 17px/1.3 Inter,sans-serif;outline:none;border-radius:6px}
+.qt:focus,.det:focus{box-shadow:0 0 0 2px var(--line)}
+.opts{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:0;padding:0;list-style:none}
+.opts li{border:1px solid var(--line);background:var(--bg);border-radius:9px;padding:6px 9px;font-size:14px;display:flex;gap:7px;align-items:baseline}
+.opts li i{font-style:normal;font-weight:800;color:var(--mute)}
+.opts li.ans{border-color:var(--ok);color:var(--ok);font-weight:700}
+.det{font-size:13px;color:var(--mute);outline:none;border-radius:6px}
+.meta{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12px;color:var(--mute)}
+.tag{border:1px solid var(--line);border-radius:99px;padding:1px 8px;font-weight:600}
+.meta .sp{flex:1}
+.mini{font:700 13px Inter,sans-serif;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:9px;padding:6px 10px;cursor:pointer;min-height:34px}
+.mini.add{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.q.in .mini.add{background:var(--ok);border-color:var(--ok);color:#fff}
+.basket{position:fixed;left:0;right:0;bottom:0;z-index:9;background:color-mix(in srgb,var(--bg) 94%,transparent);backdrop-filter:blur(8px);border-top:1px solid var(--line);padding:10px max(5vw,16px)}
+.basket .row{padding:0;max-width:1180px;margin:0 auto}
+.basket b{font:800 16px Archivo,sans-serif}
+.facts h2{font:800 22px/1.2 Archivo,sans-serif;margin:26px 0 6px}
+.facts h3{font:700 13px Inter,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);margin:18px 0 6px}
+.facts ul{margin:0;padding-left:18px}
+.facts li{margin:2px 0}
+.yrs{display:flex;flex-wrap:wrap;gap:6px}
+.yrs span{border:1px solid var(--line);border-radius:8px;padding:2px 8px;font:600 13px ui-monospace,Consolas,monospace;background:var(--card)}
+.how{color:var(--mute);font-size:14px;max-width:80ch}
+.how code{font:13px ui-monospace,Consolas,monospace;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:1px 5px}
+.toast{position:fixed;left:50%;bottom:78px;transform:translateX(-50%);z-index:20;background:var(--ink);color:var(--bg);padding:9px 14px;border-radius:10px;font:600 14px Inter,sans-serif}
+.toast[hidden]{display:none}
+[hidden]{display:none!important}
+footer{color:var(--mute);font-size:13px}
+</style>
+</head>
+<body>
+<header class="band">
+  <div class="wrap">
+    <a class="back" href="../">← Zach Personal</a>
+    <h1>Trivia Research</h1>
+    <p class="lede">Turns the data behind my cross-era sim sites into ready-to-check trivia questions: champions, first overall picks, MVPs, Heisman winners, title counts, name changes and home venues for the NFL, NBA, MLB, NHL and college football. Pick a league and question types, generate, tick the good ones into the basket, and export a CSV for my Post Queue (or Question Master). Team facts shows everything the data knows about one franchise.</p>
+  </div>
+</header>
+
+<div class="bar band" style="padding-block:0">
+  <div class="wrap">
+    <div class="views" role="tablist" id="views"><button role="tab" data-v="build" aria-selected="true">Question builder</button><button role="tab" data-v="facts" aria-selected="false">Team facts</button><button role="tab" data-v="how" aria-selected="false">How it works</button></div>
+    <div class="row" id="lgrow"><span class="lab">League</span></div>
+    <div class="row" id="ctl-build"><span class="lab">Types</span><span id="types"></span><span class="sp"></span>
+      <label class="lab" for="y0">Years</label><input type="number" id="y0" aria-label="From year"><input type="number" id="y1" aria-label="To year">
+      <input type="search" id="team" placeholder="Only this team…" aria-label="Only questions about this team" style="width:170px">
+      <select id="n" aria-label="How many"><option>12</option><option selected>24</option><option>48</option></select>
+      <button class="chip act" id="go">Generate</button></div>
+    <div class="row" id="ctl-facts" hidden><span class="lab">Team</span><select id="fteam" aria-label="Team" style="min-width:260px"></select></div>
+  </div>
+</div>
+
+<main class="band" style="padding-top:0">
+  <div class="wrap">
+    <section id="v-build"><p class="status" id="status">Loading…</p><div class="list" id="list"></div></section>
+    <section id="v-facts" class="facts" hidden></section>
+    <section id="v-how" class="how" hidden>
+      <h2>Where the facts come from</h2>
+      <p>Everything is read live from the data files of my sim sites (NFL, NBA, MLB, NHL and college football cross-era sims on this domain), so fixing a fact there fixes it here. Team names are the names a franchise used that season (the 1963 champion is the Chicago Bears, the 1957 World Series winner is the Milwaukee Braves). NBA and NHL seasons are written as 2008–09; NFL and MLB as a single year.</p>
+      <p>Wrong options are chosen to be believable: other finalists from nearby years, the other top picks in the same draft, the other Heisman finalists, the next teams on a leaderboard.</p>
+      <h2>Getting questions into the Post Queue</h2>
+      <p>1. Tick questions into the basket (it stays in this browser). You can edit a question or its answer detail by clicking the text. 2. Hit <b>Export for Post Queue</b>: it downloads a CSV. 3. On my PC run:</p>
+      <p><code>python "C:/Users/zachc/Documents/Trivia Channels/Builders/Engine/import_research.py"</code></p>
+      <p>It adds the newest export in Downloads to the Post Queue as <b>Idea</b> rows, fills logo IDs for team options, skips questions already in the queue, and files the CSV away. Check each fact, then set Status to Ready for the post renderer.</p>
+      <p><b>Export for Question Master</b> downloads the same questions in Question Master's columns (QID left blank) to paste in.</p>
+      <p>The data can lag or be wrong, so every exported row is marked to be checked before it is used.</p>
+    </section>
+  </div>
+</main>
+
+<div class="basket"><div class="row"><b id="bcount">Basket · 0</b><span class="sp"></span>
+  <button class="chip" id="bshow" aria-pressed="false">Show basket</button>
+  <button class="chip act" id="xpq">Export for Post Queue</button>
+  <button class="chip" id="xqm">Export for Question Master</button>
+  <button class="chip" id="bclear">Clear</button></div></div>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+const BASE='https://zachzc3.github.io/';
+const SITES={NFL:'nfl-cross-era-sim',NBA:'nba-cross-era-sim',MLB:'mlb-cross-era-sim',NHL:'nhl-cross-era-sim',CFB:'cfb-cross-era-sim'};
+const LGS=Object.keys(SITES);
+const SEASON_END={NBA:1,NHL:1};
+const TYPES={
+  champ:{name:'Champions',lgs:['NFL','NBA','MLB','NHL']},
+  count:{name:'Title counts',lgs:['NFL','NBA','MLB','NHL']},
+  last:{name:'Last title',lgs:['NFL','NBA','MLB','NHL']},
+  draft:{name:'#1 picks',lgs:['NFL','NBA','NHL']},
+  award:{name:'MVPs & awards',lgs:['NBA']},
+  heis:{name:'Heisman',lgs:['CFB']},
+  hist:{name:'Name changes',lgs:['NFL','NBA','MLB','NHL']},
+  venue:{name:'Home venues',lgs:['MLB','NHL']},
+};
+const ROMAN=n=>{const m=[[50,'L'],[40,'XL'],[10,'X'],[9,'IX'],[5,'V'],[4,'IV'],[1,'I']];let s='';for(const[v,r]of m)while(n>=v){s+=r;n-=v}return s};
+const esc=t=>String(t??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]);
+const norm=s=>String(s||'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+const season=(lg,y)=>SEASON_END[lg]?`${y-1}–${String(y).slice(2)}`:String(y);
+
+/* ---------- data ---------- */
+const cache={};
+const get=(lg,f)=>cache[lg+f]??=fetch(BASE+SITES[lg]+'/'+f+'.json').then(r=>{if(!r.ok)throw new Error(f+' '+r.status);return r.json()});
+const loadScript=src=>new Promise(ok=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=ok;document.head.appendChild(s)});
+let DIR=null;   // Team Directory entities (public file from Post Formats)
+async function directory(){if(!DIR){await loadScript('../post-formats/teams.js?v='+Math.floor(Date.now()/36e5));DIR=window.TEAMS||[]}return DIR}
+const T={};     // lg -> {byId, list}
+async function teams(lg){
+  if(T[lg])return T[lg];
+  const raw=await get(lg,'teams'),dir=await directory();
+  const list=raw.map(t=>{
+    const eras=(t.names||[]).filter(n=>n&&n[2]).map(n=>({a:n[0],b:n[1],nm:n[2],city:n[3]||''}));
+    const cur=t.active===true||t.active===1||!!t.cur;
+    const name=t.nm||(eras.length?eras[eras.length-1].nm:t.id);
+    if(cur&&eras.length)eras[eras.length-1].b=null;
+    const first=t.first??(eras[0]||{}).a,last=cur?9999:(t.last??(eras.at(-1)||{}).b);
+    const curName=eras.length?eras.at(-1).nm:name;
+    let ent='';
+    if(cur){const want=norm(curName),hit=dir.find(d=>d.lg===lg&&(norm(d.nm)===want||norm(d.nm).replace(/s$/,'')===want.replace(/s$/,'')));ent=hit?hit.e:''}
+    return {id:t.id,cur,eras,first,last,name:curName,ent};
+  });
+  return T[lg]={list,byId:Object.fromEntries(list.map(t=>[t.id,t]))};
+}
+function nameAt(tm,y){if(!tm)return null;const e=tm.eras.find(e=>e.a<=y&&(e.b==null||y<=e.b));return e?e.nm:(tm.eras.length?(y<tm.eras[0].a?tm.eras[0].nm:tm.eras.at(-1).nm):tm.name)}
+const activeAt=(tt,y)=>tt.list.filter(t=>t.first<=y&&y<=t.last);
+
+/* ---------- helpers ---------- */
+let seed=Date.now()%2147483647;
+const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
+const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(rnd()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const pick=(a,n)=>shuffle(a).slice(0,n);
+function opts(ans,pool){const seen=new Set([norm(ans)]),w=[];for(const p of pool){const k=norm(p);if(p&&!seen.has(k)){seen.add(k);w.push(p)}if(w.length===3)break}return w.length===3?shuffle([ans,...w]):null}
+function numOpts(ans,step=1,min=1){const c=new Set([ans]);const d=shuffle([-3,-2,-1,1,2,3].map(x=>x*step));for(const x of d){if(c.size>=4)break;if(ans+x>=min)c.add(ans+x)}return [...c].sort((a,b)=>a-b).map(String)}
+function Q(o){o.opts=o.opts.map(String);o.ans=String(o.ans);return o}
+const teamFmt=o=>o.every(x=>x.length<=14)?'Big letter tiles':'Poll card';
+const inYears=y=>y>=+ui.y0.value&&y<=+ui.y1.value;
+
+/* ---------- generators: each returns a list of question objects ---------- */
+/* Titles a franchise does not claim (the history stayed in the old city) */
+const NOT_CLAIMED={NBA:{OKC:[1979]}};
+const claimed=(lg,r)=>!((NOT_CLAIMED[lg]||{})[r.w]||[]).includes(r.y);
+const TITLE={NFL:'Super Bowl',NBA:'NBA title',MLB:'World Series',NHL:'Stanley Cup'};
+async function champRows(lg){
+  const c=await get(lg,'champions');
+  if(lg==='NFL')return c.filter(x=>x.w).map(x=>({y:x.s,w:x.w,l:x.l,sc:x.sc,kind:x.lg,n:x.n,how:x.how}));
+  if(lg==='NBA')return c.filter(x=>x.w).map(x=>({y:x.s,w:x.w,l:x.l,sc:x.sc,kind:x.lg}));
+  if(lg==='MLB')return c.filter(x=>x.w&&x.k==='WS'&&x.s>=1903)   /* modern World Series only (the 1880s "World's Series" were exhibitions) */.map(x=>({y:x.s,w:x.w,l:x.l,sc:x.sc,kind:'WS'}));
+  if(lg==='NHL')return [{y:1916,w:'MTL',kind:'pre',note:'NHA era'},...c.filter(x=>x.cup).map(x=>({y:x.s,w:x.cup,l:x.ru,sc:x.fs,note:x.note,kind:'Cup'}))];
+}
+function champTitle(lg,r){
+  if(lg==='NFL')return r.kind==='SB'?{q:`Who won Super Bowl ${ROMAN(r.n)}?`,k:'Super Bowl history',ctx:`the ${r.y} season`}
+    :r.kind==='NFL'?{q:r.how==='standings'?`Which team won the ${r.y} NFL title?`:`Who won the ${r.y} NFL Championship?`,k:'NFL history'}
+    :{q:`Who won the ${r.y} ${r.kind} Championship?`,k:r.kind+' history'};
+  if(lg==='NBA')return {q:`Who won the ${r.y} ${r.kind} Finals?`,k:r.kind==='NBA'?'NBA Finals':r.kind+' history'};
+  if(lg==='MLB')return {q:`Who won the ${r.y} World Series?`,k:'World Series'};
+  return {q:`Who won the ${r.y} Stanley Cup?`,k:'Stanley Cup'};
+}
+const GEN={
+  async champ(lg){
+    const tt=await teams(lg),rows=(await champRows(lg)).filter(r=>r.kind!=='pre'&&inYears(r.y));
+    const all=await champRows(lg);
+    return rows.map(r=>{
+      const name=nameAt(tt.byId[r.w],r.y);if(!name)return null;
+      const near=all.filter(x=>Math.abs(x.y-r.y)<=6&&x.y!==r.y).flatMap(x=>[x.w,x.l]).filter(Boolean);
+      const pool=[r.l&&nameAt(tt.byId[r.l],r.y),...shuffle(near.filter(id=>{const t=tt.byId[id];return t&&t.first<=r.y&&r.y<=t.last}).map(id=>nameAt(tt.byId[id],r.y))),...shuffle(activeAt(tt,r.y).map(t=>nameAt(t,r.y)))];
+      const o=opts(name,pool);if(!o)return null;
+      const t=champTitle(lg,r),lose=r.l&&nameAt(tt.byId[r.l],r.y);
+      const det=[lose?`Beat the ${lose}${r.sc?' '+r.sc:''}`:'',r.note||'',t.ctx?`(${t.ctx})`:''].filter(Boolean).join(' ');
+      return Q({id:`${lg}-champ-${r.kind}-${r.y}`,lg,type:'champ',q:t.q,opts:o,ans:name,det,kicker:t.k,team:tt.byId[r.w],fmt:teamFmt(o)});
+    }).filter(Boolean);
+  },
+  async count(lg){
+    const tt=await teams(lg),rows=await champRows(lg);
+    const sets={NFL:[['Super Bowls',r=>r.kind==='SB'],['NFL championships (including Super Bowls)',r=>r.kind==='SB'||(r.kind==='NFL'&&r.y<1966)]   /* from 1966 the Super Bowl is the title; don't count the 1966-69 NFL title games twice */],
+      NBA:[['NBA championships',r=>r.kind==='NBA'||r.kind==='BAA']],MLB:[['World Series titles',r=>true]],NHL:[['Stanley Cups',r=>true]]}[lg];
+    const out=[];
+    for(const[label,f]of sets){
+      const n={};rows.filter(f).filter(r=>claimed(lg,r)).forEach(r=>{const t=tt.byId[r.w];if(t&&t.cur)n[r.w]=(n[r.w]||0)+1});
+      const rank=Object.entries(n).sort((a,b)=>b[1]-a[1]);
+      if(rank.length>=4&&rank[0][1]>rank[1][1]){
+        const top=rank.slice(0,4).map(([id])=>tt.byId[id].name);
+        out.push(Q({id:`${lg}-most-${norm(label).replace(/ /g,'-')}`,lg,type:'count',q:`Which franchise has won the most ${label}?`,opts:shuffle(top),ans:top[0],
+          det:rank.slice(0,4).map(([id,c])=>`${tt.byId[id].name} ${c}`).join(' · '),kicker:`${lg} records`,team:tt.byId[rank[0][0]],fmt:teamFmt(top)}));
+      }
+      for(const[id,c]of rank.filter(([,c])=>c>=2)){
+        const t=tt.byId[id],yrs=rows.filter(f).filter(r=>r.w===id&&claimed(lg,r)).map(r=>r.y);
+        const tag=y=>{const nm=nameAt(t,y);return nm!==t.name?` (${nm})`:''};
+        out.push(Q({id:`${lg}-count-${norm(label).replace(/ /g,'-')}-${id}`,lg,type:'count',q:`How many ${label} have the ${t.name} won?`,opts:numOpts(c),ans:c,
+          det:`${c}: ${yrs.map(y=>(lg==='NFL'&&label.startsWith('Super')?ROMAN(rows.find(r=>r.y===y&&r.kind==='SB').n):season(lg,y))+tag(y)).join(', ')}`,kicker:`${lg} records`,team:t,fmt:'Countdown'}));
+      }
+    }
+    return out;
+  },
+  async last(lg){
+    const tt=await teams(lg),rows=await champRows(lg),label=TITLE[lg],f=lg==='NFL'?(r=>r.kind==='SB'):lg==='NBA'?(r=>r.kind!=='ABA'):(r=>true);
+    const lastBy={};rows.filter(f).filter(r=>claimed(lg,r)).forEach(r=>{const t=tt.byId[r.w];if(t&&t.cur)lastBy[r.w]=Math.max(lastBy[r.w]||0,r.y)});
+    return Object.entries(lastBy).filter(([,y])=>inYears(y)).map(([id,y])=>{
+      const t=tt.byId[id],yrs=[...new Set(rows.filter(f).map(r=>r.y))].filter(x=>x!==y&&Math.abs(x-y)<=12);
+      const o=shuffle([y,...pick(yrs,3)]).sort((a,b)=>a-b).map(x=>lg==='NFL'?`Super Bowl ${ROMAN(rows.find(r=>r.y===x&&r.kind==='SB').n)}`:season(lg,x));
+      const a=lg==='NFL'?`Super Bowl ${ROMAN(rows.find(r=>r.y===y&&r.kind==='SB').n)}`:season(lg,y);
+      if(o.length<4)return null;
+      const r=rows.find(r=>r.y===y&&r.w===id&&f(r)),lose=r&&r.l&&nameAt(tt.byId[r.l],y);
+      return Q({id:`${lg}-last-${id}`,lg,type:'last',q:lg==='NFL'?`What was the last Super Bowl the ${t.name} won?`:`When did the ${t.name} last win the ${label}?`,opts:o,ans:a,
+        det:`${a}${lose?`, beating the ${lose}${r.sc?' '+r.sc:''}`:''}${lg==='NFL'?` (${y} season)`:''}`,kicker:label,team:t,fmt:'Countdown'});
+    }).filter(Boolean);
+  },
+  async draft(lg){
+    const tt=await teams(lg),d=await get(lg,'draft');
+    let rows;   // -> {y, pk, player, team, pos, from}
+    if(lg==='NFL')rows=d.p.filter(r=>r[0]==='NFL'&&r[2]===1&&r[3]<=4).map(r=>({y:r[1],pk:r[3],player:r[5],team:r[4],pos:r[7]}));
+    else if(lg==='NBA')rows=d.filter(r=>r[1]===1&&r[2]<=4).map(r=>({y:r[0],pk:r[2],player:r[3],team:r[6],pos:r[5],from:r[7]}));
+    else rows=d.p.filter(r=>r[1]===1&&r[2]<=4).map(r=>({y:r[0],pk:r[2],player:r[3],team:r[6],pos:r[4],from:r[8]}));
+    const out=[];
+    for(const y of [...new Set(rows.map(r=>r.y))].filter(inYears)){
+      const yr=rows.filter(r=>r.y===y).sort((a,b)=>a.pk-b.pk),one=yr[0];if(!one||one.pk!==1)continue;
+      const others=yr.slice(1).map(r=>r.player);
+      if(others.length<3)continue;
+      const tn=nameAt(tt.byId[one.team],y);if(!tn)continue;
+      const o=shuffle([one.player,...others.slice(0,3)]);
+      out.push(Q({id:`${lg}-draft1-${y}`,lg,type:'draft',q:`Who was the first overall pick in the ${y} ${lg} Draft?`,opts:o,ans:one.player,
+        det:`Taken by the ${tn}${one.pos?' · '+one.pos:''}${one.from?(lg==='NHL'?' · '+one.from:' · from '+one.from):''}. Picks 2–4: ${others.slice(0,3).join(', ')}`,kicker:`${lg} Draft · ${y}`,team:tt.byId[one.team],fmt:'Poll card'}));
+      const o2=opts(tn,[...yr.slice(1).map(r=>nameAt(tt.byId[r.team],y)),...shuffle(activeAt(tt,y).map(t=>nameAt(t,y)))]);
+      if(o2)out.push(Q({id:`${lg}-draft1team-${y}`,lg,type:'draft',q:`Which team took ${one.player} first overall in the ${y} ${lg} Draft?`,opts:o2,ans:tn,
+        det:`${one.player}${one.pos?' ('+one.pos+')':''}${one.from?(lg==='NHL'?', '+one.from:', from '+one.from):''}`,kicker:`${lg} Draft · ${y}`,team:tt.byId[one.team],fmt:teamFmt(o2)}));
+    }
+    return out;
+  },
+  async award(lg){
+    const tt=await teams(lg),a=await get(lg,'awards');
+    const NAMES={mvp:'NBA MVP',roy:'NBA Rookie of the Year',fmvp:'NBA Finals MVP',dpoy:'NBA Defensive Player of the Year',['6moy']:'NBA Sixth Man of the Year',mip:'NBA Most Improved Player'};
+    const out=[];
+    for(const[k,label]of Object.entries(NAMES)){
+      const rows=a.filter(r=>r[0]===k);
+      for(const r of rows.filter(r=>inYears(r[1]))){
+        const near=rows.filter(x=>x[2]!==r[2]&&Math.abs(x[1]-r[1])<=4).map(x=>x[2]);
+        const firstTeam=a.filter(x=>x[0]==='alln1'&&x[1]===r[1]&&x[2]!==r[2]).map(x=>x[2]);
+        const o=opts(r[2],[...shuffle(k==='mvp'||k==='fmvp'?firstTeam:[]),...shuffle(near)]);if(!o)continue;
+        const tn=nameAt(tt.byId[r[4]],r[1]);
+        out.push(Q({id:`${lg}-${k}-${r[1]}`,lg,type:'award',q:`Who won ${label} for the ${season(lg,r[1])} season?`,opts:o,ans:r[2],det:`${r[2]}${tn?', '+tn:''}`,kicker:label,team:tt.byId[r[4]],fmt:'Poll card'}));
+      }
+    }
+    return out;
+  },
+  async heis(){
+    const h=(await get('CFB','heisman')).rows,out=[];
+    for(const y of [...new Set(h.map(r=>r[0]))].filter(inYears)){
+      const yr=h.filter(r=>r[0]===y).sort((a,b)=>a[1]-b[1]),w=yr.find(r=>r[1]===1);if(!w||yr.length<4)continue;
+      out.push(Q({id:`CFB-heisman-${y}`,lg:'CFB',type:'heis',q:`Who won the ${y} Heisman Trophy?`,opts:shuffle(yr.slice(0,4).map(r=>r[2])),ans:w[2],
+        det:`${w[2]}, ${w[5]} ${w[3]}. Runner-up: ${yr[1][2]} (${yr[1][5]})`,kicker:'Heisman Trophy',school:w[5],fmt:'Poll card'}));
+      const schools=[...new Set(h.filter(r=>Math.abs(r[0]-y)<=5).map(r=>r[5]))];
+      const o=opts(w[5],shuffle(schools));
+      if(o)out.push(Q({id:`CFB-heisman-school-${y}`,lg:'CFB',type:'heis',q:`Which school did ${y} Heisman winner ${w[2]} play for?`,opts:o,ans:w[5],det:`${w[2]}, ${w[3]}, ${w[5]}`,kicker:'Heisman Trophy',school:w[5],fmt:teamFmt(o)}));
+    }
+    return out;
+  },
+  async hist(lg){
+    const tt=await teams(lg),out=[];
+    const formers=tt.list.flatMap(t=>t.eras.slice(0,-1).map(e=>e.nm));
+    for(const t of tt.list.filter(t=>t.cur&&t.eras.length>1)){
+      for(let i=1;i<t.eras.length;i++){
+        const prev=t.eras[i-1],next=t.eras[i];if(prev.nm===next.nm||!inYears(next.a))continue;
+        const o=opts(prev.nm,shuffle(formers.filter(n=>n!==prev.nm&&n!==next.nm&&!t.eras.some(e=>e.nm===n))));
+        if(o)out.push(Q({id:`${lg}-hist-prev-${t.id}-${next.a}`,lg,type:'hist',q:`Before they became the ${next.nm} in ${season(lg,next.a)}, what were they called?`,opts:o,ans:prev.nm,
+          det:t.eras.map(e=>`${e.nm} (${e.a}${e.b==null?'–now':e.b!==e.a?'–'+e.b:''})`).join(' → '),kicker:'Name changes',team:t,fmt:teamFmt(o)}));
+        const yrs=numOpts(next.a,1,1850).map(Number),so=yrs.map(y=>season(lg,y));
+        out.push(Q({id:`${lg}-hist-year-${t.id}-${next.a}`,lg,type:'hist',q:SEASON_END[lg]?`In which season did the ${prev.nm} first play as the ${next.nm}?`:`In which season did the ${prev.nm} first play as the ${next.nm}?`,opts:so,ans:season(lg,next.a),
+          det:`${prev.nm} ${prev.a}${prev.b&&prev.b!==prev.a?'–'+prev.b:''} → ${next.nm} from ${season(lg,next.a)}`,kicker:'Name changes',team:t,fmt:'Countdown'}));
+      }
+    }
+    return out;
+  },
+  async venue(lg){
+    const tt=await teams(lg),out=[];
+    if(lg==='MLB'){
+      const parks=(await get('MLB','parks')).filter(p=>!p.nel&&p.g>=400&&p.teams&&p.teams.length);
+      for(const p of parks){
+        const [id,a,b]=p.teams.slice().sort((x,y)=>y[3]-x[3])[0],t=tt.byId[id];if(!t||!inYears(b))continue;
+        const nm=nameAt(t,b),now=b>=2025&&t.cur;
+        const o=opts(nm,shuffle(activeAt(tt,b).map(x=>nameAt(x,b))));if(!o)continue;
+        out.push(Q({id:`MLB-park-${p.id}`,lg,type:'venue',q:now?`Which MLB team plays its home games at ${p.nm}?`:`Which team called ${p.nm} home from ${a} to ${b}?`,opts:o,ans:nm,
+          det:`${p.nm}, ${p.city}${p.st?', '+p.st:''} · home of the ${nm} ${a}–${now?'now':b}`,kicker:'Ballparks',team:t,fmt:teamFmt(o)}));
+      }
+    } else {
+      const ar=(await get('NHL','arenas')).a.filter(x=>x.g>=300&&x.ten);
+      for(const x of ar){
+        const [id,[a,b]]=Object.entries(x.ten).sort((p,q)=>q[1][2]-p[1][2])[0],t=tt.byId[id];if(!t||!inYears(b))continue;
+        const nm=nameAt(t,b),now=b>=2026&&t.cur;
+        const o=opts(nm,shuffle(activeAt(tt,b).map(z=>nameAt(z,b))));if(!o)continue;
+        out.push(Q({id:`NHL-arena-${norm(x.id)}`,lg,type:'venue',q:now?`Which NHL team plays its home games at ${x.id}?`:`Which team called ${x.id} home from ${season(lg,a)} to ${season(lg,b)}?`,opts:o,ans:nm,
+          det:`${x.id}${x.loc?', '+x.loc.split(',').slice(-2).join(',').trim():''} · opened ${x.opened||'?'}`,kicker:'Arenas',team:t,fmt:teamFmt(o)}));
+      }
+    }
+    return out;
+  },
+};
+
+/* ---------- UI ---------- */
+const ui=Object.fromEntries(['y0','y1','team','n','go','list','status','types','lgrow','fteam','bcount','toast'].map(i=>[i,document.getElementById(i)]));
+let lg='NFL',on=new Set(['champ','draft','hist']),shown=[],view='build';
+const BK='zp-research-basket';
+let basket=JSON.parse(localStorage.getItem(BK)||'[]');
+const saveB=()=>{localStorage.setItem(BK,JSON.stringify(basket));ui.bcount.textContent=`Basket · ${basket.length}`};
+function toast(m){ui.toast.textContent=m;ui.toast.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>ui.toast.hidden=true,1800)}
+ui.lgrow.insertAdjacentHTML('beforeend',LGS.map(l=>`<button class="chip" data-lg="${l}" aria-pressed="${l===lg}">${l==='CFB'?'College football':l}</button>`).join(''));
+function drawTypes(){ui.types.innerHTML=Object.entries(TYPES).map(([k,t])=>`<button class="chip" data-t="${k}" aria-pressed="${on.has(k)&&t.lgs.includes(lg)}" ${t.lgs.includes(lg)?'':'disabled'}>${t.name}</button>`).join(' ')}
+function setYears(){const r={NFL:[1920,2025],NBA:[1947,2026],MLB:[1876,2025],NHL:[1918,2026],CFB:[1935,2025]}[lg];ui.y0.value=r[0];ui.y1.value=r[1];ui.y0.min=ui.y1.min=r[0];ui.y0.max=ui.y1.max=r[1]}
+drawTypes();setYears();saveB();
+
+const teamHit=q=>{const f=norm(ui.team.value);if(!f)return true;return norm([q.q,q.ans,q.det,...q.opts,q.team&&q.team.name].join(' ')).includes(f)};
+async function generate(){
+  const types=[...on].filter(k=>TYPES[k].lgs.includes(lg));
+  if(!types.length){ui.status.textContent='Pick at least one question type.';ui.list.innerHTML='';return}
+  ui.status.textContent='Reading the '+(lg==='CFB'?'college football':lg)+' sim data…';
+  try{
+    const all=(await Promise.all(types.map(k=>GEN[k](lg)))).map(a=>a.filter(teamHit));
+    const n=+ui.n.value,per=Math.ceil(n/types.length);
+    let qs=all.flatMap(a=>pick(a,per));
+    if(qs.length<n)qs=qs.concat(pick(all.flat().filter(q=>!qs.includes(q)),n-qs.length));
+    shown=shuffle(qs).slice(0,n);
+    const total=all.reduce((s,a)=>s+a.length,0);
+    ui.status.textContent=`${shown.length} of ${total} possible questions. Generate again for a different set. Click a question or detail to edit it.`;
+    draw();
+  }catch(e){ui.status.textContent='Could not read the sim data: '+e.message;console.error(e)}
+}
+const inB=id=>basket.some(b=>b.id===id);
+function card(q){
+  const L='ABCD';
+  return `<article class="q${inB(q.id)?' in':''}" data-id="${esc(q.id)}"><span class="k">${esc(q.kicker)}</span>
+  <div class="qt" contenteditable="true" spellcheck="true" data-f="q">${esc(q.q)}</div>
+  <ul class="opts">${q.opts.map((o,i)=>`<li class="${o===q.ans?'ans':''}"><i>${L[i]}</i>${esc(o)}</li>`).join('')}</ul>
+  <div class="det" contenteditable="true" data-f="det">${esc(q.det)}</div>
+  <div class="meta"><span class="tag">${esc(q.lg)}</span><span class="tag">${esc(q.fmt)}</span>${q.team&&q.team.ent?`<span class="tag" title="Team colours">${esc(q.team.name)}</span>`:''}<span class="sp"></span>
+  <button class="mini" data-a="shuffle" title="Shuffle the options">Shuffle</button><button class="mini add" data-a="add">${inB(q.id)?'✓ In basket':'＋ Basket'}</button></div></article>`;
+}
+function draw(){ui.list.innerHTML=(view==='basket'?basket:shown).map(card).join('')||`<p class="status">${view==='basket'?'The basket is empty.':''}</p>`}
+const find=id=>shown.find(q=>q.id===id)||basket.find(q=>q.id===id);
+const slim=q=>({...q,team:q.team?{name:q.team.name,ent:q.team.ent}:null});
+ui.list.addEventListener('click',e=>{
+  const b=e.target.closest('[data-a]');if(!b)return;const el=b.closest('.q'),q=find(el.dataset.id);
+  if(b.dataset.a==='add'){
+    if(inB(q.id)){basket=basket.filter(x=>x.id!==q.id)}else{basket.push(slim(q))}
+    saveB();if(view==='basket')draw();else el.outerHTML=card(q);
+  } else {q.opts=shuffle(q.opts);const bq=basket.find(x=>x.id===q.id);if(bq)bq.opts=q.opts;saveB();el.outerHTML=card(q)}
+});
+ui.list.addEventListener('input',e=>{const f=e.target.dataset.f;if(!f)return;const q=find(e.target.closest('.q').dataset.id);q[f]=e.target.textContent;const bq=basket.find(x=>x.id===q.id);if(bq){bq[f]=q[f];saveB()}});
+document.getElementById('ctl-build').addEventListener('click',e=>{const t=e.target.closest('[data-t]');if(!t||t.disabled)return;on.has(t.dataset.t)?on.delete(t.dataset.t):on.add(t.dataset.t);drawTypes()});
+ui.lgrow.addEventListener('click',e=>{const b=e.target.closest('[data-lg]');if(!b)return;lg=b.dataset.lg;ui.lgrow.querySelectorAll('[data-lg]').forEach(x=>x.setAttribute('aria-pressed',x===b));
+  if(![...on].some(k=>TYPES[k].lgs.includes(lg)))Object.entries(TYPES).forEach(([k,t])=>t.lgs.includes(lg)&&on.add(k));drawTypes();setYears();
+  if(view==='facts')facts();else{view==='basket'&&setBasketView(false);generate()}});
+ui.go.addEventListener('click',()=>{setBasketView(false);generate()});
+const bshow=document.getElementById('bshow');
+function setBasketView(v){bshow.setAttribute('aria-pressed',v);if(v){view='basket';switchTab('build',true);ui.status.textContent='Your basket. Click a question to edit it; untick to remove.';draw()}else if(view==='basket'){view='build';draw()}}
+bshow.addEventListener('click',()=>setBasketView(bshow.getAttribute('aria-pressed')!=='true'));
+document.getElementById('bclear').addEventListener('click',()=>{if(!basket.length)return;if(confirm(`Empty the basket (${basket.length} questions)?`)){basket=[];saveB();draw()}});
+
+/* ---------- export ---------- */
+const csvCell=v=>{v=String(v??'');return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+function download(name,rows){
+  const blob=new Blob(['\ufeff'+rows.map(r=>r.map(csvCell).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+}
+const stamp=()=>new Date().toISOString().slice(0,16).replace(/[-:T]/g,'');
+document.getElementById('xpq').addEventListener('click',()=>{
+  if(!basket.length)return toast('The basket is empty');
+  const H=['#','Status','Format','Colours','Team (Entity)','Question','Option A','Option B','Option C','Option D','Answer','Answer detail','Image IDs','Logo IDs','Sizes','Question ID','Notes','Kicker'];
+  download(`research-post-queue-${stamp()}.csv`,[H,...basket.map(q=>['','Idea',q.fmt,q.team&&q.team.ent?'Team colours':'Brand',q.team&&q.team.ent||'',q.q,...q.opts,q.ans,q.det,'','','',q.id,`From the ${q.lg} sim data: check before Ready`,q.kicker])]);
+  toast(`Exported ${basket.length} questions`);
+});
+document.getElementById('xqm').addEventListener('click',()=>{
+  if(!basket.length)return toast('The basket is empty');
+  const SPORT={NFL:'NFL',NBA:'NBA',MLB:'MLB',NHL:'NHL',CFB:'College Football'};
+  const H=['QID','Status','Sport','League','Type','Question','Correct Answer','Wrong Answer 1','Wrong Answer 2','Wrong Answer 3','Correct Position','Explanation','Teams','Notes'];
+  download(`research-question-master-${stamp()}.csv`,[H,...basket.map(q=>{const w=q.opts.filter(o=>o!==q.ans);return ['','Draft',SPORT[q.lg],q.lg,TYPES[q.type].name,q.q,q.ans,...w,'ABCD'[q.opts.indexOf(q.ans)],q.det,q.team?q.team.name:'',`Trivia Research ${q.id}: check before use`]})]);
+  toast(`Exported ${basket.length} questions`);
+});
+
+/* ---------- team facts ---------- */
+async function fillTeams(){
+  const sel=ui.fteam;
+  if(lg==='CFB'){sel.innerHTML='<option>College football: Heisman winners by school</option>';return}
+  const tt=await teams(lg);
+  const cur=tt.list.filter(t=>t.cur).sort((a,b)=>a.name.localeCompare(b.name)),old=tt.list.filter(t=>!t.cur).sort((a,b)=>a.name.localeCompare(b.name));
+  sel.innerHTML=`<optgroup label="Current">${cur.map(t=>`<option value="${t.id}">${esc(t.name)}</option>`).join('')}</optgroup><optgroup label="Former">${old.map(t=>`<option value="${t.id}">${esc(t.name)} (${t.first}–${t.last})</option>`).join('')}</optgroup>`;
+}
+async function facts(){
+  const box=document.getElementById('v-facts');
+  if(!ui.fteam.options.length||ui.fteam.dataset.lg!==lg){await fillTeams();ui.fteam.dataset.lg=lg}
+  if(lg==='CFB'){
+    const h=(await get('CFB','heisman')).rows.filter(r=>r[1]===1),by={};h.forEach(r=>(by[r[5]]??=[]).push(r));
+    box.innerHTML=`<h2>Heisman winners by school</h2>`+Object.entries(by).sort((a,b)=>b[1].length-a[1].length).map(([s,rs])=>`<h3>${esc(s)} · ${rs.length}</h3><ul>${rs.map(r=>`<li>${r[0]} · ${esc(r[2])} (${esc(r[3])})</li>`).join('')}</ul>`).join('');return;
+  }
+  const tt=await teams(lg),t=tt.byId[ui.fteam.value]||tt.list[0];if(!t)return;
+  const rows=await champRows(lg),won=rows.filter(r=>r.w===t.id),lost=rows.filter(r=>r.l===t.id);
+  let picks=[];try{const d=await get(lg,'draft');
+    picks=lg==='NFL'?d.p.filter(r=>r[0]==='NFL'&&r[2]===1&&r[3]===1&&r[4]===t.id).map(r=>[r[1],r[5],r[7]]):lg==='NBA'?d.filter(r=>r[1]===1&&r[2]===1&&r[6]===t.id).map(r=>[r[0],r[3],r[5]]):lg==='NHL'?d.p.filter(r=>r[1]===1&&r[2]===1&&r[6]===t.id).map(r=>[r[0],r[3],r[4]]):[]}catch(e){}
+  let mvps=[];if(lg==='NBA'){const a=await get('NBA','awards');mvps=a.filter(r=>r[0]==='mvp'&&r[4]===t.id)}
+  const lab=r=>lg==='NFL'?(r.kind==='SB'?`Super Bowl ${ROMAN(r.n)} (${r.y})`:`${r.y} ${r.kind}`):lg==='NBA'&&r.kind!=='NBA'?`${season(lg,r.y)} ${r.kind}`:season(lg,r.y);
+  box.innerHTML=`<h2>${esc(t.name)}</h2><p class="how">${t.cur?'Active':'Former team'} · ${season(lg,t.first)}–${t.cur?'now':season(lg,t.last)}${t.ent?' · in the Team Directory as '+esc(t.ent):''}</p>
+  ${t.eras.length>1?`<h3>Names</h3><ul>${t.eras.map(e=>`<li>${e.a}${e.b==null?'–now':e.b!==e.a?'–'+e.b:''} · ${esc(e.nm)}${e.city?' ('+esc(e.city)+')':''}</li>`).join('')}</ul>`:''}
+  <h3>Titles and title games won · ${won.length}${lg==='NFL'?` · official championship count ${won.filter(r=>r.kind==='SB'||(r.kind==='NFL'&&r.y<1966)).length}`:''}${won.some(r=>!claimed(lg,r))?' · the franchise doesn\'t claim '+won.filter(r=>!claimed(lg,r)).map(r=>season(lg,r.y)+' ('+nameAt(t,r.y)+')').join(', '):''}</h3>${won.length?`<div class="yrs">${won.map(r=>`<span title="${esc(r.l?'beat '+nameAt(tt.byId[r.l],r.y)+' '+(r.sc||''):r.note||'')}">${esc(lab(r))}</span>`).join('')}</div>`:'<p class="how">None in the data.</p>'}
+  ${lost.length?`<h3>Lost in the final · ${lost.length}</h3><div class="yrs">${lost.map(r=>`<span>${esc(lab(r))}</span>`).join('')}</div>`:''}
+  ${picks.length?`<h3>First overall picks made · ${picks.length}</h3><ul>${picks.map(p=>`<li>${p[0]} · ${esc(p[1])}${p[2]?' ('+esc(p[2])+')':''}</li>`).join('')}</ul>`:''}
+  ${mvps.length?`<h3>MVPs · ${mvps.length}</h3><ul>${mvps.map(r=>`<li>${season(lg,r[1])} · ${esc(r[2])}</li>`).join('')}</ul>`:''}`;
+}
+ui.fteam.addEventListener('change',facts);
+
+/* ---------- tabs ---------- */
+function switchTab(v,keep){
+  document.querySelectorAll('#views [data-v]').forEach(b=>b.setAttribute('aria-selected',b.dataset.v===v));
+  document.getElementById('v-build').hidden=v!=='build';document.getElementById('v-facts').hidden=v!=='facts';document.getElementById('v-how').hidden=v!=='how';
+  document.getElementById('ctl-build').hidden=v!=='build';document.getElementById('ctl-facts').hidden=v!=='facts';document.getElementById('lgrow').hidden=v==='how';
+  if(!keep){if(view==='basket')bshow.setAttribute('aria-pressed','false');view=v}
+  if(v==='facts')facts();
+}
+document.getElementById('views').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(b){switchTab(b.dataset.v);if(b.dataset.v==='build')draw()}});
+generate();
+</script>
+</body>
+</html>

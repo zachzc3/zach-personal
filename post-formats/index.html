@@ -103,6 +103,11 @@ svg.sil{fill:currentColor}
 .nope{width:40px;height:40px;border-radius:10px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-size:17px;line-height:1;color:var(--mute);flex:none}
 .nope[aria-pressed=true]{background:#D7263D;border-color:#D7263D;color:#fff}
 .item.noped .post{opacity:.3;filter:grayscale(1)}
+.views{display:flex;gap:4px;padding-top:8px!important;padding-bottom:0!important;border-bottom:1px solid var(--line)}
+.views button{font:700 15px Inter,sans-serif;background:none;border:0;border-bottom:3px solid transparent;color:var(--mute);padding:8px 14px 9px;cursor:pointer}
+.views button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--yt)}
+.views span{display:inline-block;min-width:22px;font-size:12px;background:var(--card);border:1px solid var(--line);border-radius:99px;padding:1px 7px;margin-left:4px;color:var(--mute)}
+body.in-discarded .item.noped .post{opacity:1;filter:none}
 .toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:20;display:flex;gap:10px;align-items:center;background:var(--ink);color:var(--bg);padding:10px 12px 10px 16px;border-radius:12px;font:600 14px Inter,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.3);max-width:94vw}
 .toast[hidden]{display:none}
 .toast button{font:700 13px Inter,sans-serif;border:0;border-radius:8px;padding:7px 10px;cursor:pointer;background:var(--bg);color:var(--ink)}
@@ -167,11 +172,12 @@ svg.sil{fill:currentColor}
   <div class="wrap">
     <a class="back" href="../">← Zach Personal</a>
     <h1>Post Formats</h1>
-    <p class="lede">220 ideas for trivia posts: 55 layouts, each in 4 colour themes. Formats 101–148 come from my Quiz Format Backlog and the Soluna mechanic map; 161–180 are my Image Creations tools (Map Creator, Formation Builder, Pictogram); 181–188 are the college lineup in card and field modes; 189–220 are a new set of multiple-choice designs. Switch sizes for YouTube/X (1:1), Instagram (4:5), TikTok/Stories (9:16) or wide 16:9. Tap a post (or its Answer button) to see the answer reveal. Tap ☆ on the ones you like and ✕ on the ones you don't (X'd designs hide; “Show X'd” brings them back). Your picks are saved in this browser; hit “Copy my picks” and paste the list to Claude to turn them into Photoshop templates and builder code.</p>
+    <p class="lede">220 ideas for trivia posts: 55 layouts, each in 4 colour themes. Formats 101–148 come from my Quiz Format Backlog and the Soluna mechanic map; 161–180 are my Image Creations tools (Map Creator, Formation Builder, Pictogram); 181–188 are the college lineup in card and field modes; 189–220 are a new set of multiple-choice designs. Switch sizes for YouTube/X (1:1), Instagram (4:5), TikTok/Stories (9:16) or wide 16:9. Tap a post (or its Answer button) to see the answer reveal. Tap ☆ on the ones you like and ✕ on the ones you don't: those move to the Discarded templates tab, where ↩ restores them. Your picks are saved in this browser; hit “Copy my picks” and paste the list to Claude to turn them into Photoshop templates and builder code.</p>
   </div>
 </header>
 
 <div class="bar band" style="padding-block:0">
+  <div class="wrap views" id="views" role="tablist"><button role="tab" data-v="main" aria-selected="true">Templates</button><button role="tab" data-v="discarded" aria-selected="false">Discarded templates <span id="dcount">0</span></button></div>
   <div class="wrap" id="filters"></div>
 </div>
 
@@ -179,6 +185,7 @@ svg.sil{fill:currentColor}
   <div class="wrap">
     <div class="grid" id="grid"></div>
     <p class="empty" id="empty">No picks yet. Tap ☆ on a format to pick it.</p>
+    <p class="empty" id="dempty">Nothing discarded yet. Tap ✕ on a design you don't like and it moves here.</p>
   </div>
 </main>
 
@@ -445,7 +452,7 @@ function setSize(k){size=k;const z=SIZES[k],g=document.getElementById('grid');
   document.querySelectorAll('.post .size').forEach(e=>e.textContent=z.w+' × '+z.h);
   localStorage.setItem('zp-post-format-size',k)}
 const NOPE='zp-post-format-nope';
-let nope=new Set(JSON.parse(localStorage.getItem(NOPE)||'[]')),showNope=false;
+let nope=new Set(JSON.parse(localStorage.getItem(NOPE)||'[]')),view=location.hash=='#discarded'?'discarded':'main';
 const saveNope=()=>localStorage.setItem(NOPE,JSON.stringify([...nope]));
 const KEY='zp-post-format-picks';
 let picks=new Set(JSON.parse(localStorage.getItem(KEY)||'[]'));
@@ -464,7 +471,7 @@ grid.innerHTML=ALL.map(({n,l,t,ti})=>{
 const F=document.getElementById('filters');
 F.innerHTML=fams.map(f=>`<button class="chip" data-f="${f}" aria-pressed="${f=='All'}">${f}</button>`).join('')
  +`<span style="width:10px"></span>`+['All',...THEMES.map(t=>t.name)].map(x=>`<button class="chip" data-t="${x}" aria-pressed="${x=='All'}">${x=='All'?'All colours':x}</button>`).join('')
- +`<span class="sp"></span>`+SIZES.map((z,k)=>`<button class="chip" data-z="${k}" aria-pressed="false" title="${z.w} × ${z.h}">${z.name}</button>`).join('')+`<button class="chip" id="ans" aria-pressed="false">Show answers</button><button class="chip" id="tpl" aria-pressed="false">Template view</button><span class="count" id="cnt"></span><button class="chip" id="only" aria-pressed="false">Show my picks</button><button class="chip" id="shownope" aria-pressed="false">Show X'd</button><button class="chip act" id="copy">Copy my picks</button>`;
+ +`<span class="sp"></span>`+SIZES.map((z,k)=>`<button class="chip" data-z="${k}" aria-pressed="false" title="${z.w} × ${z.h}">${z.name}</button>`).join('')+`<button class="chip" id="ans" aria-pressed="false">Show answers</button><button class="chip" id="tpl" aria-pressed="false">Template view</button><span class="count" id="cnt"></span><button class="chip" id="only" aria-pressed="false">Show my picks</button><button class="chip act" id="copy">Copy my picks</button>`;
 
 let tplOn=false,allRev=false;
 function draw(item){const x=ALL[+item.dataset.n-1],p=item.querySelector('.post'),rev=item.classList.contains('rev');
@@ -507,34 +514,37 @@ function refresh(){
   grid.querySelectorAll('.item').forEach(el=>{
     const n=+el.dataset.n, p=picks.has(n), x=nope.has(n);
     el.classList.toggle('picked',p); const b=el.querySelector('.star'); b.setAttribute('aria-pressed',p); b.textContent=p?'★':'☆';
-    el.classList.toggle('noped',x); el.querySelector('.nope').setAttribute('aria-pressed',x);
-    const vis=(fam=='All'||el.dataset.fam==fam)&&(theme=='All'||el.dataset.theme==theme)&&(!only||p)&&(!x||showNope);
+    el.classList.toggle('noped',x); const nb=el.querySelector('.nope'); nb.setAttribute('aria-pressed',x); nb.textContent=x?'↩':'✕'; nb.title=x?'Restore to Templates':'Discard'; nb.setAttribute('aria-label',(x?'Restore format ':'Discard format ')+n);
+    const vis=(fam=='All'||el.dataset.fam==fam)&&(theme=='All'||el.dataset.theme==theme)&&(!only||p)&&(view=='discarded'?x:!x);
     el.hidden=!vis; if(vis)shown++;
   });
-  document.getElementById('cnt').textContent=`${picks.size} picked · ${nope.size} X'd`;document.getElementById('shownope').textContent=`Show X'd (${nope.size})`;
-  document.getElementById('empty').style.display=only&&!picks.size?'block':'none';
+  document.getElementById('cnt').textContent=`${picks.size} picked`;document.getElementById('dcount').textContent=nope.size;
+  document.getElementById('empty').style.display=view=='main'&&only&&!picks.size?'block':'none';
+  document.getElementById('dempty').style.display=view=='discarded'&&!nope.size?'block':'none';
+  document.body.classList.toggle('in-discarded',view=='discarded');
+  document.querySelectorAll('#views [data-v]').forEach(t=>t.setAttribute('aria-selected',t.dataset.v==view));
 }
 grid.addEventListener('click',e=>{if(e.target.closest('.flip,.post')){const it=e.target.closest('.item');it.classList.toggle('rev');draw(it);return}
   const xb=e.target.closest('.nope');if(xb){const n=+xb.closest('.item').dataset.n;if(nope.has(n)){nope.delete(n);hideToast()}else{nope.add(n);picks.delete(n);save();askAll(n)}saveNope();refresh();return}
   const b=e.target.closest('.star');if(!b)return;const n=+b.closest('.item').dataset.n;picks.has(n)?picks.delete(n):(picks.add(n),nope.delete(n),saveNope());save();refresh()});
+document.getElementById('views').addEventListener('click',e=>{const t=e.target.closest('[data-v]');if(!t)return;view=t.dataset.v;history.replaceState(null,'',view=='discarded'?'#discarded':location.pathname);refresh();window.scrollTo({top:document.querySelector('.bar').offsetTop})});
 // after an X: offer to X the other colours of the same design, or undo
 const toast=document.createElement('div');toast.className='toast';toast.hidden=true;document.body.appendChild(toast);let toastT;
 function hideToast(){toast.hidden=true;clearTimeout(toastT)}
 function askAll(n){const x=ALL[n-1],sib=ALL.filter(y=>y.li===x.li&&y.n!==n).map(y=>y.n);
-  toast.innerHTML=`<span>X'd #${n} ${x.l.name}</span><button data-a="all">X all 4 colours</button><button data-a="undo">Undo</button>`;toast.hidden=false;
+  toast.innerHTML=`<span>Moved #${n} ${x.l.name} to Discarded templates</span><button data-a="all">Discard all 4 colours</button><button data-a="undo">Undo</button>`;toast.hidden=false;
   toast.onclick=e=>{const a=e.target.dataset.a;if(!a)return;if(a=='all')sib.forEach(m=>{nope.add(m);picks.delete(m)});else nope.delete(n);save();saveNope();refresh();hideToast()};
   clearTimeout(toastT);toastT=setTimeout(hideToast,7000)}
 F.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
   if(b.dataset.f){fam=b.dataset.f;F.querySelectorAll('[data-f]').forEach(x=>x.setAttribute('aria-pressed',x==b))}
   else if(b.dataset.t){theme=b.dataset.t;F.querySelectorAll('[data-t]').forEach(x=>x.setAttribute('aria-pressed',x==b))}
   else if(b.id=='only'){only=!only;b.setAttribute('aria-pressed',only)}
-  else if(b.id=='shownope'){showNope=!showNope;b.setAttribute('aria-pressed',showNope)}
   else if(b.dataset.z){setSize(+b.dataset.z);return}
   else if(b.id=='ans'){allRev=!allRev;b.setAttribute('aria-pressed',allRev);grid.querySelectorAll('.item').forEach(it=>{it.classList.toggle('rev',allRev);draw(it)});return}
   else if(b.id=='tpl'){setTemplate(b.getAttribute('aria-pressed')!=='true');return}
   else if(b.id=='copy'){const list=ALL.filter(x=>picks.has(x.n)).map(x=>`#${x.n} ${x.l.name} (${x.l.fam}, ${x.t.name} theme)`);
     const gone=[...new Set(ALL.filter(x=>nope.has(x.n)).map(x=>{const all=ALL.filter(y=>y.li===x.li).every(y=>nope.has(y.n));return all?`${x.l.name} (all colours)`:`#${x.n} ${x.l.name} (${x.t.name})`}))];
-    document.getElementById('out').value=(list.length?`My post format picks (${list.length}):\n`+list.join('\n')+`\n\nMake each one as a question post and an answer reveal.\nSizes to make: `+SIZES.map(z=>`${z.name} (${z.w}×${z.h})`).join(', '):'No picks yet.')+(gone.length?`\n\nX'd, not for me (${gone.length}):\n`+gone.join('\n'):'');dlg.showModal()}
+    document.getElementById('out').value=(list.length?`My post format picks (${list.length}):\n`+list.join('\n')+`\n\nMake each one as a question post and an answer reveal.\nSizes to make: `+SIZES.map(z=>`${z.name} (${z.w}×${z.h})`).join(', '):'No picks yet.')+(gone.length?`\n\nDiscarded templates (${gone.length}):\n`+gone.join('\n'):'');dlg.showModal()}
   refresh()});
 document.getElementById('cp').onclick=()=>{navigator.clipboard.writeText(document.getElementById('out').value);document.getElementById('cp').textContent='Copied ✓'};
 tplOn=!!localStorage.getItem('zp-post-format-template');grid.querySelectorAll('.item').forEach(draw);

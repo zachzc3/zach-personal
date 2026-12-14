@@ -71,7 +71,7 @@ footer{color:var(--mute);font-size:13px}
   <div class="wrap">
     <a class="back" href="../">← Zach Personal</a>
     <h1>Trivia Research</h1>
-    <p class="lede">Turns the data behind my cross-era sim sites into ready-to-check trivia questions: champions, first overall picks, MVPs, Heisman winners, title counts, name changes, home venues and records (Monday night and Thanksgiving wins, Christmas Day games, playoff wins, win streaks, best seasons, rivalries) for the NFL, NBA, MLB, NHL, college football and college basketball. Pick a league and question types, generate, tick the good ones into the basket, and export a CSV for my Post Queue (or Question Master). Team facts shows everything the data knows about one franchise.</p>
+    <p class="lede">Turns the data behind my cross-era sim sites into ready-to-check trivia questions: champions and who they beat, first and last titles, title-winning coaches, Hall of Famers, stadiums and capacity, first overall picks, MVPs, Heisman winners, name changes, home venues and records (Monday night and Thanksgiving wins, Christmas Day games, playoff wins, win streaks, best seasons, rivalries) for the NFL, NBA, MLB, NHL, college football and college basketball. Pick a league and question types, generate, tick the good ones into the basket, and export a CSV for my Post Queue (or Question Master). Team facts shows everything the data knows about one franchise.</p>
   </div>
 </header>
 
@@ -121,12 +121,15 @@ const SEASON_END={NBA:1,NHL:1};
 const TYPES={
   champ:{name:'Champions',lgs:['NFL','NBA','MLB','NHL','CBB']},
   count:{name:'Title counts',lgs:['NFL','NBA','MLB','NHL','CBB']},
-  last:{name:'Last title',lgs:['NFL','NBA','MLB','NHL','CBB']},
+  last:{name:'First & last title',lgs:['NFL','NBA','MLB','NHL','CBB']},
   draft:{name:'#1 picks',lgs:['NFL','NBA','NHL']},
   award:{name:'MVPs & awards',lgs:['NBA']},
   heis:{name:'Heisman',lgs:['CFB']},
   hist:{name:'Name changes',lgs:['NFL','NBA','MLB','NHL']},
   venue:{name:'Home venues',lgs:['MLB','NHL']},
+  stad:{name:'Stadiums & capacity',lgs:['NFL','MLB','NHL','CFB']},
+  coach:{name:'Coaches',lgs:['NFL','NBA','MLB','NHL','CFB','CBB']},
+  hof:{name:'Hall of Famers',lgs:['NFL','NBA']},
   rec:{name:'Records',lgs:['NFL','NBA','MLB','NHL','CFB','CBB']},
 };
 const ROMAN=n=>{const m=[[50,'L'],[40,'XL'],[10,'X'],[9,'IX'],[5,'V'],[4,'IV'],[1,'I']];let s='';for(const[v,r]of m)while(n>=v){s+=r;n-=v}return s};
@@ -209,8 +212,10 @@ const GEN={
       const o=opts(name,pool);if(!o)return null;
       const t=champTitle(lg,r),lose=r.l&&nameAt(tt.byId[r.l],r.y);
       const det=[lose?`Beat ${the(lg,lose)}${r.sc?' '+r.sc:''}`:'',r.note||'',t.ctx?`(${t.ctx})`:''].filter(Boolean).join(' ');
-      return Q({id:`${lg}-champ-${r.kind}-${r.y}`,lg,type:'champ',q:t.q,opts:o,ans:name,det,kicker:t.k,team:tt.byId[r.w],fmt:teamFmt(o)});
-    }).filter(Boolean);
+      const main=Q({id:`${lg}-champ-${r.kind}-${r.y}`,lg,type:'champ',q:t.q,opts:o,ans:name,det,kicker:t.k,team:tt.byId[r.w],fmt:teamFmt(o)});
+      const o2=lose&&r.how!=='standings'&&opts(lose,pool.filter(n=>n&&n!==name&&n!==lose));
+      return o2?[main,Q({id:`${lg}-champopp-${r.kind}-${r.y}`,lg,type:'champ',q:`Who did ${the(lg,name)} beat in ${EVENT(lg,r)}?`,opts:o2,ans:lose,det:`${name} ${r.sc||''} over ${the(lg,lose)}`.replace('  ',' '),kicker:t.k,team:tt.byId[r.l],fmt:teamFmt(o2)})]:[main];
+    }).filter(Boolean).flat();
   },
   async count(lg){
     const tt=await teams(lg),rows=await champRows(lg);
@@ -571,6 +576,132 @@ GEN.rec=async function(lg){
   }
   return out;
 };
+
+/* ---------- people and places: coaches, Hall of Famers, stadiums ---------- */
+const EVENT=(lg,r)=>lg==='NFL'?(r.kind==='SB'?`Super Bowl ${ROMAN(r.n)}`:r.how==='standings'?`the ${r.y} ${r.kind} title`:`the ${r.y} ${r.kind} Championship Game`):lg==='NBA'?`the ${r.y} ${r.kind==='NBA'?'NBA':r.kind} Finals`:lg==='MLB'?`the ${r.y} World Series`:lg==='NHL'?`the ${r.y} Stanley Cup Final`:`the ${r.y} NCAA title game`;
+/* "most" question about people (coaches); margin = how far ahead the leader must be */
+function mostPeople(lg,counts,{id,verb,kick,note,margin=1,gap=2,team}){
+  const W=lg==='MLB'?'manager':'coach';
+  const rank=Object.entries(counts).filter(([n,c])=>n&&c>0).sort((a,b)=>b[1]-a[1]);if(rank.length<6)return[];
+  const out=[],det=`${rank.slice(0,5).map(([n,c])=>`${n} ${c.toLocaleString('en-US')}`).join(' · ')} (${[thru(lg),note].filter(Boolean).join('; ')})`;
+  if(rank[0][1]-rank[1][1]>=margin){const o=rank.slice(0,4).map(([n])=>n);out.push(Q({id:`${lg}-coach-${id}`,lg,type:'coach',q:`Which ${W} has ${verb}?`,opts:shuffle(o),ans:o[0],det,kicker:kick,team:team&&team(o[0]),fmt:'Poll card'}))}
+  for(const[n,c]of rank.slice(0,3)){const low=rank.filter(([,x])=>x<=c-gap).slice(0,12);if(low.length<3)continue;const o=shuffle([n,...pick(low,3).map(([m])=>m)]);
+    out.push(Q({id:`${lg}-coach-${id}-${norm(n).replace(/ /g,'-')}`,lg,type:'coach',q:`Which of these ${W}es has ${verb}?`.replace('manageres','managers'),opts:o,ans:n,det,kicker:kick,team:team&&team(n),fmt:'Poll card'}))}
+  return out;
+}
+/* each league's head coach by team-season: {key 'TEAM|YEAR': name} plus career totals */
+const CO={};
+const cleanName=n=>n?String(n).replace(/\s*\([^)]*\)\s*$/,'').trim():n;
+async function coachData(lg){
+  if(CO[lg])return CO[lg];
+  const by={},wins={},titles={};
+  if(lg==='NFL'){const c=await get('NFL','coaches');for(const[k,v]of Object.entries(c.ts)){const main=v.slice().sort((a,b)=>b[1]-a[1])[0];if(main)by[k]=main[0].map(i=>c.c[i][0]).join(' & ')}
+    for(const r of c.c){wins[r[0]]=r[4];titles[r[0]]=r[10]}}
+  else if(lg==='NBA'||lg==='CBB'){for(const x of await get(lg,'seasons')){if(lg==='NBA'&&x.lg!=='NBA')continue;const co=(x.co||[]).slice().sort((a,b)=>((b[1]||0)+(b[2]||0))-((a[1]||0)+(a[2]||0)));
+    if(co[0])by[x.id+'|'+x.s]=co[0][0];if(x.s<=DONE[lg])for(const c of x.co||[])wins[c[0]]=(wins[c[0]]||0)+(c[1]||0)}}
+  else if(lg==='NHL'){for(const c of await get('NHL','coaches'))for(const s of c.seasons){const k=s.t+'|'+s.s;if(!by[k]||s.fin)by[k]=c.name;if(s.cup)titles[c.name]=(titles[c.name]||0)+1}}
+  else if(lg==='MLB'){const best={};for(const m of await get('MLB','managers'))for(const s of m.st){const k=s[0]+'|'+s[1];if(!best[k]||s[4]>best[k][1])best[k]=[m.nm,s[4]];if(s[1]<=DONE.MLB)wins[m.nm]=(wins[m.nm]||0)+s[2];if(s[14])titles[m.nm]=(titles[m.nm]||0)+1}
+    for(const[k,v]of Object.entries(best))by[k]=v[0]}
+  const fix=o=>Object.fromEntries(Object.entries(o).map(([k,v])=>[k,typeof v==='string'?cleanName(v):v]));
+  const merge=o=>{const r={};for(const[k,v]of Object.entries(o)){const c=cleanName(k);r[c]=(r[c]||0)+v}return r};
+  return CO[lg]={by:fix(by),wins:merge(wins),titles:merge(titles)};
+}
+GEN.coach=async function(lg){
+  const out=[];
+  if(lg==='CFB'){
+    const {tt,titles}=await cfbData(),nm=id=>tt.byId[id]?tt.byId[id].name:id,ap=[],all=[],apT={};
+    for(const[y,L]of Object.entries(titles.years))for(const e of L){if(!e.c||e.c.includes('&'))continue;all.push({y:+y,c:e.c});if(e.s.includes('AP')&&+y<=DONE.CFB){ap.push({y:+y,id:e.id,c:e.c});apT[e.c]=(apT[e.c]||0)+1}}
+    for(const r of ap.filter(r=>inYears(r.y))){const o=opts(r.c,shuffle(all.filter(x=>Math.abs(x.y-r.y)<=8).map(x=>x.c)));if(!o)continue;
+      out.push(Q({id:`CFB-coach-champ-${r.y}-${r.id}`,lg,type:'coach',q:`Who coached ${nm(r.id)} to the ${r.y} AP national title?`,opts:o,ans:r.c,det:`${r.c}, ${nm(r.id)} (${r.y} AP champion)`,kicker:'National titles',team:tt.byId[r.id],fmt:'Poll card'}))}
+    out.push(...mostPeople('CFB',apT,{id:'aptitles',verb:'won the most AP national titles',kick:'National titles',note:'AP poll champions since 1936'}));
+    return out;
+  }
+  const tt=await teams(lg),cd=await coachData(lg),all=(await champRows(lg)).filter(r=>r.kind!=='pre'&&claimed(lg,r)),role=lg==='MLB'?'manager':'head coach';
+  const solo=n=>n&&!n.includes('&');
+  for(const r of all.filter(r=>inYears(r.y))){
+    const c=cd.by[r.w+'|'+r.y];if(!solo(c))continue;const name=nameAt(tt.byId[r.w],r.y);if(!name)continue;
+    const near=all.filter(x=>x!==r&&Math.abs(x.y-r.y)<=8).flatMap(x=>[cd.by[x.w+'|'+x.y],cd.by[x.l+'|'+x.y]]);
+    const same=Object.entries(cd.by).filter(([k])=>+k.split('|')[1]===r.y).map(([,v])=>v);
+    const o=opts(c,[cd.by[r.l+'|'+r.y],...shuffle(near),...shuffle(same)].filter(solo));if(!o)continue;
+    out.push(Q({id:`${lg}-coach-champ-${r.kind||''}-${r.y}`,lg,type:'coach',q:`Who was the ${role} of ${the(lg,name)} when they won ${EVENT(lg,r)}?`,opts:o,ans:c,
+      det:`${c}${r.l?`; they beat ${the(lg,nameAt(tt.byId[r.l],r.y))}${cd.by[r.l+'|'+r.y]?' ('+cd.by[r.l+'|'+r.y]+')':''}${r.sc?' '+r.sc:''}`:''}`,kicker:`Title-winning ${lg==='MLB'?'managers':'coaches'}`,team:tt.byId[r.w],fmt:'Poll card'}));
+  }
+  /* most titles as coach, most wins */
+  const t={};if(lg==='NFL'||lg==='NHL'||lg==='MLB')Object.assign(t,cd.titles);else for(const r of all){const c=cd.by[r.w+'|'+r.y];if(solo(c))t[c]=(t[c]||0)+1}
+  const what={NFL:'won the most Super Bowls',NBA:'won the most NBA titles',NHL:'won the most Stanley Cups',MLB:'won the most World Series',CBB:'won the most NCAA titles'}[lg];
+  out.push(...mostPeople(lg,t,{id:'titles',verb:what,kick:`Title-winning ${lg==='MLB'?'managers':'coaches'}`,note:lg==='NFL'?'as head coach':''}));
+  if(lg!=='NHL'){const label={NFL:'regular-season wins in NFL history',NBA:'regular-season wins in NBA history',MLB:'wins in MLB history',CBB:'wins in Division I history'}[lg];
+    out.push(...mostPeople(lg,cd.wins,{id:'wins',verb:`the most ${label}`,kick:`${lg} coaching records`,margin:5,gap:40,note:lg==='CBB'?'wins as coached, including any the NCAA later vacated':''}));}
+  return out;
+};
+GEN.hof=async function(lg){
+  const tt=await teams(lg),d=await get(lg,'draft'),out=[];
+  const rows=lg==='NFL'?d.p.filter(r=>r[0]==='NFL').map(r=>({y:r[1],rd:r[2],pk:r[3],team:r[4],nm:r[5],pos:r[7],col:d.c[r[9]]?d.c[r[9]][0]:'',hof:(r[10]&2)===2}))
+    :d.map(r=>({y:r[0],rd:r[1],pk:r[2],team:r[6],nm:r[3],pos:r[5],col:/(^|\W)(HS|High School)(\W|$)|^$/i.test(r[7]||'')?'':r[7],hof:/H/.test(r[8]||'')})).map(r=>(/Globetrotters|AAU|Oilers|Industrial|Club/i.test(r.col)?{...r,col:''}:r));
+  const seen={};rows.forEach(r=>{if(r.hof)seen[r.nm]=(seen[r.nm]||0)+1});   /* drafted more than once: no single answer */
+  const hof=rows.filter(r=>r.hof&&seen[r.nm]===1),sport=lg==='NFL'?'football':'basketball';
+  for(const r of hof.filter(r=>inYears(r.y))){
+    const T0=tt.byId[r.team];if(!T0||T0.first>r.y)continue;const tn=nameAt(T0,r.y);if(!tn)continue;
+    const nearby=rows.filter(x=>x.y===r.y&&Math.abs(x.pk-r.pk)<=4&&x.team!==r.team).map(x=>nameAt(tt.byId[x.team],r.y));
+    const o=opts(tn,[...shuffle(nearby),...shuffle(activeAt(tt,r.y).map(t=>nameAt(t,r.y)))]);
+    const det=`${r.nm} (${r.pos}${r.col?', '+r.col:''}) · ${r.y} round ${r.rd}, pick ${r.pk} by ${the(lg,tn)}`;
+    if(o)out.push(Q({id:`${lg}-hof-team-${norm(r.nm).replace(/ /g,'-')}`,lg,type:'hof',q:`Which team drafted Hall of Famer ${r.nm} in ${r.y}?`,opts:o,ans:tn,det,kicker:'Hall of Famers',team:tt.byId[r.team],fmt:teamFmt(o)}));
+    if(r.col){const oc=opts(r.col,shuffle(hof.filter(x=>x.col&&Math.abs(x.y-r.y)<=15).map(x=>x.col)));
+      if(oc)out.push(Q({id:`${lg}-hof-college-${norm(r.nm).replace(/ /g,'-')}`,lg,type:'hof',q:`Where did Hall of Famer ${r.nm} play college ${sport}?`,opts:oc,ans:r.col,det,kicker:'Hall of Famers',team:tt.byId[r.team],fmt:'Poll card'}))}
+    if(r.rd>=2)out.push(Q({id:`${lg}-hof-round-${norm(r.nm).replace(/ /g,'-')}`,lg,type:'hof',q:`In which round of the ${r.y} ${lg} Draft was Hall of Famer ${r.nm} taken?`,opts:numOpts(r.rd,1,1).map(x=>'Round '+x),ans:'Round '+r.rd,det,kicker:'Hall of Famers',team:tt.byId[r.team],fmt:'Countdown'}));
+  }
+  return out;
+};
+/* stadiums and arenas in use now: capacity, age, who plays there */
+GEN.stad=async function(lg){
+  const out=[],fmtN=n=>Number(n).toLocaleString('en-US');let list=[],kind='stadiums',L=lg;
+  if(lg==='NFL'){const st=await get('NFL','stadiums'),tt=await teams('NFL'),y=Math.max(...Object.keys(st.ts).map(k=>+k.split('|')[1]));
+    const by={};for(const t of tt.list.filter(t=>t.cur)){const v=st.ts[t.id+'|'+y];if(!v)continue;const s=st.s[v[0][0]];(by[s[0]]??={nm:s[0],city:s[2],open:s[5],cap:s[7],roof:s[9],teams:[]}).teams.push(t)}list=Object.values(by)}
+  else if(lg==='NHL'){const tt=await teams('NHL');kind='arenas';list=(await get('NHL','arenas')).a.filter(x=>!x.closed).map(x=>({nm:x.id,city:(x.loc||'').split(',').slice(0,2).join(',').trim(),open:x.opened,cap:x.cap,
+      teams:Object.entries(x.ten).filter(([id,v])=>v[1]>DONE.NHL&&tt.byId[id]&&tt.byId[id].cur).map(([id])=>tt.byId[id])})).filter(x=>x.teams.length)}
+  else if(lg==='MLB'){const tt=await teams('MLB');kind='ballparks';list=(await get('MLB','parks')).filter(p=>!p.nel&&p.s1>=DONE.MLB).map(p=>({nm:p.nm,city:p.city,open:p.s0,teams:p.teams.filter(t=>t[2]>=DONE.MLB&&tt.byId[t[0]]&&tt.byId[t[0]].cur).map(t=>tt.byId[t[0]])})).filter(x=>x.teams.length)}
+  else if(lg==='CFB'){const {tt}=await cfbData(),s=await get('CFB','stadiums');L='FBS';
+    list=s.eras['2010'].filter(x=>tt.byId[x.id]&&tt.byId[x.id].cur).map(x=>({nm:cleanName(x.st),att:x.att,el:x.el,teams:[tt.byId[x.id]]}));}
+  const tn=x=>x.teams.map(t=>t.name).join(' and ');
+  /* capacity / crowd: the answer beats each wrong option by a clear gap */
+  const capKey=lg==='CFB'?'att':'cap',gap=lg==='NHL'?800:lg==='CFB'?6000:4000;
+  const withCap=list.filter(x=>x[capKey]).sort((a,b)=>b[capKey]-a[capKey]);
+  for(const a of withCap.slice(0,8)){const low=withCap.filter(x=>x[capKey]<=a[capKey]-gap);if(low.length<3)continue;const four=[a,...pick(low.slice(0,15),3)].sort((p,q)=>q[capKey]-p[capKey]);
+    const lab=lg==='CFB'?x=>x.teams[0].name:x=>x.nm,o=shuffle(four.map(lab));
+    out.push(Q({id:`${lg}-stad-cap-${norm(lab(a)).replace(/ /g,'-')}-${four.slice(1).map(x=>norm(lab(x)).slice(0,6)).join('')}`,lg,type:'stad',
+      q:lg==='CFB'?'Which of these programs has drawn the biggest average home crowd since 2010?':`Which of these ${lg} ${kind} holds the most fans?`,opts:o,ans:lab(a),
+      det:four.map(x=>`${lab(x)} ${fmtN(x[capKey])}`).join(' · ')+(lg==='CFB'?' (average home attendance, 2010 on)':' (listed capacity; check the current figure)'),kicker:lg==='CFB'?'College football crowds':`${lg} ${kind}`,team:a.teams[0],fmt:'Poll card'}))}
+  /* the oldest still in use */
+  const withOpen=list.filter(x=>x.open).sort((a,b)=>a.open-b.open);
+  for(const a of lg==='NHL'?[]:withOpen.slice(0,5)){const later=withOpen.filter(x=>x.open>=a.open+5);if(later.length<3)continue;const four=[a,...pick(later.slice(0,15),3)].sort((p,q)=>p.open-q.open);
+    out.push(Q({id:`${lg}-stad-old-${norm(a.nm).replace(/ /g,'-')}-${four.slice(1).map(x=>norm(x.nm).slice(0,6)).join('')}`,lg,type:'stad',q:`Which of these ${lg} ${kind} opened first?`,opts:shuffle(four.map(x=>x.nm)),ans:a.nm,
+      det:four.map(x=>`${x.nm} ${x.open}`).join(' · ')+(lg==='MLB'?' (first MLB season there)':''),kicker:`${lg} ${kind}`,team:a.teams[0],fmt:'Poll card'}))}
+  /* the highest stadium above sea level (college football) */
+  if(lg==='CFB'){const el=list.filter(x=>x.el).sort((a,b)=>b.el-a.el);if(el.length>4&&el[0].el>el[1].el){const four=el.slice(0,4);
+    out.push(Q({id:'CFB-stad-elev',lg,type:'stad',q:'Which FBS program plays at the highest elevation?',opts:shuffle(four.map(x=>x.teams[0].name)),ans:four[0].teams[0].name,det:four.map(x=>`${x.teams[0].name} (${x.nm}) ${fmtN(x.el)} ft`).join(' · '),kicker:'College football stadiums',team:four[0].teams[0],fmt:'Poll card'}))}}
+  /* who plays there (NFL and college football; the NHL and MLB versions are in Home venues) */
+  if(lg==='NFL'||lg==='CFB'){const pool=list.flatMap(x=>x.teams.map(t=>t.name));
+    const nmCount={};list.forEach(x=>nmCount[x.nm]=(nmCount[x.nm]||0)+1);   /* several schools have a Memorial Stadium */
+    for(const x of list.filter(x=>x.teams.length===1&&nmCount[x.nm]===1)){const t=x.teams[0],o=opts(t.name,shuffle(pool));if(!o)continue;
+      out.push(Q({id:`${lg}-stad-team-${norm(x.nm).replace(/ /g,'-')}`,lg,type:'stad',q:lg==='CFB'?`Which program plays its home games at ${x.nm}?`:`Which NFL team plays its home games at ${x.nm}?`,opts:o,ans:t.name,
+        det:lg==='CFB'?`${x.nm} · home of ${t.name}${x.att?` · average crowd since 2010 ${fmtN(x.att)}`:''}`:`${x.nm}, ${x.city} · opened ${x.open||'?'}${x.cap?` · capacity ${fmtN(x.cap)}`:''}${x.roof?` · ${x.roof.toLowerCase()}`:''}`,kicker:lg==='CFB'?'College football stadiums':'NFL stadiums',team:t,fmt:teamFmt(o)}))}
+    for(const x of list.filter(x=>x.teams.length===2)){const o=opts(x.nm,shuffle(list.map(y=>y.nm)));
+      if(o)out.push(Q({id:`${lg}-stad-shared-${norm(x.nm).replace(/ /g,'-')}`,lg,type:'stad',q:`Which stadium do the ${x.teams[0].name} and ${x.teams[1].name} share?`,opts:o,ans:x.nm,det:`${x.nm}, ${x.city} · opened ${x.open}${x.cap?` · capacity ${fmtN(x.cap)}`:''}`,kicker:'NFL stadiums',team:x.teams[0],fmt:'Poll card'}))}}
+  return out;
+};
+
+/* first titles, next to the last-title questions */
+{const _last=GEN.last;GEN.last=async function(lg){
+  const a=await _last.call(GEN,lg),tt=await teams(lg),rows=await champRows(lg),label=TITLE[lg],f=lg==='NFL'?(r=>r.kind==='SB'):lg==='NBA'?(r=>r.kind!=='ABA'):(r=>true);   /* NHL: the Canadiens count their 1916 Cup */
+  const yrsBy={};rows.filter(f).filter(r=>claimed(lg,r)).forEach(r=>{const t=tt.byId[r.w];if(t&&t.cur)(yrsBy[r.w]??=[]).push(r.y)});
+  const lab=y=>lg==='NFL'?`Super Bowl ${ROMAN(rows.find(r=>r.y===y&&r.kind==='SB').n)}`:season(lg,y);
+  for(const[id,ys]of Object.entries(yrsBy)){if(ys.length<2)continue;const y=Math.min(...ys);if(!inYears(y))continue;const t=tt.byId[id];
+    const pool=[...new Set(rows.filter(f).map(r=>r.y))].filter(x=>x!==y&&Math.abs(x-y)<=12);if(pool.length<3)continue;
+    const o=shuffle([y,...pick(pool,3)]).sort((p,q)=>p-q).map(lab),r=rows.find(r=>r.y===y&&r.w===id&&f(r)),lose=r&&r.l&&nameAt(tt.byId[r.l],y),then=nameAt(t,y);
+    a.push(Q({id:`${lg}-first-${id}`,lg,type:'last',q:lg==='NFL'?`What was the first Super Bowl ${the(lg,t.name)} won?`:`When did ${the(lg,t.name)} win their first ${label}?`,opts:o,ans:lab(y),
+      det:`${lab(y)}${then!==t.name?` (as ${the(lg,then)})`:''}${lose?`, beating ${the(lg,lose)}${r.sc?' '+r.sc:''}`:''}. ${ys.length} in all`,kicker:label,team:t,fmt:'Countdown'}))}
+  return a;
+}}
 
 /* ---------- UI ---------- */
 const ui=Object.fromEntries(['y0','y1','team','n','go','list','status','types','lgrow','fteam','bcount','toast'].map(i=>[i,document.getElementById(i)]));

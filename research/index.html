@@ -71,7 +71,7 @@ footer{color:var(--mute);font-size:13px}
   <div class="wrap">
     <a class="back" href="../">← Zach Personal</a>
     <h1>Trivia Research</h1>
-    <p class="lede">Turns the data behind my cross-era sim sites into ready-to-check trivia questions: champions, first overall picks, MVPs, Heisman winners, title counts, name changes, home venues and records (Monday night and Thanksgiving wins, Christmas Day games, playoff wins, win streaks, best seasons, rivalries) for the NFL, NBA, MLB, NHL and college football. Pick a league and question types, generate, tick the good ones into the basket, and export a CSV for my Post Queue (or Question Master). Team facts shows everything the data knows about one franchise.</p>
+    <p class="lede">Turns the data behind my cross-era sim sites into ready-to-check trivia questions: champions, first overall picks, MVPs, Heisman winners, title counts, name changes, home venues and records (Monday night and Thanksgiving wins, Christmas Day games, playoff wins, win streaks, best seasons, rivalries) for the NFL, NBA, MLB, NHL, college football and college basketball. Pick a league and question types, generate, tick the good ones into the basket, and export a CSV for my Post Queue (or Question Master). Team facts shows everything the data knows about one franchise.</p>
   </div>
 </header>
 
@@ -115,23 +115,25 @@ footer{color:var(--mute);font-size:13px}
 
 <script>
 const BASE='https://zachzc3.github.io/';
-const SITES={NFL:'nfl-cross-era-sim',NBA:'nba-cross-era-sim',MLB:'mlb-cross-era-sim',NHL:'nhl-cross-era-sim',CFB:'cfb-cross-era-sim'};
+const SITES={NFL:'nfl-cross-era-sim',NBA:'nba-cross-era-sim',MLB:'mlb-cross-era-sim',NHL:'nhl-cross-era-sim',CFB:'cfb-cross-era-sim',CBB:'cbb-cross-era-sim'};
 const LGS=Object.keys(SITES);
 const SEASON_END={NBA:1,NHL:1};
 const TYPES={
-  champ:{name:'Champions',lgs:['NFL','NBA','MLB','NHL']},
-  count:{name:'Title counts',lgs:['NFL','NBA','MLB','NHL']},
-  last:{name:'Last title',lgs:['NFL','NBA','MLB','NHL']},
+  champ:{name:'Champions',lgs:['NFL','NBA','MLB','NHL','CBB']},
+  count:{name:'Title counts',lgs:['NFL','NBA','MLB','NHL','CBB']},
+  last:{name:'Last title',lgs:['NFL','NBA','MLB','NHL','CBB']},
   draft:{name:'#1 picks',lgs:['NFL','NBA','NHL']},
   award:{name:'MVPs & awards',lgs:['NBA']},
   heis:{name:'Heisman',lgs:['CFB']},
   hist:{name:'Name changes',lgs:['NFL','NBA','MLB','NHL']},
   venue:{name:'Home venues',lgs:['MLB','NHL']},
-  rec:{name:'Records',lgs:['NFL','NBA','MLB','NHL','CFB']},
+  rec:{name:'Records',lgs:['NFL','NBA','MLB','NHL','CFB','CBB']},
 };
 const ROMAN=n=>{const m=[[50,'L'],[40,'XL'],[10,'X'],[9,'IX'],[5,'V'],[4,'IV'],[1,'I']];let s='';for(const[v,r]of m)while(n>=v){s+=r;n-=v}return s};
 const esc=t=>String(t??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]);
 const norm=s=>String(s||'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+const COL=lg=>lg==='CBB'||lg==='CFB';                    // college: 'Duke', not 'the Duke'; 'program', not 'franchise'
+const the=(lg,n)=>COL(lg)?n:'the '+n;
 const season=(lg,y)=>SEASON_END[lg]?`${y-1}–${String(y).slice(2)}`:String(y);
 
 /* ---------- data ---------- */
@@ -153,7 +155,8 @@ async function teams(lg){
     const first=t.first??(eras[0]||{}).a,last=cur?9999:(t.last??(eras.at(-1)||{}).b);
     const curName=eras.length?eras.at(-1).nm:name;
     let ent='';
-    if(cur){const want=norm(curName),hit=dir.find(d=>d.lg===lg&&(norm(d.nm)===want||norm(d.nm).replace(/s$/,'')===want.replace(/s$/,'')));ent=hit?hit.e:''}
+    if(cur&&lg==='CBB'){const w=norm(curName),c=dir.filter(d=>d.lg==='CFB'&&(norm(d.nm)===w||norm(d.nm).startsWith(w+' '))).sort((a,b)=>a.nm.length-b.nm.length);ent=c[0]?c[0].e:''}
+    else if(cur){const want=norm(curName),hit=dir.find(d=>d.lg===lg&&(norm(d.nm)===want||norm(d.nm).replace(/s$/,'')===want.replace(/s$/,'')));ent=hit?hit.e:''}
     return {id:t.id,cur,eras,first,last,name:curName,ent};
   });
   return T[lg]={list,byId:Object.fromEntries(list.map(t=>[t.id,t]))};
@@ -174,14 +177,16 @@ const inYears=y=>y>=+ui.y0.value&&y<=+ui.y1.value;
 
 /* ---------- generators: each returns a list of question objects ---------- */
 /* Titles a franchise does not claim (the history stayed in the old city) */
-const NOT_CLAIMED={NBA:{OKC:[1979]}};
+const NOT_CLAIMED={NBA:{OKC:[1979]},CBB:{louisville:[2013]}};   /* Louisville's 2013 NCAA title was vacated */
 const claimed=(lg,r)=>!((NOT_CLAIMED[lg]||{})[r.w]||[]).includes(r.y);
-const TITLE={NFL:'Super Bowl',NBA:'NBA title',MLB:'World Series',NHL:'Stanley Cup'};
+const TITLE={NFL:'Super Bowl',NBA:'NBA title',MLB:'World Series',NHL:'Stanley Cup',CBB:'NCAA title'};
 async function champRows(lg){
-  const c=await get(lg,'champions');
+  const c=lg==='CBB'?null:await get(lg,'champions');
   if(lg==='NFL')return c.filter(x=>x.w).map(x=>({y:x.s,w:x.w,l:x.l,sc:x.sc,kind:x.lg,n:x.n,how:x.how}));
   if(lg==='NBA')return c.filter(x=>x.w).map(x=>({y:x.s,w:x.w,l:x.l,sc:x.sc,kind:x.lg}));
   if(lg==='MLB')return c.filter(x=>x.w&&x.k==='WS'&&x.s>=1903)   /* modern World Series only (the 1880s "World's Series" were exhibitions) */.map(x=>({y:x.s,w:x.w,l:x.l,sc:x.sc,kind:'WS'}));
+  if(lg==='CBB'){const n=await get('CBB','ncaa');return Object.entries(n).filter(([y,v])=>v.champ&&+y<=DONE.CBB).map(([y,v])=>{const mr=Math.max(...v.games.map(g=>g[1])),f=v.games.find(g=>g[1]===mr&&(g[3]===v.champ||g[6]===v.champ));
+    const l=f?(f[3]===v.champ?f[6]:f[3]):null,sc=f&&f[4]!=null?`${Math.max(f[4],f[7])}–${Math.min(f[4],f[7])}`:'';return {y:+y,w:v.champ,l,sc,kind:'NCAA'}})}
   if(lg==='NHL')return [{y:1916,w:'MTL',kind:'pre',note:'NHA era'},...c.filter(x=>x.cup).map(x=>({y:x.s,w:x.cup,l:x.ru,sc:x.fs,note:x.note,kind:'Cup'}))];
 }
 function champTitle(lg,r){
@@ -190,11 +195,12 @@ function champTitle(lg,r){
     :{q:`Who won the ${r.y} ${r.kind} Championship?`,k:r.kind+' history'};
   if(lg==='NBA')return {q:`Who won the ${r.y} ${r.kind} Finals?`,k:r.kind==='NBA'?'NBA Finals':r.kind+' history'};
   if(lg==='MLB')return {q:`Who won the ${r.y} World Series?`,k:'World Series'};
+  if(lg==='CBB')return {q:`Who won the ${r.y} NCAA Tournament?`,k:'March Madness'};
   return {q:`Who won the ${r.y} Stanley Cup?`,k:'Stanley Cup'};
 }
 const GEN={
   async champ(lg){
-    const tt=await teams(lg),rows=(await champRows(lg)).filter(r=>r.kind!=='pre'&&inYears(r.y));
+    const tt=await teams(lg),rows=(await champRows(lg)).filter(r=>r.kind!=='pre'&&inYears(r.y)&&(lg!=='CBB'||claimed(lg,r)));   /* no question about a vacated NCAA title */
     const all=await champRows(lg);
     return rows.map(r=>{
       const name=nameAt(tt.byId[r.w],r.y);if(!name)return null;
@@ -202,27 +208,27 @@ const GEN={
       const pool=[r.l&&nameAt(tt.byId[r.l],r.y),...shuffle(near.filter(id=>{const t=tt.byId[id];return t&&t.first<=r.y&&r.y<=t.last}).map(id=>nameAt(tt.byId[id],r.y))),...shuffle(activeAt(tt,r.y).map(t=>nameAt(t,r.y)))];
       const o=opts(name,pool);if(!o)return null;
       const t=champTitle(lg,r),lose=r.l&&nameAt(tt.byId[r.l],r.y);
-      const det=[lose?`Beat the ${lose}${r.sc?' '+r.sc:''}`:'',r.note||'',t.ctx?`(${t.ctx})`:''].filter(Boolean).join(' ');
+      const det=[lose?`Beat ${the(lg,lose)}${r.sc?' '+r.sc:''}`:'',r.note||'',t.ctx?`(${t.ctx})`:''].filter(Boolean).join(' ');
       return Q({id:`${lg}-champ-${r.kind}-${r.y}`,lg,type:'champ',q:t.q,opts:o,ans:name,det,kicker:t.k,team:tt.byId[r.w],fmt:teamFmt(o)});
     }).filter(Boolean);
   },
   async count(lg){
     const tt=await teams(lg),rows=await champRows(lg);
     const sets={NFL:[['Super Bowls',r=>r.kind==='SB'],['NFL championships (including Super Bowls)',r=>r.kind==='SB'||(r.kind==='NFL'&&r.y<1966)]   /* from 1966 the Super Bowl is the title; don't count the 1966-69 NFL title games twice */],
-      NBA:[['NBA championships',r=>r.kind==='NBA'||r.kind==='BAA']],MLB:[['World Series titles',r=>true]],NHL:[['Stanley Cups',r=>true]]}[lg];
+      NBA:[['NBA championships',r=>r.kind==='NBA'||r.kind==='BAA']],MLB:[['World Series titles',r=>true]],NHL:[['Stanley Cups',r=>true]],CBB:[['NCAA titles',r=>true]]}[lg];
     const out=[];
     for(const[label,f]of sets){
       const n={};rows.filter(f).filter(r=>claimed(lg,r)).forEach(r=>{const t=tt.byId[r.w];if(t&&t.cur)n[r.w]=(n[r.w]||0)+1});
       const rank=Object.entries(n).sort((a,b)=>b[1]-a[1]);
       if(rank.length>=4&&rank[0][1]>rank[1][1]){
         const top=rank.slice(0,4).map(([id])=>tt.byId[id].name);
-        out.push(Q({id:`${lg}-most-${norm(label).replace(/ /g,'-')}`,lg,type:'count',q:`Which franchise has won the most ${label}?`,opts:shuffle(top),ans:top[0],
+        out.push(Q({id:`${lg}-most-${norm(label).replace(/ /g,'-')}`,lg,type:'count',q:`Which ${COL(lg)?'program':'franchise'} has won the most ${label}?`,opts:shuffle(top),ans:top[0],
           det:rank.slice(0,4).map(([id,c])=>`${tt.byId[id].name} ${c}`).join(' · '),kicker:`${lg} records`,team:tt.byId[rank[0][0]],fmt:teamFmt(top)}));
       }
       for(const[id,c]of rank.filter(([,c])=>c>=2)){
         const t=tt.byId[id],yrs=rows.filter(f).filter(r=>r.w===id&&claimed(lg,r)).map(r=>r.y);
         const tag=y=>{const nm=nameAt(t,y);return nm!==t.name?` (${nm})`:''};
-        out.push(Q({id:`${lg}-count-${norm(label).replace(/ /g,'-')}-${id}`,lg,type:'count',q:`How many ${label} have the ${t.name} won?`,opts:numOpts(c),ans:c,
+        out.push(Q({id:`${lg}-count-${norm(label).replace(/ /g,'-')}-${id}`,lg,type:'count',q:COL(lg)?`How many ${label} has ${t.name} won?`:`How many ${label} have the ${t.name} won?`,opts:numOpts(c),ans:c,
           det:`${c}: ${yrs.map(y=>(lg==='NFL'&&label.startsWith('Super')?ROMAN(rows.find(r=>r.y===y&&r.kind==='SB').n):season(lg,y))+tag(y)).join(', ')}`,kicker:`${lg} records`,team:t,fmt:'Countdown'}));
       }
     }
@@ -237,8 +243,8 @@ const GEN={
       const a=lg==='NFL'?`Super Bowl ${ROMAN(rows.find(r=>r.y===y&&r.kind==='SB').n)}`:season(lg,y);
       if(o.length<4)return null;
       const r=rows.find(r=>r.y===y&&r.w===id&&f(r)),lose=r&&r.l&&nameAt(tt.byId[r.l],y);
-      return Q({id:`${lg}-last-${id}`,lg,type:'last',q:lg==='NFL'?`What was the last Super Bowl the ${t.name} won?`:`When did the ${t.name} last win the ${label}?`,opts:o,ans:a,
-        det:`${a}${lose?`, beating the ${lose}${r.sc?' '+r.sc:''}`:''}${lg==='NFL'?` (${y} season)`:''}`,kicker:label,team:t,fmt:'Countdown'});
+      return Q({id:`${lg}-last-${id}`,lg,type:'last',q:lg==='NFL'?`What was the last Super Bowl the ${t.name} won?`:`When did ${the(lg,t.name)} last win the ${label}?`,opts:o,ans:a,
+        det:`${a}${lose?`, beating ${the(lg,lose)}${r.sc?' '+r.sc:''}`:''}${lg==='NFL'?` (${y} season)`:''}`,kicker:label,team:t,fmt:'Countdown'});
     }).filter(Boolean);
   },
   async draft(lg){
@@ -332,7 +338,7 @@ const GEN={
 };
 
 /* ---------- game-level records (Monday nights, Thanksgiving, Christmas, playoff wins, streaks, blowouts) ---------- */
-const DONE={NFL:2025,NBA:2026,NHL:2026,MLB:2025,CFB:2025};   // last finished season in the data (NBA/NHL: the year the season ended)
+const DONE={NFL:2025,NBA:2026,NHL:2026,MLB:2025,CFB:2025,CBB:2026};   // last finished season in the data (NBA/NHL: the year the season ended)
 const CUT={NBA:{OKC:2009},NHL:{UTA:2025}};             // the Thunder don't claim the Seattle SuperSonics' records; Utah began in 2024–25 as a new team (the Coyotes' history stays with Arizona)
 const own=(lg,id,y)=>!(((CUT[lg]||{})[id]||0)>y);
 const thru=lg=>`through the ${season(lg,DONE[lg])} season`;
@@ -363,14 +369,14 @@ const FINALS={NFL:['made the most Super Bowl appearances',r=>r.kind==='SB','Supe
 function mostQs(lg,tt,counts,{id,verb,kick,note,through=true}){
   const rank=Object.entries(counts).filter(([i])=>tt.byId[i]&&tt.byId[i].cur).sort((a,b)=>b[1]-a[1]);
   if(rank.length<8)return[];
-  const nm=i=>tt.byId[i].name,out=[];
+  const nm=i=>tt.byId[i].name,out=[],F=/^C[FB]B$/.test(lg)?'program':'franchise';
   const det=`${rank.slice(0,5).map(([i,c])=>`${nm(i)} ${c}`).join(' · ')} (${[through?thru(lg):'',note].filter(Boolean).join('; ')})`;
   if(rank[0][1]-rank[1][1]>=2){const top=rank.slice(0,4).map(([i])=>nm(i));
-    out.push(Q({id:`${lg}-rec-${id}`,lg,type:'rec',q:`Which franchise has ${verb}?`,opts:shuffle(top),ans:top[0],det,kicker:kick,team:tt.byId[rank[0][0]],fmt:teamFmt(top)}))}
+    out.push(Q({id:`${lg}-rec-${id}`,lg,type:'rec',q:`Which ${F} has ${verb}?`,opts:shuffle(top),ans:top[0],det,kicker:kick,team:tt.byId[rank[0][0]],fmt:teamFmt(top)}))}
   for(const[i,c]of rank.slice(0,3)){   // "which of these": the other three are well behind (3+), so the answer holds for a while
     const low=rank.filter(([,x])=>x<=c-3).slice(0,12);if(low.length<3)continue;
     const o=shuffle([nm(i),...pick(low,3).map(([j])=>nm(j))]);
-    out.push(Q({id:`${lg}-rec-${id}-${i}`,lg,type:'rec',q:`Which of these franchises has ${verb}?`,opts:o,ans:nm(i),det,kicker:kick,team:tt.byId[i],fmt:teamFmt(o)}));
+    out.push(Q({id:`${lg}-rec-${id}-${i}`,lg,type:'rec',q:`Which of these ${F}s has ${verb}?`,opts:o,ans:nm(i),det,kicker:kick,team:tt.byId[i],fmt:teamFmt(o)}));
   }
   return out;
 }
@@ -473,7 +479,53 @@ async function cfbRecs(){
       det:`${rank.slice(0,4).map(([i,c])=>`${nm(i)} ${c}`).join(' · ')} (wins, bowls included, ${thru('CFB')})`,kicker:'Rivalries',team:tt.byId[id],fmt:teamFmt(o)}))}
   return out;
 }
+/* College basketball: games/<decade>.json rows [yyyymmdd, home, away, home pts, away pts, neutral, kind, …], teams as indexes into teams.json (negative = non-Division I) */
+async function cbbRecs(){
+  const tt=await teams('CBB'),raw=await get('CBB','teams'),out=[],nm=id=>tt.byId[id]?tt.byId[id].name:id,cur=id=>tt.byId[id]&&tt.byId[id].cur;
+  if(!GM.CBB){const files=await Promise.all(['early','1940','1950','1960','1970','1980','1990','2000','2010','2020'].map(f=>get('CBB','games/'+f)));
+    const rows=files.flatMap(f=>Array.isArray(f)?f:f.g);
+    GM.CBB=rows.map(r=>{const d=r[0],y=Math.floor(d/1e4)+(Math.floor(d/100)%100>=7?1:0);return {y,d:`${String(d).slice(0,4)}-${String(d).slice(4,6)}-${String(d).slice(6,8)}`,
+      h:r[1]>=0?raw[r[1]].id:null,a:r[2]>=0?raw[r[2]].id:null,hs:r[3],as:r[4]}}).filter(r=>r.y<=DONE.CBB&&r.hs!=null).sort((a,b)=>a.d<b.d?-1:1)}
+  const g=GM.CBB,n=await get('CBB','ncaa');
+  /* tournament: Final Fours (the last two rounds), wins, bids */
+  const ff={},tw={},bid={};
+  for(const[y,v]of Object.entries(n)){if(+y>DONE.CBB)continue;const mr=Math.max(...v.games.map(x=>x[1])),f=new Set(),all=new Set();
+    for(const x of v.games){all.add(x[3]);all.add(x[6]);if(x[1]>=mr-1){f.add(x[3]);f.add(x[6])}if(x[4]!=null&&x[7]!=null){const W=x[4]>x[7]?x[3]:x[6];tw[W]=(tw[W]||0)+1}}
+    f.forEach(t=>ff[t]=(ff[t]||0)+1);all.forEach(t=>bid[t]=(bid[t]||0)+1)}
+  out.push(...mostQs('CBB',tt,ff,{id:'finalfours',verb:'made the most Final Four appearances',kick:'Final Four',note:'appearances the NCAA later vacated included'}));
+  out.push(...mostQs('CBB',tt,tw,{id:'tourneywins',verb:'won the most NCAA Tournament games',kick:'March Madness',note:'games as played'}));
+  out.push(...mostQs('CBB',tt,bid,{id:'tourneybids',verb:'made the most NCAA Tournament appearances',kick:'March Madness',note:'appearances the NCAA later vacated included'}));
+  /* weeks at #1 in the AP poll */
+  const p=await get('CBB','polls'),one={};for(const[y,v]of Object.entries(p))if(+y<=DONE.CBB)for(const[t,rk]of Object.entries(v.r))one[t]=(one[t]||0)+rk.filter(x=>x===1).length;
+  out.push(...mostQs('CBB',tt,one,{id:'weeks1',verb:'spent the most weeks at No. 1 in the AP poll',kick:'AP poll',note:'AP poll since 1948–49'}));
+  /* the last undefeated champion */
+  const ss=await get('CBB','seasons'),un=(await champRows('CBB')).filter(r=>ss.some(x=>x.id===r.w&&x.s===r.y&&x.l===0)).sort((a,b)=>b.y-a.y);
+  if(un.length>=4){const seen=new Set([un[0].w]),o=[nm(un[0].w)];for(const r of un.slice(1))if(!seen.has(r.w)){seen.add(r.w);o.push(nm(r.w))}
+    if(o.length>=4){const x=ss.find(x=>x.id===un[0].w&&x.s===un[0].y);out.push(Q({id:'CBB-rec-lastunbeaten',lg:'CBB',type:'rec',q:'Which was the last team to go undefeated and win the NCAA title?',opts:shuffle(o.slice(0,4)),ans:o[0],
+      det:`${un[0].y} ${nm(un[0].w)}, ${x.w}–0. Every unbeaten champion: ${un.map(r=>`${r.y} ${nm(r.w)}`).reverse().join(', ')}`,kicker:'March Madness',team:tt.byId[un[0].w],fmt:teamFmt(o.slice(0,4))}))}}
+  /* best season */
+  out.push(...topSeasonQ('CBB',tt,ss.filter(x=>x.s<=DONE.CBB),{id:'mostwins',label:'the most wins in a season',val:x=>x.w,line:x=>`${x.w}–${x.l}`,kick:'College basketball records'}).map(q=>Object.assign(q,{q:'Which program holds the college basketball record for the most wins in a season?'})));
+  /* longest winning streak */
+  const cs={},best={};for(const r of g){if(r.hs===r.as)continue;const W=r.hs>r.as?r.h:r.a,Lz=W===r.h?r.a:r.h;if(Lz)cs[Lz]=null;if(!W)continue;const c=cs[W]||{n:0,from:r.d,id:W};c.n++;c.to=r.d;c.s=r.y;cs[W]=c;if(!best[W]||c.n>best[W].n)best[W]={...c}}
+  const st=Object.values(best).sort((a,b)=>b.n-a.n);
+  if(st[0].n>st[1].n){const o=shuffle(st.slice(0,4).map(x=>nm(x.id)));
+    out.push(Q({id:'CBB-rec-streak',lg:'CBB',type:'rec',q:'Which program holds the college basketball record for the longest winning streak?',opts:o,ans:nm(st[0].id),
+      det:`${nm(st[0].id)}, ${st[0].n} straight (${fmtDate(st[0].from)} – ${fmtDate(st[0].to)})`,kicker:'College basketball records',team:tt.byId[st[0].id],fmt:teamFmt(o)}))}
+  /* the highest-scoring game between Division I teams */
+  const hi=g.filter(r=>r.h&&r.a).sort((a,b)=>(b.hs+b.as)-(a.hs+a.as));
+  if(hi[0].hs+hi[0].as>hi[1].hs+hi[1].as){const r=hi[0],W=r.hs>r.as?r.h:r.a,Lz=W===r.h?r.a:r.h,top=Math.max(r.hs,r.as),bot=Math.min(r.hs,r.as);
+    const o=opts(nm(W),[nm(Lz),...shuffle(tt.list.filter(t=>t.first<=r.y&&r.y<=t.last).map(t=>t.name))]);
+    if(o)out.push(Q({id:'CBB-rec-highscore',lg:'CBB',type:'rec',q:`Which team won the highest-scoring game in Division I history, ${top}–${bot} on ${fmtDate(r.d)}?`,opts:o,ans:nm(W),det:`${nm(W)} ${top}, ${nm(Lz)} ${bot} · ${top+bot} points · ${fmtDate(r.d)}`,kicker:'College basketball records',team:tt.byId[W],fmt:teamFmt(o)}))}
+  /* the opponent each program has beaten most */
+  const bw={};for(const r of g)if(r.hs!==r.as){const W=r.hs>r.as?r.h:r.a,Lz=W===r.h?r.a:r.h;if(cur(W)&&cur(Lz))(bw[W]??={})[Lz]=(bw[W][Lz]||0)+1}
+  for(const[id,w]of Object.entries(bw)){const rank=Object.entries(w).sort((a,b)=>b[1]-a[1]);if(rank.length<4||rank[0][1]-rank[1][1]<3||rank[0][1]<40)continue;
+    const o=rank.slice(0,4).map(([i])=>nm(i));
+    out.push(Q({id:`CBB-rec-beaten-${id}`,lg:'CBB',type:'rec',q:`Which opponent has ${nm(id)} beaten more times than any other?`,opts:shuffle(o),ans:o[0],
+      det:`${rank.slice(0,4).map(([i,c])=>`${nm(i)} ${c}`).join(' · ')} (wins since 1949–50 plus the early games on record, ${thru('CBB')})`,kicker:'Rivalries',team:tt.byId[id],fmt:teamFmt(o)}))}
+  return out;
+}
 GEN.rec=async function(lg){
+  if(lg==='CBB')return cbbRecs();
   if(lg==='CFB')return cfbRecs();
   const tt=await teams(lg),out=[];
   const [verb,f,kick,note]=FINALS[lg],fa={};
@@ -527,9 +579,9 @@ const BK='zp-research-basket';
 let basket=JSON.parse(localStorage.getItem(BK)||'[]');
 const saveB=()=>{localStorage.setItem(BK,JSON.stringify(basket));ui.bcount.textContent=`Basket · ${basket.length}`};
 function toast(m){ui.toast.textContent=m;ui.toast.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>ui.toast.hidden=true,1800)}
-ui.lgrow.insertAdjacentHTML('beforeend',LGS.map(l=>`<button class="chip" data-lg="${l}" aria-pressed="${l===lg}">${l==='CFB'?'College football':l}</button>`).join(''));
+ui.lgrow.insertAdjacentHTML('beforeend',LGS.map(l=>`<button class="chip" data-lg="${l}" aria-pressed="${l===lg}">${l==='CFB'?'College football':l==='CBB'?'College basketball':l}</button>`).join(''));
 function drawTypes(){ui.types.innerHTML=Object.entries(TYPES).map(([k,t])=>`<button class="chip" data-t="${k}" aria-pressed="${on.has(k)&&t.lgs.includes(lg)}" ${t.lgs.includes(lg)?'':'disabled'}>${t.name}</button>`).join(' ')}
-function setYears(){const r={NFL:[1920,2025],NBA:[1947,2026],MLB:[1876,2025],NHL:[1918,2026],CFB:[1935,2025]}[lg];ui.y0.value=r[0];ui.y1.value=r[1];ui.y0.min=ui.y1.min=r[0];ui.y0.max=ui.y1.max=r[1]}
+function setYears(){const r={NFL:[1920,2025],NBA:[1947,2026],MLB:[1876,2025],NHL:[1918,2026],CFB:[1935,2025],CBB:[1939,2026]}[lg];ui.y0.value=r[0];ui.y1.value=r[1];ui.y0.min=ui.y1.min=r[0];ui.y0.max=ui.y1.max=r[1]}
 drawTypes();setYears();saveB();
 
 const teamHit=q=>{const f=norm(ui.team.value);if(!f)return true;return norm([q.q,q.ans,q.det,...q.opts,q.team&&q.team.name].join(' ')).includes(f)};
@@ -623,7 +675,7 @@ async function facts(){
   const lab=r=>lg==='NFL'?(r.kind==='SB'?`Super Bowl ${ROMAN(r.n)} (${r.y})`:`${r.y} ${r.kind}`):lg==='NBA'&&r.kind!=='NBA'?`${season(lg,r.y)} ${r.kind}`:season(lg,r.y);
   box.innerHTML=`<h2>${esc(t.name)}</h2><p class="how">${t.cur?'Active':'Former team'} · ${season(lg,t.first)}–${t.cur?'now':season(lg,t.last)}${t.ent?' · in the Team Directory as '+esc(t.ent):''}</p>
   ${t.eras.length>1?`<h3>Names</h3><ul>${t.eras.map(e=>`<li>${e.a}${e.b==null?'–now':e.b!==e.a?'–'+e.b:''} · ${esc(e.nm)}${e.city?' ('+esc(e.city)+')':''}</li>`).join('')}</ul>`:''}
-  <h3>Titles and title games won · ${won.length}${lg==='NFL'?` · official championship count ${won.filter(r=>r.kind==='SB'||(r.kind==='NFL'&&r.y<1966)).length}`:''}${won.some(r=>!claimed(lg,r))?' · the franchise doesn\'t claim '+won.filter(r=>!claimed(lg,r)).map(r=>season(lg,r.y)+' ('+nameAt(t,r.y)+')').join(', '):''}</h3>${won.length?`<div class="yrs">${won.map(r=>`<span title="${esc(r.l?'beat '+nameAt(tt.byId[r.l],r.y)+' '+(r.sc||''):r.note||'')}">${esc(lab(r))}</span>`).join('')}</div>`:'<p class="how">None in the data.</p>'}
+  <h3>Titles and title games won · ${won.length}${lg==='NFL'?` · official championship count ${won.filter(r=>r.kind==='SB'||(r.kind==='NFL'&&r.y<1966)).length}`:''}${won.some(r=>!claimed(lg,r))?(lg==='CBB'?' · vacated by the NCAA: ':' · the franchise doesn\'t claim ')+won.filter(r=>!claimed(lg,r)).map(r=>season(lg,r.y)+' ('+nameAt(t,r.y)+')').join(', '):''}</h3>${won.length?`<div class="yrs">${won.map(r=>`<span title="${esc(r.l?'beat '+nameAt(tt.byId[r.l],r.y)+' '+(r.sc||''):r.note||'')}">${esc(lab(r))}</span>`).join('')}</div>`:'<p class="how">None in the data.</p>'}
   ${lost.length?`<h3>Lost in the final · ${lost.length}</h3><div class="yrs">${lost.map(r=>`<span>${esc(lab(r))}</span>`).join('')}</div>`:''}
   ${picks.length?`<h3>First overall picks made · ${picks.length}</h3><ul>${picks.map(p=>`<li>${p[0]} · ${esc(p[1])}${p[2]?' ('+esc(p[2])+')':''}</li>`).join('')}</ul>`:''}
   ${mvps.length?`<h3>MVPs · ${mvps.length}</h3><ul>${mvps.map(r=>`<li>${season(lg,r[1])} · ${esc(r[2])}</li>`).join('')}</ul>`:''}`;

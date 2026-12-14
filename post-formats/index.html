@@ -170,6 +170,24 @@ details.td-more>summary{cursor:pointer;font:700 15px Inter,sans-serif;margin:18p
 .fp .who{font:800 calc(3.2*var(--u)) Archivo,sans-serif;white-space:nowrap;color:var(--a);background:color-mix(in srgb,var(--b) 70%,transparent);padding:0 calc(1*var(--u));border-radius:calc(.6*var(--u))}
 .mapw{flex:1;min-height:0;width:100%;container-type:size;display:grid;place-items:center}
 .post .map{position:relative;width:min(100cqw,calc(100cqh * 1280 / 792));aspect-ratio:1280/792;background-color:transparent!important;background-size:100% 100%}
+.h2w{display:flex;align-items:center;gap:calc(2.4*var(--u))}
+.h2h{flex:1;background:var(--s);color:var(--sf);border-radius:calc(3*var(--u));padding:calc(4*var(--u)) calc(3*var(--u));display:flex;flex-direction:column;align-items:center;gap:calc(1.4*var(--u));text-align:center}
+.h2h em{font:700 calc(3*var(--u)) Inter;font-style:normal;opacity:.75}.h2h em.e{font-size:calc(9*var(--u));opacity:1}.h2h b{font:800 calc(5.4*var(--u))/1.1 Archivo,sans-serif}.h2h .v{font:400 calc(8*var(--u)) Anton,sans-serif;color:var(--a)}
+.vs{font:400 calc(6*var(--u)) Anton,sans-serif;color:var(--a)}
+.mbox{position:absolute;border:calc(.9*var(--u)) dashed var(--a);background:color-mix(in srgb,var(--a) 14%,transparent);border-radius:calc(1*var(--u))}
+.dot.sm{width:calc(3.4*var(--u));height:calc(3.4*var(--u));border-width:calc(.7*var(--u));box-shadow:none}
+.zv{position:relative;overflow:hidden;border-radius:calc(3*var(--u));background:color-mix(in srgb,var(--s) 10%,transparent)}
+.zin{position:absolute;aspect-ratio:1280/792;background-size:100% 100%}
+.loc{position:absolute;right:2.5%;bottom:3%;width:30%;aspect-ratio:1280/792;background-size:100% 100%;background-color:color-mix(in srgb,var(--b) 75%,transparent);border-radius:calc(1*var(--u))}
+.loc i{position:absolute;border:1.5px solid var(--a);background:color-mix(in srgb,var(--a) 35%,transparent)}
+.mlab{position:absolute;white-space:nowrap;font:700 calc(2.6*var(--u)) Inter;background:var(--s);color:var(--sf);padding:0 calc(.8*var(--u));border-radius:calc(.8*var(--u))}.mlab.r{left:100%;margin-left:calc(.8*var(--u))}.mlab.l{right:100%;margin-right:calc(.8*var(--u))}.mlab.b{top:100%;margin-top:calc(.6*var(--u))}
+.mlab.win{background:var(--a);color:var(--af);font-size:calc(3*var(--u))}
+.t5{display:flex;align-items:center;gap:calc(3*var(--u));background:var(--s);color:var(--sf);border-radius:calc(2.4*var(--u));padding:calc(1.6*var(--u)) calc(3.4*var(--u));font:700 calc(4*var(--u)) Inter}
+.t5 i{font:400 calc(5.4*var(--u)) Anton,sans-serif;font-style:normal;color:var(--a);width:calc(5*var(--u))}.t5 span{flex:1}.t5 b{font:400 calc(5.4*var(--u)) Anton,sans-serif}
+.t5.hid{background:var(--a);color:var(--af)}.t5.hid i{color:var(--af)}
+.xo{flex:1;border-radius:calc(3*var(--u));padding:calc(7*var(--u)) calc(2*var(--u));text-align:center;font:400 calc(8*var(--u)) Anton,sans-serif;text-transform:uppercase}
+.gbar{position:relative;height:calc(5*var(--u));border-radius:calc(3*var(--u));background:linear-gradient(90deg,var(--s),var(--a))}
+.gm{position:absolute;top:50%;transform:translate(-50%,-50%);background:var(--f);color:var(--b);font:800 calc(4*var(--u)) Inter;padding:calc(1*var(--u)) calc(2.4*var(--u));border-radius:calc(2*var(--u));white-space:nowrap}
 .mk{position:absolute;transform:translate(-50%,-50%);display:grid;place-items:center}
 .dot{display:block;width:calc(6*var(--u));height:calc(6*var(--u));border-radius:50%;background:var(--x);border:calc(1.2*var(--u)) solid #fff;box-shadow:0 0 0 calc(2.6*var(--u)) color-mix(in srgb,var(--x) 35%,transparent)}
 .bub{display:grid;place-items:center;width:var(--d);height:var(--d);border-radius:50%;background:color-mix(in srgb,var(--x) 82%,transparent);border:calc(.6*var(--u)) solid #fff;color:#fff;font:400 calc(var(--d) * .46) Anton,sans-serif}
@@ -213,7 +231,7 @@ details.td-more>summary{cursor:pointer;font:700 15px Inter,sans-serif;margin:18p
   <div class="wrap">
     <a class="back" href="../">← Zach Personal</a>
     <h1>Post Formats</h1>
-    <p class="lede">220 ideas for trivia posts: 55 layouts, each in 4 colour themes. Formats 101–148 come from my Quiz Format Backlog and the Soluna mechanic map; 161–180 are my Image Creations tools (Map Creator, Formation Builder, Pictogram); 181–188 are the college lineup in card and field modes; 189–220 are a new set of multiple-choice designs. Switch sizes for YouTube/X (1:1), Instagram (4:5), TikTok/Stories (9:16) or wide 16:9. Tap a post (or its Answer button) to see the answer reveal. Templates shows one of each design; Variations shows every colour version. Tap ☆ on the ones you like and ✕ on the ones you don't: those move to the Discarded templates tab, where ↩ restores them. Your picks are saved in this browser; hit “Copy my picks” and paste the list to Claude to turn them into Photoshop templates and builder code. The Team directory tab lists the colours of every NFL, NBA, MLB, NHL and college football team. To find questions to fill these designs, use <a href="../research/">Trivia Research</a>.</p>
+    <p class="lede">252 ideas for trivia posts: 63 layouts, each in 4 colour themes. Formats 101–148 come from my Quiz Format Backlog and the Soluna mechanic map; 161–180 are my Image Creations tools (Map Creator, Formation Builder, Pictogram); 181–188 are the college lineup in card and field modes; 189–220 are a new set of multiple-choice designs; 221–252 are stat and map games (head to head, biggest stadium in the square, top 5 reveal, over/under, which came first, record card, played for both, closest guess). Switch sizes for YouTube/X (1:1), Instagram (4:5), TikTok/Stories (9:16) or wide 16:9. Tap a post (or its Answer button) to see the answer reveal. Templates shows one of each design; Variations shows every colour version. Tap ☆ on the ones you like and ✕ on the ones you don't: those move to the Discarded templates tab, where ↩ restores them. Your picks are saved in this browser; hit “Copy my picks” and paste the list to Claude to turn them into Photoshop templates and builder code. The Team directory tab lists the colours of every NFL, NBA, MLB, NHL and college football team. To find questions to fill these designs, use <a href="../research/">Trivia Research</a>.</p>
   </div>
 </header>
 
@@ -479,6 +497,35 @@ Object.assign(ANS,{
  'Logo choices':p=>mark(p,MC.logo[2]),
  'Level up':p=>{mark(p,MC.lvl[2]);T(p,'Get it right to unlock level 8','Level 8 unlocked ✓','',0)},
  'Sticker quiz':p=>mark(p,MC.stick[2])
+});
+// Set three (formats 221 on): head to head, map box, top 5, over/under, which came first, record card, crossover, closest guess
+// [city, x%, y% on the full map, short label, capacity, label side, winner]
+const BOX=[['annArbor',70.4,33.0,'Michigan','107,601','b',1],['columbus',72.4,41.2,'Ohio Stadium','102,780','r'],['southBend',66.5,35.9,'Notre Dame','77,622','r'],
+ ['eastLansing',69.1,31.5,'Spartan','75,005','l'],['indianapolis',67.1,43.2,'Lucas Oil','67,000','r'],['detroit',71.6,32.5,'Ford Field','65,000','r']];
+const ZR=[61,25,18,24.5];   // zoom window on the full map: x, y, width, height (%)
+const zoomMap=inner=>{const ar=(ZR[2]*1280/(ZR[3]*792)).toFixed(3);return `<div class="mapw"><div class="zv" style="width:min(100cqw,calc(100cqh * ${ar}));aspect-ratio:${ar}"><div class="zin" style="width:${(10000/ZR[2]).toFixed(2)}%;left:${(-ZR[0]/ZR[2]*100).toFixed(2)}%;top:${(-ZR[1]/ZR[3]*100).toFixed(2)}%;background-image:url(${MAP})">${inner}</div><div class="loc" style="background-image:url(${MAP})"><i style="left:${ZR[0]}%;top:${ZR[1]}%;width:${ZR[2]}%;height:${ZR[3]}%"></i></div></div></div>`};
+const TOP5=[['?','?'],['Los Angeles Lakers','17'],['Golden State Warriors','7'],['Chicago Bulls','6'],['San Antonio Spurs','5']];
+const REC=['Which team went 73–9?',['1995–96 Bulls','2015–16 Warriors','1971–72 Lakers','1985–86 Celtics'],1];
+const card2=(top,name,val,cls='')=>`<div class="h2h ${cls}"><em class="${/^\p{Extended_Pictographic}/u.test(top)?'e':''}">${top}</em><b>${name}</b><span class="v">${val}</span></div>`;
+L.push(
+ {name:'Head to head',fam:'Stat',r:t=>`<div class="pad col" style="gap:calc(4*var(--u));justify-content:center"><p class="k" style="text-align:center">Career rushing yards</p><p class="q" style="text-align:center;font-size:calc(7*var(--u))">Who ran for more?</p><div class="h2w">${card2('Cowboys · 1990–2004','Emmitt Smith','?')}<span class="vs">VS</span>${card2('Bears · 1975–87','Walter Payton','?')}</div><p style="text-align:center;font:700 calc(3.8*var(--u)) Inter">Comment your pick 👇</p></div>${HANDLE}`},
+ {name:'Map box',fam:'Map',r:t=>`<div class="pad col" style="gap:calc(2.4*var(--u))"><p class="k" style="text-align:center">Inside the square</p>${zoomMap(`<div class="mbox" style="left:64.8%;top:28.4%;width:10.6%;height:17.8%"></div>`+BOX.map(([,x,y])=>at([x,y],'<span class="dot sm"></span>')).join(''))}<p class="q" style="font-size:calc(5.4*var(--u));text-align:center">Which stadium inside the square holds the most fans?</p></div>${HANDLE}`},
+ {name:'Top 5 reveal',fam:'Stat',r:t=>`<div class="pad col" style="gap:calc(1.8*var(--u));justify-content:center"><p class="big" style="font-size:calc(8*var(--u));color:var(--a)">Most NBA titles</p>${TOP5.map(([n,v],k)=>`<div class="t5${k?'':' hid'}"><i>${k+1}</i><span>${n}</span><b>${v}</b></div>`).join('')}<p class="q" style="font-size:calc(5*var(--u))">Who's number 1?</p></div>${HANDLE}`},
+ {name:'Over / under',fam:'Game',r:t=>`<div class="pad cen" style="gap:calc(4*var(--u))"><p class="k">Wilt Chamberlain · 1961–62 scoring average</p><p class="big" style="font-size:calc(34*var(--u));color:var(--a);line-height:.9">50.5</p><p style="font:700 calc(4.4*var(--u)) Inter">points per game</p><div style="display:flex;gap:calc(4*var(--u));width:100%"><div class="opt ou" style="flex:1;justify-content:center">▲ Over</div><div class="opt ou" style="flex:1;justify-content:center">▼ Under</div></div></div>${HANDLE}`},
+ {name:'Which came first?',fam:'Game',r:t=>`<div class="pad col" style="gap:calc(4*var(--u));justify-content:center"><p class="big" style="font-size:calc(10*var(--u));color:var(--a);text-align:center">Which came first?</p><div class="h2w">${card2('🏈','Super Bowl I','?')}<span class="vs">OR</span>${card2('🌕','The moon landing','?')}</div><p style="text-align:center;font:700 calc(3.8*var(--u)) Inter">No googling 👀</p></div>${HANDLE}`},
+ {name:'Record card',fam:'Stat',r:t=>`<div class="pad col" style="gap:calc(2.6*var(--u));justify-content:center"><p class="k" style="text-align:center">NBA regular season</p><p class="big" style="font-size:calc(21*var(--u));color:var(--a);text-align:center;line-height:.95">73–9</p><p class="q" style="text-align:center;font-size:calc(5.4*var(--u))">${REC[0]}</p>${opts(REC[1],1.6)}</div>${HANDLE}`},
+ {name:'Crossover',fam:'Game',r:t=>`<div class="pad col" style="gap:calc(4*var(--u));justify-content:center"><p class="big" style="font-size:calc(9.4*var(--u));color:var(--a);text-align:center">Played for both</p><div class="h2w"><div class="xo" style="background:#552583;color:#FDB927">Lakers</div><span class="vs">+</span><div class="xo" style="background:#007A33;color:#fff">Celtics</div></div><p class="q" style="text-align:center;font-size:calc(5.4*var(--u))">Name one player who played for both teams.</p></div>${HANDLE}`},
+ {name:'Closest guess',fam:'Stat',r:t=>`<div class="pad col" style="gap:calc(4*var(--u));justify-content:center"><p class="k" style="text-align:center">Closest guess wins</p><p class="q" style="text-align:center;font-size:calc(6.4*var(--u))">How many fans does Michigan Stadium hold?</p><div class="gbar"><span class="gm" style="left:50%">?</span></div><div style="display:flex;justify-content:space-between;font:700 calc(3.6*var(--u)) Inter;opacity:.75"><span>50,000</span><span>120,000</span></div><p style="text-align:center;font:700 calc(3.8*var(--u)) Inter">Drop your number below 👇</p></div>${HANDLE}`}
+);
+Object.assign(ANS,{
+ 'Head to head':p=>{const v=p.querySelectorAll('.h2h .v');v[0].textContent='18,355';v[1].textContent='16,726';v.forEach(e=>e.classList.add('ax'));p.querySelectorAll('.h2h')[1].style.opacity='.4';T(p,'Comment your pick 👇','Emmitt Smith, the NFL career leader','',0)},
+ 'Map box':p=>{p.querySelectorAll('.mk').forEach((m,k)=>{const b=BOX[k];m.insertAdjacentHTML('beforeend',`<span class="mlab ${b[5]}${b[6]?' win':''}">${b[3]} ${b[4]}</span>`)});T(p,'Which stadium inside the square holds the most fans?','Michigan Stadium, Ann Arbor · 107,601')},
+ 'Top 5 reveal':p=>{const r=p.querySelector('.t5.hid');r.classList.remove('hid');r.querySelector('span').textContent='Boston Celtics';r.querySelector('b').textContent='18';r.classList.add('ax');T(p,"Who's number 1?",'Boston Celtics · 18 titles')},
+ 'Over / under':p=>{const o=p.querySelectorAll('.ou');o[0].style.opacity='.35';o[1].classList.add('right');T(p,'points per game','Under! He averaged 50.4','',0)},
+ 'Which came first?':p=>{const v=p.querySelectorAll('.h2h .v');v[0].textContent='Jan 1967';v[1].textContent='July 1969';p.querySelectorAll('.h2h')[1].style.opacity='.4';T(p,'No googling 👀','Super Bowl I, by two and a half years','',0)},
+ 'Record card':p=>{mark(p,REC[2]);T(p,'NBA regular season','2015–16 · then lost the Finals','',0)},
+ 'Crossover':p=>T(p,'Name one player who played for both teams.','Rajon Rondo · Isaiah Thomas · Gary Payton · Dennis Schröder'),
+ 'Closest guess':p=>{const m=p.querySelector('.gm');m.textContent='107,601';m.style.left=((107601-50000)/70000*100).toFixed(1)+'%';m.classList.add('ax');T(p,'Drop your number below 👇','The biggest stadium in the US','',0)}
 });
 const ALL=[]; L.forEach((l,li)=>THEMES.forEach((t,ti)=>ALL.push({n:li*4+ti+1,l,t,ti,li})));
 const SIZES=[

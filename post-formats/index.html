@@ -61,6 +61,15 @@ dialog textarea{width:100%;height:220px;font:13px/1.5 ui-monospace,monospace;bac
 .opt i{font-style:normal;display:grid;place-items:center;width:7.4cqmin;height:7.4cqmin;border-radius:50%;background:var(--a);color:var(--af);font:800 4cqmin Archivo,sans-serif;flex:none}
 .pill{display:inline-block;background:var(--a);color:var(--af);font:800 3.6cqmin Inter,sans-serif;padding:1.8cqmin 4.4cqmin;border-radius:99cqmin}
 svg.sil{fill:currentColor}
+.post{cursor:pointer}
+.post .opt.right{background:#1E9E4F!important;color:#fff!important}
+.post .opt.right i{background:#fff;color:#1E9E4F}
+.post .opt.lie{background:#D7263D!important;color:#fff!important}
+.post .opt.lie i{background:#fff;color:#D7263D}
+.post .opt.wrong{opacity:.38}
+.post .circ{display:inline-block;border:.6cqmin solid #D7263D;border-radius:50%;padding:0 1.4cqmin;margin:0 -1.4cqmin}
+.flip{height:40px;padding:0 10px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:700 13px Inter,sans-serif;cursor:pointer;flex:none}
+.item.rev .flip{background:#1E9E4F;border-color:#1E9E4F;color:#fff}
 </style>
 </head>
 <body>
@@ -68,7 +77,7 @@ svg.sil{fill:currentColor}
   <div class="wrap">
     <a class="back" href="../">← Zach Personal</a>
     <h1>Post Formats</h1>
-    <p class="lede">148 ideas for trivia posts: 37 layouts, each in 4 colour themes. Formats 101–148 come from my Quiz Format Backlog and the Soluna mechanic map. Switch sizes for YouTube/X (1:1), Instagram (4:5), TikTok/Stories (9:16) or wide 16:9. Tap ☆ on the ones you like. Your picks are saved in this browser; hit “Copy my picks” and paste the list to Claude to turn them into Photoshop templates and builder code.</p>
+    <p class="lede">148 ideas for trivia posts: 37 layouts, each in 4 colour themes. Formats 101–148 come from my Quiz Format Backlog and the Soluna mechanic map. Switch sizes for YouTube/X (1:1), Instagram (4:5), TikTok/Stories (9:16) or wide 16:9. Tap a post (or its Answer button) to see the answer reveal. Tap ☆ on the ones you like. Your picks are saved in this browser; hit “Copy my picks” and paste the list to Claude to turn them into Photoshop templates and builder code.</p>
   </div>
 </header>
 
@@ -90,7 +99,8 @@ svg.sil{fill:currentColor}
       <a href="https://commons.wikimedia.org/wiki/File:Arrowhead_Stadium,_Kansas_City,_Missouri,_US.jpg">Arrowhead Stadium</a> by Ichabod, CC BY-SA 3.0 ·
       <a href="https://commons.wikimedia.org/wiki/File:Metlife_stadium_(Aerial_view).jpg">MetLife Stadium</a> by Anthony Quintano, CC BY 2.0 ·
       <a href="https://commons.wikimedia.org/wiki/File:Estadio_Azteca_desde_el_aire_1.jpg">Estadio Azteca</a>, CC BY-SA 4.0 ·
-      <a href="https://commons.wikimedia.org/wiki/File:Stanley_Cup,_2015.jpg">Stanley Cup</a> by Alex Goykhman, CC BY-SA 4.0</p>
+      <a href="https://commons.wikimedia.org/wiki/File:Stanley_Cup,_2015.jpg">Stanley Cup</a> by Alex Goykhman, CC BY-SA 4.0 ·
+      <a href="https://commons.wikimedia.org/wiki/File:Cappelletti_Heisman_Trophy_crop_1.jpg">Heisman Trophy</a> by Robert J. La Verghetta, CC BY-SA 3.0</p>
     <p>Logos (public domain, Wikimedia Commons): <a href="https://commons.wikimedia.org/wiki/File:Ohio_State_Buckeyes_logo.svg">Ohio State</a> · <a href="https://commons.wikimedia.org/wiki/File:LSU_Athletics_logo.svg">LSU</a> · <a href="https://commons.wikimedia.org/wiki/File:Cincinnati_Bengals_logo.svg">Cincinnati Bengals</a>. Trademarks belong to their owners.</p>
   </div>
 </footer>
@@ -108,7 +118,8 @@ const IMG={
   arrow:'https://upload.wikimedia.org/wikipedia/commons/thumb/f/fb/Arrowhead_Stadium%2C_Kansas_City%2C_Missouri%2C_US.jpg/960px-Arrowhead_Stadium%2C_Kansas_City%2C_Missouri%2C_US.jpg',
   met:'https://upload.wikimedia.org/wikipedia/commons/thumb/0/04/Metlife_stadium_%28Aerial_view%29.jpg/960px-Metlife_stadium_%28Aerial_view%29.jpg',
   azteca:'https://upload.wikimedia.org/wikipedia/commons/thumb/6/6f/Estadio_Azteca_desde_el_aire_1.jpg/960px-Estadio_Azteca_desde_el_aire_1.jpg',
-  cup:'https://upload.wikimedia.org/wikipedia/commons/thumb/4/47/Stanley_Cup%2C_2015.jpg/960px-Stanley_Cup%2C_2015.jpg'
+  cup:'https://upload.wikimedia.org/wikipedia/commons/thumb/4/47/Stanley_Cup%2C_2015.jpg/960px-Stanley_Cup%2C_2015.jpg',
+  heis:'https://upload.wikimedia.org/wikipedia/commons/thumb/6/60/Cappelletti_Heisman_Trophy_crop_1.jpg/960px-Cappelletti_Heisman_Trophy_crop_1.jpg'
 };
 const LOGO={
   osu:'https://upload.wikimedia.org/wikipedia/commons/thumb/c/c1/Ohio_State_Buckeyes_logo.svg/500px-Ohio_State_Buckeyes_logo.svg.png',
@@ -136,8 +147,8 @@ const L=[
  {name:'Poll card',fam:'Written',r:t=>`<div class="pad col" style="justify-content:center;gap:5cqmin"><p class="k" style="text-align:center">College football trivia</p><p class="q" style="text-align:center;color:var(--f)">${Q}</p>${opts()}</div>${HANDLE}`},
  {name:'Photo first',fam:'Photo',r:(t,i)=>`<div class="ph" style="position:absolute;inset:0;background-image:url(${PHOTOS[i]})"></div><div style="position:absolute;left:0;right:0;bottom:0;height:31cqmin;background:color-mix(in srgb,var(--b) 88%,transparent)" class="cen"><p class="big" style="font-size:8.6cqmin;color:var(--f)">Name this stadium</p><p style="font:700 3.6cqmin Inter;color:var(--a);margin-top:1.5cqmin">Answer in the comments</p></div><p class="h" style="color:var(--f)">@ZachSportsTrivia</p>`},
  {name:'Silhouette',fam:'Logo',r:t=>`<div class="pad cen" style="gap:3cqmin;inset:6cqmin 7cqmin 9cqmin"><p class="big" style="font-size:10cqmin;color:var(--f)">Name the team</p><div style="width:58cqmin;color:var(--x)">${helmet()}</div><span class="pill">Comment your answer</span></div>${HANDLE}`},
- {name:'Photo + 2×2 options',fam:'Photo',r:(t,i)=>`<div class="ph" style="position:absolute;inset:0 0 44cqmin;background-image:url(${PHOTOS[(i+1)%4]})"></div><div style="position:absolute;inset:58cqmin 6cqmin 9cqmin" class="col"><p class="q" style="font-size:5cqmin;margin-bottom:2.5cqmin">Which NFL stadium is this?</p><div style="display:grid;grid-template-columns:1fr 1fr;gap:2cqmin">${['Arrowhead','Lambeau Field','MetLife','Soldier Field'].map((o,k)=>`<div class="opt" style="font-size:3.8cqmin;padding:1.8cqmin 2.4cqmin"><i style="width:6cqmin;height:6cqmin;font-size:3.2cqmin">${'ABCD'[k]}</i>${o}</div>`).join('')}</div></div>${HANDLE}`},
- {name:'Split: photo | question',fam:'Photo',r:(t,i)=>`<div class="ph" style="position:absolute;inset:0 50% 0 0;background-image:url(${PHOTOS[(i+2)%4]})"></div><div style="position:absolute;inset:8cqmin 6cqmin 10cqmin calc(50% + 6cqmin)" class="col"><p class="k">Stadiums</p><p class="q" style="font-size:7cqmin;margin-top:2cqmin">Where is this?</p><div style="flex:1"></div><p style="font:600 3.6cqmin/1.4 Inter;opacity:.8">Hint: it hosted two World Cup finals.</p></div>${HANDLE}`},
+ {name:'Photo + 2×2 options',fam:'Photo',r:(t,i)=>`<div class="ph" style="position:absolute;inset:0 0 44cqmin;background-image:url(${[IMG.met,IMG.arrow,IMG.met,IMG.arrow][i]})"></div><div style="position:absolute;inset:58cqmin 6cqmin 9cqmin" class="col"><p class="q" style="font-size:5cqmin;margin-bottom:2.5cqmin">Which NFL stadium is this?</p><div style="display:grid;grid-template-columns:1fr 1fr;gap:2cqmin">${['Arrowhead','Lambeau Field','MetLife','Soldier Field'].map((o,k)=>`<div class="opt" style="font-size:3.8cqmin;padding:1.8cqmin 2.4cqmin"><i style="width:6cqmin;height:6cqmin;font-size:3.2cqmin">${'ABCD'[k]}</i>${o}</div>`).join('')}</div></div>${HANDLE}`},
+ {name:'Split: photo | question',fam:'Photo',r:(t,i)=>`<div class="ph" style="position:absolute;inset:0 50% 0 0;background-image:url(${IMG.azteca})"></div><div style="position:absolute;inset:8cqmin 6cqmin 10cqmin calc(50% + 6cqmin)" class="col"><p class="k">Stadiums</p><p class="q" style="font-size:7cqmin;margin-top:2cqmin">Where is this?</p><div style="flex:1"></div><p style="font:600 3.6cqmin/1.4 Inter;opacity:.8">Hint: it hosted two World Cup finals.</p></div>${HANDLE}`},
  {name:'Big number',fam:'Stat',r:t=>`<div class="pad cen"><p class="k">Only one player has done it</p><p class="big" style="font-size:52cqmin;color:var(--a);margin:-1cqmin 0 -3cqmin">2</p><p class="q" style="font-size:5.6cqmin">Heisman Trophies. Who won both?</p></div>${HANDLE}`},
  {name:'True or false',fam:'Written',r:t=>`<div class="pad cen" style="gap:6cqmin"><p class="big" style="font-size:11cqmin;color:var(--a)">True or false?</p><p class="q" style="font-size:6cqmin">Rutgers won the first college football game ever played.</p><div style="display:flex;gap:4cqmin;width:100%"><div class="opt" style="flex:1;justify-content:center;font-size:6cqmin;background:#1E9E4F;color:#fff">TRUE</div><div class="opt" style="flex:1;justify-content:center;font-size:6cqmin;background:#D7263D;color:#fff">FALSE</div></div></div>${HANDLE}`},
  {name:'This or that',fam:'Game',r:t=>`<div style="position:absolute;inset:0 50% 0 0;background:var(--a)" class="cen"><div style="width:30cqmin;color:var(--af)">${shield()}</div><p class="big" style="font-size:8cqmin;color:var(--af);margin-top:3cqmin">Steelers</p></div><div style="position:absolute;inset:0 0 0 50%;background:var(--s)" class="cen"><div style="width:30cqmin;color:var(--sf)">${shield()}</div><p class="big" style="font-size:8cqmin;color:var(--sf);margin-top:3cqmin">Cowboys</p></div><div style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:18cqmin;height:18cqmin;border-radius:50%;background:var(--b);color:var(--f);border:1.2cqmin solid var(--f)" class="cen"><span class="big" style="font-size:7cqmin">VS</span></div><div style="position:absolute;top:6cqmin;left:0;right:0" class="cen"><p class="q" style="font-size:5cqmin;background:var(--b);color:var(--f);padding:1.5cqmin 4cqmin;border-radius:2cqmin">More Super Bowl wins?</p></div>`},
@@ -152,7 +163,7 @@ const L=[
  {name:'Trading card',fam:'Logo',r:t=>`<div class="pad cen"><div style="width:62cqmin;aspect-ratio:2.5/3.5;background:linear-gradient(160deg,var(--a),var(--x));border-radius:3cqmin;padding:2.4cqmin;transform:rotate(4deg);box-shadow:0 2cqmin 4cqmin rgba(0,0,0,.35)"><div style="height:100%;background:var(--s);color:var(--sf);border-radius:2cqmin;display:flex;flex-direction:column;overflow:hidden"><div class="cen" style="flex:1;background:var(--b);color:var(--f)"><div style="width:36cqmin">${helmet()}</div></div><div style="padding:2.4cqmin 3cqmin"><p class="big" style="font-size:6.4cqmin">Mystery player</p><p style="font:600 2.8cqmin Inter">RB · 1972–75 · 2× Heisman</p></div></div></div></div>${HANDLE}`},
  {name:'Newspaper',fam:'Written',r:t=>`<div style="position:absolute;inset:0;background:#F4EFE3;color:#1a1a1a"></div><div class="pad col" style="color:#1a1a1a;gap:2.4cqmin"><p style="font:900 8.6cqmin 'Playfair Display',serif;text-align:center;border-bottom:.6cqmin solid #1a1a1a;padding-bottom:1.5cqmin">The Trivia Times</p><p style="font:600 2.6cqmin Inter;display:flex;justify-content:space-between;border-bottom:.3cqmin solid #1a1a1a;padding-bottom:1.2cqmin"><span>VOL. 1</span><span>LATE EDITION</span><span>FREE</span></p><p style="font:900 9cqmin/1.02 'Playfair Display',serif;margin-top:2cqmin">TWO-TIME WINNER!</p><p style="font:700 4.2cqmin/1.3 Georgia,serif">Ohio State back takes the Heisman again. Can you name him?</p><div style="flex:1;background:${t.b};border-radius:1cqmin" class="cen"><span class="big" style="font-size:20cqmin;color:${t.a}">?</span></div></div><p class="h" style="color:#1a1a1a">@ZachSportsTrivia</p>`},
  {name:'Chat bubble',fam:'Written',r:t=>`<div class="pad col" style="gap:4cqmin;justify-content:center"><div style="align-self:flex-start;max-width:82%;background:var(--s);color:var(--sf);padding:3.6cqmin 4.6cqmin;border-radius:5cqmin 5cqmin 5cqmin 1cqmin;font:600 5cqmin/1.3 Inter">bet you can't name the only 2× Heisman winner 😏</div><div style="align-self:flex-end;max-width:70%;background:var(--a);color:var(--af);padding:3.6cqmin 4.6cqmin;border-radius:5cqmin 5cqmin 1cqmin 5cqmin;font:600 5cqmin/1.3 Inter">easy. it's…</div><div style="align-self:flex-end;background:var(--a);color:var(--af);padding:3cqmin 5cqmin;border-radius:5cqmin;font:800 6cqmin Inter;letter-spacing:.3em">•••</div><p style="text-align:center;font:700 3.8cqmin Inter;opacity:.75;margin-top:3cqmin">Finish the reply in the comments</p></div>${HANDLE}`},
- {name:'Notebook',fam:'Written',r:t=>`<div style="position:absolute;inset:0;border:5cqmin solid var(--b);border-radius:inherit;z-index:2;pointer-events:none"></div><div style="position:absolute;inset:0;background:#FFFDF5 repeating-linear-gradient(#FFFDF5 0 7.4cqmin,#9EC3E6 7.4cqmin 7.6cqmin);"></div><div style="position:absolute;top:0;bottom:0;left:15cqmin;width:.5cqmin;background:#E88"></div><div style="position:absolute;inset:9cqmin 9cqmin 12cqmin 19cqmin;color:#1d2a52;font-family:'Permanent Marker',cursive"><p style="font-size:6.6cqmin;line-height:7.5cqmin;color:${t.id==='D'?t.a:t.b}">Pop quiz!</p><p style="font-size:5.4cqmin;line-height:7.5cqmin">Who is the only two-time Heisman winner?</p><p style="font-size:5cqmin;line-height:7.5cqmin;margin-top:7.5cqmin">a) Tebow &nbsp; b) Griffin</p><p style="font-size:5cqmin;line-height:7.5cqmin">c) Walker &nbsp; d) Manziel</p></div><p class="h" style="color:var(--f);bottom:.8cqmin;z-index:3">@ZachSportsTrivia</p>`},
+ {name:'Notebook',fam:'Written',r:t=>`<div style="position:absolute;inset:0;border:5cqmin solid var(--b);border-radius:inherit;z-index:2;pointer-events:none"></div><div style="position:absolute;inset:0;background:#FFFDF5 repeating-linear-gradient(#FFFDF5 0 7.4cqmin,#9EC3E6 7.4cqmin 7.6cqmin);"></div><div style="position:absolute;top:0;bottom:0;left:15cqmin;width:.5cqmin;background:#E88"></div><div style="position:absolute;inset:9cqmin 9cqmin 12cqmin 19cqmin;color:#1d2a52;font-family:'Permanent Marker',cursive"><p style="font-size:6.6cqmin;line-height:7.5cqmin;color:${t.id==='D'?t.a:t.b}">Pop quiz!</p><p style="font-size:5.4cqmin;line-height:7.5cqmin">Who is the only two-time Heisman winner?</p><div style="position:relative;width:max-content;margin:3.4cqmin 0 4cqmin 2cqmin;transform:rotate(-3deg)"><div class="ph" style="width:40cqmin;height:28cqmin;border:1.4cqmin solid #fff;box-shadow:0 1cqmin 2.4cqmin rgba(0,0,0,.25);background-image:url(${IMG.heis});background-position:50% 30%"></div><span style="position:absolute;top:-2cqmin;left:13cqmin;width:14cqmin;height:4.4cqmin;background:rgba(255,236,150,.85);transform:rotate(4deg)"></span></div><p style="font-size:5cqmin;line-height:7.5cqmin"><span class="nb">a) Tebow</span> &nbsp; <span class="nb">b) Griffin</span></p><p style="font-size:5cqmin;line-height:7.5cqmin"><span class="nb">c) Walker</span> &nbsp; <span class="nb">d) Manziel</span></p></div><p class="h" style="color:var(--f);bottom:.8cqmin;z-index:3">@ZachSportsTrivia</p>`},
  {name:'Retro 8-bit',fam:'Written',r:t=>`<div style="position:absolute;inset:0;background:var(--b);background-image:linear-gradient(rgba(255,255,255,.05) 50%,transparent 50%);background-size:100% 1.2cqmin"></div><div class="pad col" style="gap:4.4cqmin;font-family:'Press Start 2P',monospace;justify-content:center"><p style="font-size:3.2cqmin;color:var(--a)">PLAYER 1 · QUESTION 07</p><p style="font-size:4.4cqmin;line-height:1.6;color:var(--f)">WHO IS THE ONLY 2X HEISMAN WINNER?</p>${OPTS.map((o,k)=>`<p style="font-size:3.4cqmin;color:var(--f)">${k==0?'<span style="color:var(--a)">▶</span>':'&nbsp;'} ${o.toUpperCase()}</p>`).join('')}<p style="font-size:2.8cqmin;color:var(--a);margin-top:2cqmin">INSERT COIN · COMMENT ANSWER</p></div>`},
  {name:'Jersey number',fam:'Game',r:t=>`<div class="pad cen" style="gap:2cqmin"><p class="k">Whose number?</p><svg viewBox="0 0 200 200" style="width:62cqmin"><path d="M60 14l-50 26 14 50 22-8v106h108V82l22 8 14-50-50-26c-6 14-22 22-40 22s-34-8-40-22z" fill="${t.a}"/><text x="100" y="96" text-anchor="middle" font-family="Oswald" font-weight="700" font-size="18" fill="${t.af}" letter-spacing="2">PATRIOTS</text><text x="100" y="172" text-anchor="middle" font-family="Oswald" font-weight="700" font-size="74" fill="${t.af}">12</text></svg><p class="q" style="font-size:5.4cqmin">20 seasons in New England. Who?</p></div>${HANDLE}`},
  {name:'Put in order',fam:'Game',r:t=>`<div class="pad col" style="gap:3cqmin"><p class="big" style="font-size:9cqmin;color:var(--a)">Oldest to newest</p>${['First Super Bowl','First Heisman Trophy','First college football game','First Rose Bowl'].map((o,k)=>`<div class="opt" style="font-size:4.6cqmin"><i style="border-radius:1.6cqmin">${'ABCD'[k]}</i>${o}<span style="margin-left:auto;opacity:.4">⋮⋮</span></div>`).join('')}<p style="font:700 3.8cqmin Inter;opacity:.8;text-align:center">Comment your order, e.g. CDBA</p></div>${HANDLE}`},
@@ -165,12 +176,59 @@ const L=[
  {name:'Redacted name',fam:'Logo',r:t=>`<div class="pad cen" style="gap:6cqmin"><p class="k">Redacted</p><div style="display:flex;gap:1.6cqmin">${'P?C?E?S'.split('').map(c=>`<span style="display:grid;place-items:center;width:10.4cqmin;height:15cqmin;border-radius:1.6cqmin;background:${c=='?'?'#0b0b0b':'var(--s)'};color:var(--sf);font:400 11cqmin Anton,sans-serif">${c=='?'?'':c}</span>`).join('')}</div><p class="q" style="font-size:5.8cqmin">Fill in the missing letters</p><span class="pill">NFL · Easy</span></div>${HANDLE}`},
  {name:'City dot map',fam:'Map',r:t=>`<div class="pad col" style="gap:3cqmin"><p class="k">Which NFL team plays here?</p><svg viewBox="0 0 200 124" style="width:100%;flex:1"><path d="M10 22 44 12 90 16 128 14 150 24 160 18 178 14 190 20 184 34 192 44 176 58 168 70 172 86 166 96 152 88 140 96 128 92 112 104 120 120 108 118 98 102 80 100 66 108 50 98 36 94 24 78 16 62 8 44z" fill="${t.s}" stroke="${t.f}" stroke-opacity=".35" stroke-width="1"/><circle cx="121" cy="38" r="9" fill="${t.x}" opacity=".25"/><circle cx="121" cy="38" r="4.4" fill="${t.x}" stroke="${t.f}" stroke-width="1.2"/></svg><p class="q" style="font-size:5.4cqmin;text-align:center">The dot marks a home stadium. Name the team.</p></div>${HANDLE}`},
  {name:'Career path',fam:'Logo',r:t=>`<div class="pad col" style="gap:5cqmin;justify-content:center"><p class="big" style="font-size:10cqmin;color:var(--a);text-align:center">Name the player</p><div style="display:flex;align-items:center;justify-content:center;gap:1.6cqmin">${[[LOGO.osu,'Ohio State','2015–17'],[LOGO.lsu,'LSU','2018–19'],[LOGO.bengals,'Cincinnati','2020–']].map(([u,n,y],k)=>`${k?'<span style="font:800 6cqmin Archivo;color:var(--a)">→</span>':''}<div class="cen" style="gap:1cqmin;width:24cqmin"><div style="width:20cqmin;height:20cqmin;border-radius:50%;background:#fff;box-shadow:0 0 0 .6cqmin var(--a);display:grid;place-items:center"><img class="logo" src="${u}" alt="${n} logo" style="width:13cqmin;height:13cqmin;object-fit:contain"></div><span style="font:800 3.4cqmin Archivo">${n}</span><span style="font:600 2.8cqmin Inter;opacity:.75">${y}</span></div>`).join('')}</div><p style="text-align:center;font:700 4cqmin Inter;opacity:.85">College → pro career. Who is it?</p></div>${HANDLE}`},
- {name:'Stat line',fam:'Stat',r:t=>`<div class="pad cen" style="gap:4cqmin"><p class="k">Name the player from the stat line</p><div style="display:grid;grid-template-columns:1fr 1fr;gap:3cqmin;width:100%">${[['40','Home runs'],['40','Stolen bases'],['124','RBI'],['1988','Season']].map(([v,l])=>`<div style="background:var(--s);color:var(--sf);border-radius:3cqmin;padding:3cqmin"><p class="big" style="font-size:13cqmin">${v}</p><p style="font:700 3.2cqmin Inter;opacity:.7;text-transform:uppercase;letter-spacing:.08em">${l}</p></div>`).join('')}</div><p class="q" style="font-size:5.2cqmin">The first 40/40 season ever. Who?</p></div>${HANDLE}`},
+ {name:'Stat line',fam:'Stat',r:t=>`<div class="pad cen" style="gap:4cqmin"><p class="k">Name the player from the stat line</p><div style="display:grid;grid-template-columns:1fr 1fr;gap:3cqmin;width:100%">${[['42','Home runs'],['40','Stolen bases'],['124','RBI'],['1988','Season']].map(([v,l])=>`<div style="background:var(--s);color:var(--sf);border-radius:3cqmin;padding:3cqmin"><p class="big" style="font-size:13cqmin">${v}</p><p style="font:700 3.2cqmin Inter;opacity:.7;text-transform:uppercase;letter-spacing:.08em">${l}</p></div>`).join('')}</div><p class="q" style="font-size:5.2cqmin">The first 40/40 season ever. Who?</p></div>${HANDLE}`},
  {name:'Real name',fam:'Written',r:t=>`<div class="pad cen" style="gap:5cqmin"><p class="k">Born as…</p><p style="font:900 8.6cqmin/1.1 'Playfair Display',serif;color:var(--f)">Ferdinand Lewis Alcindor Jr.</p><div style="width:30cqmin;height:.8cqmin;background:var(--a);border-radius:1cqmin"></div><p class="q" style="font-size:5.6cqmin">Which NBA legend is better known by another name?</p></div>${HANDLE}`},
  {name:'Retired numbers',fam:'Stat',r:t=>`<div style="position:absolute;inset:0;background:linear-gradient(#000 0 6%,transparent 6%)"></div><div style="position:absolute;top:6%;left:6cqmin;right:6cqmin;height:.8cqmin;background:#888"></div><div style="position:absolute;top:calc(6% + .8cqmin);left:7cqmin;right:7cqmin;display:flex;justify-content:space-between">${['4','10','23','33'].map(n=>`<div style="width:19cqmin;height:36cqmin;background:${t.id=='B'?'#fff':t.x};color:${t.id=='B'?t.b:'#fff'};clip-path:polygon(0 0,100% 0,100% 86%,50% 100%,0 86%);display:flex;flex-direction:column;align-items:center;padding-top:4cqmin"><span style="font:700 2.4cqmin Oswald;letter-spacing:.1em;opacity:.8">RETIRED</span><span class="big" style="font-size:14cqmin;margin-top:2cqmin">${n}</span></div>`).join('')}</div><div style="position:absolute;left:6cqmin;right:6cqmin;bottom:12cqmin" class="cen"><p class="q" style="font-size:6.2cqmin">Whose rafters are these?</p><p style="font:700 3.8cqmin Inter;opacity:.8;margin-top:1.6cqmin">NBA · retired numbers</p></div>${HANDLE}`},
- {name:'Guess the year',fam:'Photo',r:(t,i)=>`<div class="pad cen" style="gap:4cqmin"><div style="background:#fff;padding:2.4cqmin 2.4cqmin 9cqmin;transform:rotate(-2.5deg);box-shadow:0 2cqmin 5cqmin rgba(0,0,0,.35);position:relative"><div class="ph" style="width:62cqmin;height:44cqmin;background-image:url(${PHOTOS[i]});filter:sepia(.25) contrast(1.05)"></div><span style="position:absolute;left:0;right:0;bottom:2cqmin;text-align:center;font:400 6cqmin 'Permanent Marker',cursive;color:#222">19 ??</span></div><p class="q" style="font-size:5.6cqmin">What year was this taken?</p><div style="display:flex;gap:2cqmin">${['1972','1989','2006','2021'].map(y=>`<span class="pill" style="font-size:4cqmin">${y}</span>`).join('')}</div></div>${HANDLE}`},
+ {name:'Guess the year',fam:'Photo',r:(t,i)=>`<div class="pad cen" style="gap:4cqmin"><div style="background:#fff;padding:2.4cqmin 2.4cqmin 9cqmin;transform:rotate(-2.5deg);box-shadow:0 2cqmin 5cqmin rgba(0,0,0,.35);position:relative"><div class="ph" style="width:62cqmin;height:44cqmin;background-image:url(${PHOTOS[i]});filter:sepia(.25) contrast(1.05)"></div><span style="position:absolute;left:0;right:0;bottom:2cqmin;text-align:center;font:400 6cqmin 'Permanent Marker',cursive;color:#222">Year?</span></div><p class="q" style="font-size:5.6cqmin">What year was this taken?</p><div style="display:flex;gap:2cqmin">${YRS[PHOTOS[i]].slice(0,4).map(y=>`<span class="pill" style="font-size:4cqmin">${y}</span>`).join('')}</div></div>${HANDLE}`},
  {name:'Connect the teammate',fam:'Game',r:t=>`<div class="pad col" style="gap:5cqmin;justify-content:center"><p class="big" style="font-size:9.4cqmin;color:var(--a);text-align:center">Who links them?</p><div style="display:flex;align-items:center;justify-content:space-between">${['Kobe Bryant','?','LeBron James'].map((n,k)=>`<div class="cen" style="gap:1.6cqmin;width:26cqmin"><div style="width:22cqmin;height:22cqmin;border-radius:50%;background:${k==1?'var(--a)':'var(--s)'};color:${k==1?'var(--af)':'var(--sf)'};display:grid;place-items:center;font:400 12cqmin Anton">${k==1?'?':'<div style="width:13cqmin">'+helmet()+'</div>'}</div><span style="font:800 3.8cqmin Archivo">${k==1?'Played with both':n}</span></div>${k<2?'<div style="flex:1;height:.8cqmin;background:var(--a);margin-bottom:7cqmin"></div>':''}`).join('')}</div><p style="text-align:center;font:700 4cqmin Inter;opacity:.85">Name a player who was teammates with both</p></div>${HANDLE}`}
 ];
+
+const SN={[IMG.arrow]:['Arrowhead Stadium','Kansas City Chiefs'],[IMG.met]:['MetLife Stadium','New York Giants & Jets'],[IMG.azteca]:['Estadio Azteca','Mexico City']};
+const YRS={[IMG.arrow]:['1994','2003','2013','2021',2],[IMG.met]:['1996','2005','2014','2022',2],[IMG.azteca]:['1986','1999','2011','2024',3]};
+// answer helpers: find the deepest element whose text is exactly `old`, swap its text
+const find=(p,txt)=>[...p.querySelectorAll('*')].reverse().find(e=>e.textContent.trim()===txt);
+const T=(p,old,txt,css='',isAns=1)=>{const e=find(p,old);if(!e)return console.warn('reveal: no',old);e.textContent=txt;if(css)e.style.cssText+=';'+css;if(isAns)e.classList.add('ax');return e};
+const mark=(p,k)=>p.querySelectorAll('.opt').forEach((e,j)=>e.classList.add(j==k?'right':'wrong'));
+const axEl=(txt,css)=>{const s=document.createElement('span');s.className='ax';s.textContent=txt;s.style.cssText=css;return s};
+const ANS={
+ 'Poll card':p=>{mark(p,1);T(p,'College football trivia','Answer · 1974 & 1975','',0)},
+ 'Photo first':(p,t,i)=>{const[n,s]=SN[PHOTOS[i]];T(p,'Name this stadium',n);T(p,'Answer in the comments',s,'',0)},
+ 'Silhouette':p=>{T(p,'Name the team','Kansas City Chiefs');p.querySelector('.pad > div').style.color='#E31837';T(p,'Comment your answer','Did you get it?','',0)},
+ 'Photo + 2×2 options':(p,t,i)=>{mark(p,i%2?0:2);T(p,'Which NFL stadium is this?',i%2?'Arrowhead Stadium · Chiefs':'MetLife Stadium · Giants & Jets')},
+ 'Split: photo | question':p=>{T(p,'Where is this?','Estadio Azteca');T(p,'Hint: it hosted two World Cup finals.','Mexico City. Hosted the 1970 and 1986 finals.','',0)},
+ 'Big number':p=>T(p,'Heisman Trophies. Who won both?','Archie Griffin · 1974 & 1975'),
+ 'True or false':p=>{mark(p,0);T(p,'Rutgers won the first college football game ever played.','True! Rutgers 6, Princeton 4 (1869).')},
+ 'This or that':p=>{T(p,'More Super Bowl wins?','Steelers 6 · Cowboys 5');p.children[1].style.opacity='.35'},
+ 'Higher or lower':p=>{T(p,'?','76,416','font-size:9cqmin');find(p,'▲ Higher').style.opacity='.35';find(p,'▼ Lower').style.cssText+=';outline:.8cqmin solid var(--a);outline-offset:.6cqmin'},
+ 'Who am I? (clues)':p=>{const d=p.querySelectorAll('.pad > div')[3];d.style.opacity=1;d.lastChild.replaceWith(axEl("It's Archie Griffin!",'color:var(--a);font:800 5.4cqmin Archivo,sans-serif'))},
+ 'Odd one out':p=>{p.querySelectorAll('.pad > div > div').forEach((c,k)=>k==3?c.style.cssText+=';outline:1cqmin solid var(--a);outline-offset:-1cqmin':c.style.opacity='.35');T(p,'Which of these has never been in the SEC?','Clemson. The other three were founding SEC members.')},
+ 'Fill the blank':p=>{const s=p.querySelector('.q span');s.textContent='Princeton';s.style.cssText+=';width:auto;color:var(--a)';s.classList.add('ax')},
+ 'Name all N':p=>p.querySelectorAll('.pad > div').forEach((r,k)=>r.lastChild.replaceWith(axEl(['Browns','Lions','Jaguars','Texans'][k],'flex:1;font:800 5cqmin Archivo,sans-serif;color:var(--sf)'))),
+ 'Emoji clue':p=>T(p,'Which college football team is this?','Alabama Crimson Tide'),
+ 'Scoreboard':p=>{T(p,'?','6');T(p,'How many did Rutgers score?','Rutgers 6, Princeton 4','',0)},
+ 'Ticket stub':(p,t,i)=>{const[n,s]=SN[PHOTOS[i]];T(p,'Which stadium?',n,'font-size:6.4cqmin');T(p,'Drop your answer below 👇',s,'',0)},
+ 'Trading card':p=>T(p,'Mystery player','Archie Griffin'),
+ 'Newspaper':p=>T(p,'?','Archie Griffin','font-size:9cqmin'),
+ 'Chat bubble':p=>{T(p,'•••','Archie Griffin 😤','letter-spacing:0;font-size:5cqmin');T(p,'Finish the reply in the comments','Ohio State · 1974 & 1975','',0)},
+ 'Notebook':p=>{T(p,'Pop quiz!','Answer key ✓','',0);p.querySelectorAll('.nb')[1].classList.add('circ','ax')},
+ 'Retro 8-bit':p=>{const ps=p.querySelectorAll('.pad p');ps[2].innerHTML='&nbsp; TIM TEBOW';ps[3].innerHTML='<span style="color:var(--a)">▶</span> <span class="ax" style="color:var(--a)">ARCHIE GRIFFIN</span> ✓';ps[6].textContent='CORRECT! +100 PTS'},
+ 'Jersey number':p=>T(p,'20 seasons in New England. Who?','Tom Brady · 2000–2019'),
+ 'Put in order':p=>{p.querySelectorAll('.opt span').forEach((s,k)=>{s.textContent=['1967','1935','1869','1902'][k];s.style.opacity=1;s.style.fontWeight=800});T(p,'Comment your order, e.g. CDBA','Answer: C → D → B → A')},
+ 'Zoom in':p=>{const f=p.querySelector('.ph');f.style.backgroundSize='cover';f.style.backgroundPosition='center';T(p,'Zoomed in','Zoomed out','',0);T(p,'Which trophy is this?','The Stanley Cup')},
+ 'Blur reveal':(p,t,i)=>{const[n,s]=SN[PHOTOS[(i+3)%4]];p.querySelector('.ph').style.filter='none';T(p,'LEVEL 1 · BLURRY','REVEALED','',0);T(p,'Name it blurry',n);T(p,'Sharper version tomorrow 👀',s,'',0)},
+ 'Aerial ID':(p,t,i)=>T(p,'Which stadium?',SN[[IMG.azteca,IMG.met,IMG.arrow,IMG.azteca][i]][0]),
+ 'Colour swatches':p=>T(p,'Which NFL team wears these?','Green Bay Packers'),
+ 'Two truths, one lie':p=>{p.querySelectorAll('.opt').forEach((e,k)=>e.classList.add(k==2?'lie':'right'));T(p,'Which one is the lie?','The lie: he threw for 5,235 yards in 2011.')},
+ 'Old logo':p=>{T(p,'EST. 19??','EST. 1960','',0);T(p,'Which team used this logo?','Dallas Texans, now the Kansas City Chiefs')},
+ 'Redacted name':p=>{p.querySelectorAll('.pad > div')[0].querySelectorAll('span').forEach((s,k)=>{if(!s.textContent){s.textContent='PACKERS'[k];s.style.background='var(--a)';s.style.color='var(--af)'}});T(p,'Fill in the missing letters','Green Bay Packers')},
+ 'City dot map':p=>T(p,'The dot marks a home stadium. Name the team.','Green Bay Packers · Lambeau Field'),
+ 'Career path':p=>T(p,'College → pro career. Who is it?','Joe Burrow','font:400 9cqmin Anton,sans-serif;text-transform:uppercase;color:var(--a);opacity:1'),
+ 'Stat line':p=>T(p,'The first 40/40 season ever. Who?','José Canseco · 1988 Oakland A’s'),
+ 'Real name':p=>T(p,'Which NBA legend is better known by another name?','Kareem Abdul-Jabbar'),
+ 'Retired numbers':p=>{T(p,'Whose rafters are these?','Chicago Bulls');T(p,'NBA · retired numbers','Sloan · Love · Jordan · Pippen','',0)},
+ 'Guess the year':(p,t,i)=>{const y=YRS[PHOTOS[i]];T(p,'Year?',y[y[4]]);p.querySelectorAll('.pill').forEach((s,k)=>k==y[4]?s.style.cssText+=';outline:.7cqmin solid var(--f);outline-offset:.5cqmin':s.style.opacity='.35');T(p,'What year was this taken?','Taken in '+y[y[4]],'',0)},
+ 'Connect the teammate':p=>{T(p,'?','SHAQ','font-size:6.4cqmin');T(p,'Played with both',"Shaquille O'Neal");T(p,'Name a player who was teammates with both','Also works: Dwight Howard','',0)}
+};
 
 const ALL=[]; L.forEach((l,li)=>THEMES.forEach((t,ti)=>ALL.push({n:li*4+ti+1,l,t,ti,li})));
 const SIZES=[
@@ -195,34 +253,39 @@ const grid=document.getElementById('grid');
 grid.innerHTML=ALL.map(({n,l,t,ti})=>{
   const vars=`--b:${t.b};--f:${t.f};--a:${t.a};--af:${t.af};--s:${t.s};--sf:${t.sf};--x:${t.x}`;
   return `<article class="item" data-n="${n}" data-fam="${l.fam}" data-theme="${t.name}">
-    <div class="post" style="${vars}" role="img" aria-label="Format ${n}: ${l.name}, ${t.name} theme">${l.r(t,ti)}</div>
+    <div class="post" style="${vars}" role="img" aria-label="Format ${n}: ${l.name}, ${t.name} theme"></div>
     <div class="meta"><span class="n">${n}</span><span><span class="nm">${l.name}</span><br><span class="fam">${l.fam} · ${t.name}</span></span><span style="flex:1"></span>
-    <button class="star" aria-pressed="false" aria-label="Pick format ${n}">☆</button></div></article>`}).join('');
+    <button class="flip" aria-label="Flip format ${n} between question and answer">Answer</button><button class="star" aria-pressed="false" aria-label="Pick format ${n}">☆</button></div></article>`}).join('');
 
 const F=document.getElementById('filters');
 F.innerHTML=fams.map(f=>`<button class="chip" data-f="${f}" aria-pressed="${f=='All'}">${f}</button>`).join('')
  +`<span style="width:10px"></span>`+['All',...THEMES.map(t=>t.name)].map(x=>`<button class="chip" data-t="${x}" aria-pressed="${x=='All'}">${x=='All'?'All colours':x}</button>`).join('')
- +`<span class="sp"></span>`+SIZES.map((z,k)=>`<button class="chip" data-z="${k}" aria-pressed="false" title="${z.w} × ${z.h}">${z.name}</button>`).join('')+`<button class="chip" id="tpl" aria-pressed="false">Template view</button><span class="count" id="cnt"></span><button class="chip" id="only" aria-pressed="false">Show my picks</button><button class="chip act" id="copy">Copy my picks</button>`;
+ +`<span class="sp"></span>`+SIZES.map((z,k)=>`<button class="chip" data-z="${k}" aria-pressed="false" title="${z.w} × ${z.h}">${z.name}</button>`).join('')+`<button class="chip" id="ans" aria-pressed="false">Show answers</button><button class="chip" id="tpl" aria-pressed="false">Template view</button><span class="count" id="cnt"></span><button class="chip" id="only" aria-pressed="false">Show my picks</button><button class="chip act" id="copy">Copy my picks</button>`;
 
+let tplOn=false,allRev=false;
+function draw(item){const x=ALL[+item.dataset.n-1],p=item.querySelector('.post'),rev=item.classList.contains('rev');
+  p.innerHTML=x.l.r(x.t,x.ti);if(rev&&ANS[x.l.name])ANS[x.l.name](p,x.t,x.ti);if(tplOn)templatize(p);
+  item.querySelector('.flip').textContent=rev?'Question':'Answer'}
 function templatize(post){
-  post.dataset.orig=post.innerHTML;
   const c={img:0,logo:0,gfx:0,ans:0,txt:0,num:0};
   post.querySelectorAll('.ph').forEach(el=>{el.classList.add('tph');el.style.backgroundImage='none';
     if(getComputedStyle(el).position==='static')el.style.position='relative';el.dataset.lbl='IMAGE '+(++c.img)});
   post.querySelectorAll('svg,img.logo').forEach(el=>{const box=document.createElement('div');box.className='tbox';
     const logo=el.matches('img.logo,svg.sil');box.textContent=logo?'LOGO '+(++c.logo):'GRAPHIC '+(++c.gfx);
     const vb=el.viewBox&&el.viewBox.baseVal;if(vb&&vb.width)box.style.aspectRatio=vb.width+'/'+vb.height;
-    if(el.style.width)box.style.width=el.style.width;el.replaceWith(box)});
+    if(el.style.width)box.style.width=el.style.width;if(el.style.flex){box.style.flex=el.style.flex;box.style.aspectRatio='auto'}el.replaceWith(box)});
   const done=new Map(),walker=document.createTreeWalker(post,NodeFilter.SHOW_TEXT),nodes=[];
   while(walker.nextNode())nodes.push(walker.currentNode);
   for(const n of nodes){
     const txt=n.nodeValue.trim();if(!txt||!/[A-Za-z0-9]/.test(txt)||/^(VS|OR)$/i.test(txt))continue;   // keep arrows, ?, emoji, dots as they are
     const pe=n.parentElement;if(pe.closest('.h,.tbox,.size'))continue;
+    if(/^[A-Z]$/.test(txt)&&!pe.closest('.ax'))continue;   // single letter tiles stay as they are
     if(pe.closest('.opt')&&pe.tagName==='I')continue;
-    const role=pe.closest('.opt,.q,.k,.big')||pe;
+    const role=pe.closest('.ax,.opt,.q,.k,.big')||pe;
     if(done.has(role)){n.nodeValue='';continue}
     let lbl;
-    if(role.matches('.opt'))lbl='Answer '+(++c.ans);
+    if(role.matches('.ax,.opt.right'))lbl=txt.length<=6?'ANS':'Correct answer';
+    else if(role.matches('.opt'))lbl='Answer '+(++c.ans);
     else if(role.matches('.q'))lbl='Question text goes here';
     else if(role.matches('.k'))lbl='LABEL';
     else if(role.matches('.big'))lbl=/^[\d?,.]+$/.test(txt)?'#'+(++c.num):'HEADLINE';
@@ -232,7 +295,7 @@ function templatize(post){
   const sz=document.createElement('span');sz.className='size';sz.textContent=SIZES[size].w+' × '+SIZES[size].h;post.appendChild(sz);
 }
 function setTemplate(on){
-  document.querySelectorAll('.post').forEach(p=>{if(on&&!p.dataset.orig)templatize(p);else if(!on&&p.dataset.orig){p.innerHTML=p.dataset.orig;delete p.dataset.orig}});
+  tplOn=on;grid.querySelectorAll('.item').forEach(draw);
   document.getElementById('tpl').setAttribute('aria-pressed',on);localStorage.setItem('zp-post-format-template',on?'1':'');
 }
 function refresh(){
@@ -246,20 +309,23 @@ function refresh(){
   document.getElementById('cnt').textContent=`${picks.size} picked`;
   document.getElementById('empty').style.display=only&&!picks.size?'block':'none';
 }
-grid.addEventListener('click',e=>{const b=e.target.closest('.star');if(!b)return;const n=+b.closest('.item').dataset.n;picks.has(n)?picks.delete(n):picks.add(n);save();refresh()});
+grid.addEventListener('click',e=>{if(e.target.closest('.flip,.post')){const it=e.target.closest('.item');it.classList.toggle('rev');draw(it);return}
+  const b=e.target.closest('.star');if(!b)return;const n=+b.closest('.item').dataset.n;picks.has(n)?picks.delete(n):picks.add(n);save();refresh()});
 F.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
   if(b.dataset.f){fam=b.dataset.f;F.querySelectorAll('[data-f]').forEach(x=>x.setAttribute('aria-pressed',x==b))}
   else if(b.dataset.t){theme=b.dataset.t;F.querySelectorAll('[data-t]').forEach(x=>x.setAttribute('aria-pressed',x==b))}
   else if(b.id=='only'){only=!only;b.setAttribute('aria-pressed',only)}
   else if(b.dataset.z){setSize(+b.dataset.z);return}
+  else if(b.id=='ans'){allRev=!allRev;b.setAttribute('aria-pressed',allRev);grid.querySelectorAll('.item').forEach(it=>{it.classList.toggle('rev',allRev);draw(it)});return}
   else if(b.id=='tpl'){setTemplate(b.getAttribute('aria-pressed')!=='true');return}
   else if(b.id=='copy'){const list=ALL.filter(x=>picks.has(x.n)).map(x=>`#${x.n} ${x.l.name} (${x.l.fam}, ${x.t.name} theme)`);
-    document.getElementById('out').value=list.length?`My post format picks (${list.length}):\n`+list.join('\n')+`\n\nSizes to make: `+SIZES.map(z=>`${z.name} (${z.w}×${z.h})`).join(', '):'No picks yet.';dlg.showModal()}
+    document.getElementById('out').value=list.length?`My post format picks (${list.length}):\n`+list.join('\n')+`\n\nMake each one as a question post and an answer reveal.\nSizes to make: `+SIZES.map(z=>`${z.name} (${z.w}×${z.h})`).join(', '):'No picks yet.';dlg.showModal()}
   refresh()});
 document.getElementById('cp').onclick=()=>{navigator.clipboard.writeText(document.getElementById('out').value);document.getElementById('cp').textContent='Copied ✓'};
+tplOn=!!localStorage.getItem('zp-post-format-template');grid.querySelectorAll('.item').forEach(draw);
+document.getElementById('tpl').setAttribute('aria-pressed',tplOn);
 setSize(size);
 refresh();
-if(localStorage.getItem('zp-post-format-template'))setTemplate(true);
 </script>
 </body>
 </html>

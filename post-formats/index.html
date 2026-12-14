@@ -118,6 +118,31 @@ svg.sil{fill:currentColor}
 body.in-discarded .item.noped .post{opacity:1;filter:none}
 .toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:20;display:flex;gap:10px;align-items:center;background:var(--ink);color:var(--bg);padding:10px 12px 10px 16px;border-radius:12px;font:600 14px Inter,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.3);max-width:94vw}
 .toast[hidden]{display:none}
+body.in-teams #filters,body.in-teams #grid,body.in-teams .empty{display:none!important}
+#teamdir{padding-top:18px}
+.td-bar{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center}
+.td-bar input{font:500 15px Inter,sans-serif;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:7px 14px;min-height:36px;width:min(280px,100%)}
+.td-note{color:var(--mute);font-size:14px;margin:10px 0 0}
+.td-h{font:800 22px/1.2 Archivo,sans-serif;margin:28px 0 4px}
+.td-sub{font:700 13px Inter,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);margin:18px 0 8px}
+.td-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}
+.td-card{border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--card);display:flex;flex-direction:column}
+.td-top{display:flex;align-items:center;gap:12px;padding:12px 14px;min-height:76px}
+.td-top img{width:52px;height:52px;object-fit:contain;flex:none;background:#fff;border-radius:10px;padding:4px}
+.td-top b{font:800 17px/1.2 Archivo,sans-serif;display:block}
+.td-top small{font:600 12px Inter,sans-serif;opacity:.8}
+.td-sw{display:flex}
+.td-sw button{flex:1;border:0;padding:8px 4px 6px;font:700 11px/1.2 ui-monospace,Consolas,monospace;cursor:pointer;min-height:44px}
+.td-sw button i{display:block;font:600 10px Inter,sans-serif;font-style:normal;opacity:.75;text-transform:uppercase;letter-spacing:.05em}
+.td-body{padding:10px 14px 14px;display:flex;flex-direction:column;gap:10px;font-size:13px}
+.td-body .old{color:var(--mute)}
+.td-media{display:flex;flex-wrap:wrap;gap:8px}
+.td-m{border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:6px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px;font:600 11px Inter,sans-serif;color:var(--mute);width:84px}
+.td-m img{width:68px;height:68px;object-fit:contain}
+.td-m.ph{width:calc(50% - 4px);padding:0;overflow:hidden;align-items:stretch}
+.td-m.ph img{width:100%;height:110px;object-fit:cover}
+.td-m.ph span{padding:4px 8px 6px}
+.td-ent{align-self:flex-start;font:600 12px ui-monospace,Consolas,monospace;border:1px dashed var(--line);background:none;color:var(--mute);border-radius:8px;padding:4px 8px;cursor:pointer}
 .toast button{font:700 13px Inter,sans-serif;border:0;border-radius:8px;padding:7px 10px;cursor:pointer;background:var(--bg);color:var(--ink)}
 .disc{width:calc(11*var(--u));height:calc(11*var(--u));border-radius:50%;background:#fff;display:grid;place-items:center;box-shadow:0 0 0 calc(.5*var(--u)) var(--a);flex:none}
 .disc img,.disc .tbox{width:74%;height:74%;object-fit:contain;aspect-ratio:auto}
@@ -180,12 +205,12 @@ body.in-discarded .item.noped .post{opacity:1;filter:none}
   <div class="wrap">
     <a class="back" href="../">← Zach Personal</a>
     <h1>Post Formats</h1>
-    <p class="lede">220 ideas for trivia posts: 55 layouts, each in 4 colour themes. Formats 101–148 come from my Quiz Format Backlog and the Soluna mechanic map; 161–180 are my Image Creations tools (Map Creator, Formation Builder, Pictogram); 181–188 are the college lineup in card and field modes; 189–220 are a new set of multiple-choice designs. Switch sizes for YouTube/X (1:1), Instagram (4:5), TikTok/Stories (9:16) or wide 16:9. Tap a post (or its Answer button) to see the answer reveal. Templates shows one of each design; Variations shows every colour version. Tap ☆ on the ones you like and ✕ on the ones you don't: those move to the Discarded templates tab, where ↩ restores them. Your picks are saved in this browser; hit “Copy my picks” and paste the list to Claude to turn them into Photoshop templates and builder code.</p>
+    <p class="lede">220 ideas for trivia posts: 55 layouts, each in 4 colour themes. Formats 101–148 come from my Quiz Format Backlog and the Soluna mechanic map; 161–180 are my Image Creations tools (Map Creator, Formation Builder, Pictogram); 181–188 are the college lineup in card and field modes; 189–220 are a new set of multiple-choice designs. Switch sizes for YouTube/X (1:1), Instagram (4:5), TikTok/Stories (9:16) or wide 16:9. Tap a post (or its Answer button) to see the answer reveal. Templates shows one of each design; Variations shows every colour version. Tap ☆ on the ones you like and ✕ on the ones you don't: those move to the Discarded templates tab, where ↩ restores them. Your picks are saved in this browser; hit “Copy my picks” and paste the list to Claude to turn them into Photoshop templates and builder code. The Team directory tab lists the colours of every NFL, NBA, MLB, NHL and college football team.</p>
   </div>
 </header>
 
 <div class="bar band" style="padding-block:0">
-  <div class="wrap views" id="views" role="tablist"><button role="tab" data-v="main" aria-selected="true">Templates <span id="tcount">0</span></button><button role="tab" data-v="vars" aria-selected="false">Variations <span id="vcount">0</span></button><button role="tab" data-v="discarded" aria-selected="false">Discarded templates <span id="dcount">0</span></button></div>
+  <div class="wrap views" id="views" role="tablist"><button role="tab" data-v="main" aria-selected="true">Templates <span id="tcount">0</span></button><button role="tab" data-v="vars" aria-selected="false">Variations <span id="vcount">0</span></button><button role="tab" data-v="discarded" aria-selected="false">Discarded templates <span id="dcount">0</span></button><button role="tab" data-v="teams" aria-selected="false">Team directory <span id="tdcount">322</span></button></div>
   <div class="wrap" id="filters"></div>
 </div>
 
@@ -193,6 +218,7 @@ body.in-discarded .item.noped .post{opacity:1;filter:none}
   <div class="wrap">
     <div class="grid" id="grid"></div>
     <p class="empty" id="empty">No picks yet. Tap ☆ on a format to pick it.</p>
+    <section id="teamdir" hidden></section>
     <p class="empty" id="dempty">Nothing discarded yet. Tap ✕ on a design you don't like and it moves here.</p>
   </div>
 </main>
@@ -462,7 +488,7 @@ function setSize(k){size=k;const z=SIZES[k],g=document.getElementById('grid');
 const refitAll=()=>{grid.querySelectorAll('.item').forEach(i=>delete i.dataset.fit);fitSoon()};
 window.addEventListener('load',refitAll);document.fonts.ready.then(refitAll);
 const NOPE='zp-post-format-nope';
-let nope=new Set(JSON.parse(localStorage.getItem(NOPE)||'[]')),view=({'#discarded':'discarded','#variations':'vars'})[location.hash]||'main';
+let nope=new Set(JSON.parse(localStorage.getItem(NOPE)||'[]')),view=({'#discarded':'discarded','#variations':'vars','#teams':'teams'})[location.hash]||'main';
 const saveNope=()=>localStorage.setItem(NOPE,JSON.stringify([...nope]));
 const KEY='zp-post-format-picks';
 let picks=new Set(JSON.parse(localStorage.getItem(KEY)||'[]'));
@@ -554,6 +580,7 @@ function refresh(){
   document.getElementById('empty').style.display=view!='discarded'&&only&&!picks.size?'block':'none';
   document.getElementById('dempty').style.display=view=='discarded'&&!nope.size?'block':'none';
   document.body.classList.toggle('in-discarded',view=='discarded');
+  document.body.classList.toggle('in-teams',view=='teams');document.getElementById('teamdir').hidden=view!='teams';if(view=='teams'&&typeof teamDir=='function')teamDir();
   document.querySelectorAll('#views [data-v]').forEach(t=>t.setAttribute('aria-selected',t.dataset.v==view));fitSoon();
 }
 grid.addEventListener('click',e=>{if(e.target.closest('.flip,.post')){const it=e.target.closest('.item');it.classList.toggle('rev');draw(it);return}
@@ -562,7 +589,7 @@ grid.addEventListener('click',e=>{if(e.target.closest('.flip,.post')){const it=e
     else if(view=='main'){const was=sibs(it).filter(m=>!nope.has(m));was.forEach(m=>{nope.add(m);picks.delete(m)});save();undoToast(was,it.l.name)}
     else{nope.add(n);picks.delete(n);save();askAll(n)}saveNope();refresh();return}
   const b=e.target.closest('.star');if(!b)return;const n=+b.closest('.item').dataset.n;picks.has(n)?picks.delete(n):(picks.add(n),nope.delete(n),saveNope());save();refresh()});
-document.getElementById('views').addEventListener('click',e=>{const t=e.target.closest('[data-v]');if(!t)return;view=t.dataset.v;history.replaceState(null,'',({discarded:'#discarded',vars:'#variations'})[view]||location.pathname);refresh();window.scrollTo({top:document.querySelector('.bar').offsetTop})});
+document.getElementById('views').addEventListener('click',e=>{const t=e.target.closest('[data-v]');if(!t)return;view=t.dataset.v;history.replaceState(null,'',({discarded:'#discarded',vars:'#variations',teams:'#teams'})[view]||location.pathname);refresh();window.scrollTo({top:document.querySelector('.bar').offsetTop})});
 // after an X: offer to X the other colours of the same design, or undo
 const toast=document.createElement('div');toast.className='toast';toast.hidden=true;document.body.appendChild(toast);let toastT;
 function hideToast(){toast.hidden=true;clearTimeout(toastT)}
@@ -588,6 +615,58 @@ tplOn=!!localStorage.getItem('zp-post-format-template');grid.querySelectorAll('.
 document.getElementById('tpl').setAttribute('aria-pressed',tplOn);
 setSize(size);
 refresh();
+</script>
+<script>
+/* Team directory: names + colours from teams.js (public). Logos and stadium photos come from
+   local/media.js, which only exists on Zach's PC (git-ignored), so they never go online. */
+const LOCALHOST=location.protocol=='file:'||/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
+const loadJs=src=>new Promise(ok=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=ok;document.head.appendChild(s)});
+let tdReady=null,tdLg='All',tdQ='';
+const lum=h=>{const v=[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255).map(c=>c<=.03928?c/12.92:((c+.055)/1.055)**2.4);return .2126*v[0]+.7152*v[1]+.0722*v[2]};
+const onC=h=>lum(h)>.38?'#121418':'#ffffff';
+const esc=t=>String(t??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]);
+function flash(msg){toast.innerHTML=`<span>${esc(msg)}</span>`;toast.hidden=false;clearTimeout(toastT);toastT=setTimeout(hideToast,1600)}
+function teamDir(){
+  const box=document.getElementById('teamdir');
+  if(!tdReady){box.innerHTML='<p class="td-note">Loading teams…</p>';
+    tdReady=Promise.all([loadJs('teams.js'),LOCALHOST?loadJs('local/media.js'):null]).then(()=>{tdBuild();tdDraw()});return}
+  tdDraw();
+}
+function tdBuild(){
+  const box=document.getElementById('teamdir'),T=window.TEAMS||[],M=window.TEAM_MEDIA;
+  document.getElementById('tdcount').textContent=T.length;
+  const lgs=['All',...new Set(T.map(t=>t.lg))];
+  box.innerHTML=`<div class="td-bar">${lgs.map(l=>`<button class="chip" data-lg="${l}" aria-pressed="${l==tdLg}">${l=='CFB'?'College football':l}</button>`).join('')}<span class="sp"></span><input type="search" id="tdq" placeholder="Search teams, conferences, old names" aria-label="Search teams"></div>
+  <p class="td-note">${M?`Logos and stadium photos come from my image library (this computer only). Tap a swatch to copy its hex, a picture to copy its Image ID, or the entity name to copy it for the Post Queue.`:`Team colours for every NFL, NBA, MLB, NHL and college football team. Tap a swatch to copy its hex. Logos and stadium photos show only on my own computer.`}</p><div id="tdlist"></div>`;
+  box.addEventListener('click',e=>{
+    const b=e.target.closest('[data-lg]');if(b){tdLg=b.dataset.lg;box.querySelectorAll('[data-lg]').forEach(x=>x.setAttribute('aria-pressed',x==b));tdDraw();return}
+    const c=e.target.closest('[data-copy]');if(c){navigator.clipboard?.writeText(c.dataset.copy).catch(()=>{});flash('Copied '+c.dataset.copy)}
+  });
+  box.querySelector('#tdq').addEventListener('input',e=>{tdQ=e.target.value.trim().toLowerCase();tdDraw()});
+}
+function tdCard(t){
+  const M=(window.TEAM_MEDIA||{})[t.e]||[],c=t.c.length?t.c:['#555555'],bg=c[0],logo=M.find(m=>m.k=='logo');
+  const names=['Primary','Secondary','Tertiary'];
+  return `<article class="td-card"><div class="td-top" style="background:${bg};color:${onC(bg)}">${logo?`<img src="${logo.u}" alt="" loading="lazy">`:''}<div><b>${esc(t.nm)}</b><small>${esc([t.ab,t.conf].filter(Boolean).join(' · '))}</small></div></div>
+  <div class="td-sw">${c.slice(0,5).map((h,i)=>`<button data-copy="${h}" style="background:${h};color:${onC(h)}" title="Copy ${h}"><i>${names[i]||'Extra'}</i>${h}</button>`).join('')}</div>
+  <div class="td-body">${t.old?`<span class="old">Also: ${esc(t.old)}</span>`:''}
+  ${M.length?`<div class="td-media">${M.map(m=>`<button class="td-m${m.k=='photo'?' ph':''}" data-copy="I-${m.id}" title="Copy I-${m.id}"><img src="${m.u}" alt="${esc(t.nm+' '+m.l)}" loading="lazy"><span>${esc(m.l)} · I-${m.id}</span></button>`).join('')}</div>`:''}
+  ${LOCALHOST?`<button class="td-ent" data-copy="${esc(t.e)}" title="Copy for the Post Queue Team column">${esc(t.e)}</button>`:''}</div></article>`;
+}
+function tdDraw(){
+  const T=window.TEAMS||[],list=document.getElementById('tdlist');if(!list)return;
+  const hit=t=>(tdLg=='All'||t.lg==tdLg)&&(!tdQ||[t.nm,t.ab,t.conf,t.grp,t.old,t.lg].join(' ').toLowerCase().includes(tdQ));
+  let html='',n=0;
+  for(const lg of [...new Set(T.map(t=>t.lg))]){
+    const ts=T.filter(t=>t.lg==lg&&hit(t));if(!ts.length)continue;n+=ts.length;
+    html+=`<h2 class="td-h">${lg=='CFB'?'College football':lg} <span class="td-note">${ts.length}</span></h2>`;
+    for(const conf of [...new Set(ts.map(t=>t.conf||'Other'))]){
+      html+=`<h3 class="td-sub">${esc(conf)}</h3><div class="td-grid">${ts.filter(t=>(t.conf||'Other')==conf).map(tdCard).join('')}</div>`;
+    }
+  }
+  list.innerHTML=html||'<p class="td-note">No teams match.</p>';
+}
+if(view=='teams')refresh();
 </script>
 </body>
 </html>

@@ -142,6 +142,11 @@ body.in-thumbs #filters,body.in-thumbs #grid,body.in-thumbs .empty{display:none!
 #teamdir{padding-top:18px}
 .td-bar{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center}
 .td-bar input{font:500 15px Inter,sans-serif;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:7px 14px;min-height:36px;width:min(280px,100%)}
+.tbbar{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 18px;align-items:center}.tbbar .sp{flex:1}.tbbar small{opacity:.6;font-weight:600;margin-left:2px}
+.tbcat{display:inline-block;font:700 11px Inter,sans-serif;letter-spacing:.04em;text-transform:uppercase;color:var(--mute);border:1px solid var(--line);border-radius:999px;padding:2px 8px;margin:0 0 6px!important}
+.tbbox{display:grid;place-items:center;border:.4cqw dashed #FFC629;border-radius:1.2cqw;background:rgba(255,255,255,.08);color:#FFC629;font:800 2.6cqw Archivo,sans-serif;letter-spacing:.04em;flex:none;max-width:100%;max-height:100%}.tbbox.pl{border-color:#fff;color:#fff}
+.tbph{position:relative;outline:.4cqw dashed #FFC629;outline-offset:-.4cqw}.tbph::after{content:attr(data-lbl);position:absolute;inset:0;display:grid;place-items:center;font:800 3.4cqw Archivo,sans-serif;color:#FFC629;background:rgba(11,27,63,.55)}
+.tbsize{position:absolute;left:1.6cqw;bottom:1.2cqw;font:800 2.2cqw Archivo,sans-serif;color:#fff;background:rgba(0,0,0,.45);padding:.3cqw 1cqw;border-radius:.6cqw;text-transform:none;z-index:2}
 .td-note{color:var(--mute);font-size:14px;margin:10px 0 0}
 .td-h{font:800 22px/1.2 Archivo,sans-serif;margin:28px 0 4px}
 .td-sub{font:700 13px Inter,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);margin:18px 0 8px}
@@ -1570,11 +1575,41 @@ THUMBS.push(
  {name:'Draft class',use:'Top picks of one draft',title:'Name the Top 5 Picks of the 2003 Draft',swap:'Year, 5 slots',
   html:()=>TB('Name the <b>top 5</b>',`${tile('#FFC629','#0B1B3F','2003','tytq')}<div class="tyslots wide">${[1,2,3,4,5].map(n=>`<div><em>${n}</em><b>?</b></div>`).join('')}</div>`)}
 );
+const TCATS=["Guess who", "Name them all", "Teams & logos", "Guess who", "Games", "Compare & rank", "Places & things", "Games", "Name them all", "Games", "Teams & logos", "Teams & logos", "Guess who", "Guess who", "Compare & rank", "Guess who", "Guess who", "Name them all", "Numbers & stats", "Games", "Teams & logos", "Games", "Places & things", "Teams & logos", "Games", "Games", "Compare & rank", "Compare & rank", "Numbers & stats", "Guess who", "Guess who", "Teams & logos", "Teams & logos", "Teams & logos", "Numbers & stats", "Teams & logos", "Compare & rank", "Places & things", "Guess who", "Games", "Games", "Guess who", "Games", "Name them all", "Games", "Places & things", "Games", "Compare & rank", "Games", "Name them all", "Games", "Games", "Guess who", "Compare & rank", "Games", "Guess who", "Guess who", "Numbers & stats", "Places & things", "Teams & logos", "Teams & logos", "Compare & rank", "Numbers & stats", "Games", "Numbers & stats", "Teams & logos", "Compare & rank", "Places & things", "Games", "Name them all", "Places & things", "Guess who", "Teams & logos", "Games", "Games", "Guess who", "Guess who", "Numbers & stats", "Soccer & Olympics", "Soccer & Olympics", "Soccer & Olympics", "Soccer & Olympics", "Soccer & Olympics", "Soccer & Olympics", "Soccer & Olympics", "Soccer & Olympics", "Soccer & Olympics", "Soccer & Olympics", "Soccer & Olympics", "Soccer & Olympics", "Soccer & Olympics", "Soccer & Olympics", "Soccer & Olympics", "Soccer & Olympics", "Soccer & Olympics", "Soccer & Olympics", "Soccer & Olympics", "Soccer & Olympics", "Compare & rank", "Soccer & Olympics", "Soccer & Olympics", "Soccer & Olympics", "Soccer & Olympics", "Soccer & Olympics", "Soccer & Olympics", "Soccer & Olympics", "Soccer & Olympics", "Soccer & Olympics", "Games", "Games", "Games", "Games", "Guess who", "Guess who", "Numbers & stats", "Guess who", "Numbers & stats", "Guess who", "Teams & logos", "Places & things", "Games", "Games", "Games", "Teams & logos", "Compare & rank", "Guess who", "Compare & rank", "Teams & logos", "Name them all", "Games", "Guess who", "Guess who", "Numbers & stats", "Guess who", "Guess who", "Name them all", "Guess who", "Name them all"];
+const TCAT_ORDER=["Guess who", "Teams & logos", "Name them all", "Numbers & stats", "Compare & rank", "Places & things", "Games", "Soccer & Olympics"];
+let tbCat='All',tbTpl=!!localStorage.getItem('zp-thumb-template');
+function tbTemplatize(tb){
+  const c={pl:0,gfx:0,ph:0,txt:0,num:0};
+  const h=tb.querySelector('.tbh');h.innerHTML='Banner <b>text</b>';
+  tb.querySelectorAll('.tbb *').forEach(el=>{const bg=el.style.backgroundImage;if(bg&&bg.includes('url(')){el.style.backgroundImage='none';el.classList.add('tbph');el.dataset.lbl='PHOTO '+(++c.ph)}});
+  tb.querySelectorAll('.tbb svg').forEach(el=>{if(el.ownerSVGElement)return;const isHead=el.classList.contains('head');
+    const vb=el.viewBox&&el.viewBox.baseVal&&el.viewBox.baseVal.width?el.viewBox.baseVal:{x:0,y:0,width:100,height:100};
+    const lbl=isHead?'PLAYER '+(++c.pl):'GRAPHIC '+(++c.gfx),col=isHead?'#ffffff':'#FFC629',m=Math.min(vb.width,vb.height),fs=m*.13,sw=m*.02;
+    el.innerHTML=`<rect x="${vb.x+sw}" y="${vb.y+sw}" width="${vb.width-2*sw}" height="${vb.height-2*sw}" rx="${m*.05}" fill="rgba(255,255,255,.08)" stroke="${col}" stroke-width="${sw}" stroke-dasharray="${sw*3} ${sw*2}"/><text x="${vb.x+vb.width/2}" y="${vb.y+vb.height/2}" text-anchor="middle" dominant-baseline="middle" font-family="Archivo,sans-serif" font-weight="800" font-size="${fs}" fill="${col}">${lbl}</text>`;
+    el.style.filter='none';el.classList.add('tbtsvg')});
+  tb.querySelectorAll('.tbsub,.tbnew').forEach(e=>{e.textContent='Subline'});
+  const w=document.createTreeWalker(tb.querySelector('.tbb'),NodeFilter.SHOW_TEXT),nodes=[];while(w.nextNode())nodes.push(w.currentNode);
+  for(const n of nodes){const t=n.nodeValue.trim();const pe=n.parentElement;if(!t||!/[A-Za-z0-9]/.test(t)||pe.closest('.tbbox,.tbtsvg'))continue;
+    if(/^[A-Z]$/.test(t)||/^(VS|OR)$/i.test(t))continue;
+    const lbl=/^[\d?,.#%$€–\-\/: ]+[MKBmkb]?$/.test(t)?'#'+(++c.num):'Text '+(++c.txt);
+    if(lbl.length>t.length)pe.style.fontSize='min(1em,3.2cqw)';n.nodeValue=lbl}
+  const sz=document.createElement('span');sz.className='tbsize';sz.textContent='1280 × 720';tb.appendChild(sz);
+}
+function tbDraw(){
+  document.querySelectorAll('#thumbdir .tbcard').forEach(card=>{const k=+card.dataset.k;const holder=card.querySelector('.tbhold');
+    card.hidden=!(tbCat=='All'||card.dataset.cat==tbCat);holder.innerHTML=THUMBS[k].html();if(tbTpl&&!card.hidden)tbTemplatize(holder.querySelector('.tb'))});
+  document.querySelectorAll('#tbchips [data-tc]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tc==tbCat));
+  document.getElementById('tbtpl').setAttribute('aria-pressed',tbTpl);
+}
 function thumbDir(){
   const box=document.getElementById('thumbdir');if(box.dataset.done)return;box.dataset.done=1;
-  box.innerHTML=`<p class="td-note">One house style for every YouTube thumbnail, built on what the biggest sports quiz channels share: a fixed banner that says what you do (“Guess the…”, “Name all…”), 4–9 big things to recognise, a number, and the same colours on every video so people know it's yours before they read it. On the real thumbnails, swap the colour blocks for logos and the heads for player cut-outs.</p>
+  box.innerHTML=`<p class="td-note">One house style for every YouTube thumbnail, built on what the biggest sports quiz channels share: a fixed banner that says what you do (“Guess the…”, “Name all…”), 4–9 big things to recognise, a number, and the same colours on every video so people know it's yours before they read it. On the real thumbnails, swap the colour blocks for logos and the heads for player cut-outs. Filter by category, or switch on Template view to see every thumbnail as labelled boxes (banner, players, photos, text, numbers) for Photoshop.</p>
   <div class="tbrules"><span><i style="background:#FFC629"></i>Banner #FFC629</span><span><i style="background:#0B1B3F"></i>Navy #0B1B3F</span><span><i style="background:#1E5BD8"></i>Blue #1E5BD8</span><span><i style="background:#E63946"></i>Red #E63946</span><span>Font: Anton, all caps · 1280 × 720 · banner ≤ 4 words · one word in red</span></div>
-  <div class="tbgrid">${THUMBS.map((t,k)=>`<article class="tbcard">${t.html()}<div class="tbinfo"><h3><span>T${k+1}</span>${esc(t.name)}</h3><p><b>For</b> ${esc(t.use)}</p><p><b>Title</b> ${esc(t.title)}</p><p><b>Swap each video</b> ${esc(t.swap)}</p></div></article>`).join('')}</div>`;
+  <div class="tbbar" id="tbchips">${['All',...TCAT_ORDER].map(c=>`<button class="chip" data-tc="${c}" aria-pressed="${c=='All'}">${c} <small>${c=='All'?THUMBS.length:TCATS.filter(x=>x==c).length}</small></button>`).join('')}<span class="sp"></span><button class="chip" id="tbtpl" aria-pressed="false">Template view</button></div>
+  <div class="tbgrid">${THUMBS.map((t,k)=>`<article class="tbcard" data-k="${k}" data-cat="${TCATS[k]}"><div class="tbhold"></div><div class="tbinfo"><h3><span>T${k+1}</span>${esc(t.name)}</h3><p class="tbcat">${TCATS[k]}</p><p><b>For</b> ${esc(t.use)}</p><p><b>Title</b> ${esc(t.title)}</p><p><b>Swap each video</b> ${esc(t.swap)}</p></div></article>`).join('')}</div>`;
+  box.querySelector('#tbchips').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+    if(b.id=='tbtpl'){tbTpl=!tbTpl;localStorage.setItem('zp-thumb-template',tbTpl?'1':'')}else tbCat=b.dataset.tc;tbDraw()});
+  tbDraw();
 }
 if(view=='thumbs')thumbDir();
 </script>

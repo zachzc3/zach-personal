@@ -70,6 +70,22 @@ svg.sil{fill:currentColor}
 .post .circ{display:inline-block;border:.6cqmin solid #D7263D;border-radius:50%;padding:0 1.4cqmin;margin:0 -1.4cqmin}
 .flip{height:40px;padding:0 10px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:700 13px Inter,sans-serif;cursor:pointer;flex:none}
 .item.rev .flip{background:#1E9E4F;border-color:#1E9E4F;color:#fff}
+.disc{width:11cqmin;height:11cqmin;border-radius:50%;background:#fff;display:grid;place-items:center;box-shadow:0 0 0 .5cqmin var(--a);flex:none}
+.disc img,.disc .tbox{width:74%;height:74%;object-fit:contain;aspect-ratio:auto}
+.lu{display:grid;grid-template-columns:repeat(4,1fr);grid-auto-rows:1fr;gap:2cqmin;flex:1;min-height:0}
+@container (aspect-ratio < .7){.lu{grid-template-columns:repeat(2,1fr)}}
+.lu .c{background:var(--s);color:var(--sf);border-radius:2.4cqmin;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.7cqmin;padding:1.4cqmin;text-align:center;min-height:0;overflow:hidden}
+.lu em{font:800 2.8cqmin Inter,sans-serif;font-style:normal;letter-spacing:.1em;text-transform:uppercase;color:var(--x)}
+.lu .disc{width:10cqmin;height:10cqmin}
+.lu b{font:800 3.2cqmin/1.1 Archivo,sans-serif}
+.lu .who{font:700 2.8cqmin/1.1 Inter,sans-serif;color:var(--x)}
+.fld{position:relative;flex:1;min-height:0;container-type:size;border-radius:1.5cqmin;border:.5cqmin solid color-mix(in srgb,var(--f) 35%,transparent);background:repeating-linear-gradient(to bottom,color-mix(in srgb,var(--f) 7%,transparent) 0 10%,transparent 10% 20%);overflow:hidden}
+.fld .los{position:absolute;left:0;right:0;top:46%;border-top:.6cqmin dashed var(--a)}
+.fld .ol{position:absolute;width:6cqmin;height:6cqmin;border-radius:50%;transform:translate(-50%,-50%);background:color-mix(in srgb,var(--f) 40%,transparent)}
+.fp{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:.6cqmin}
+.fp .disc{width:12cqmin;height:12cqmin}
+.fp em{font:800 3.2cqmin Inter,sans-serif;font-style:normal;white-space:nowrap;color:var(--f);background:color-mix(in srgb,var(--b) 70%,transparent);padding:0 1cqmin;border-radius:.6cqmin}
+.fp .who{font:800 3.2cqmin Archivo,sans-serif;white-space:nowrap;color:var(--a);background:color-mix(in srgb,var(--b) 70%,transparent);padding:0 1cqmin;border-radius:.6cqmin}
 .mapw{flex:1;min-height:0;width:100%;container-type:size;display:grid;place-items:center}
 .post .map{position:relative;width:min(100cqw,calc(100cqh * 1280 / 792));aspect-ratio:1280/792;background-color:transparent!important;background-size:100% 100%}
 .mk{position:absolute;transform:translate(-50%,-50%);display:grid;place-items:center}
@@ -115,7 +131,7 @@ svg.sil{fill:currentColor}
   <div class="wrap">
     <a class="back" href="../">← Zach Personal</a>
     <h1>Post Formats</h1>
-    <p class="lede">180 ideas for trivia posts: 45 layouts, each in 4 colour themes. Formats 101–148 come from my Quiz Format Backlog and the Soluna mechanic map; 161–180 are my Image Creations tools (Map Creator, Formation Builder, Pictogram). Switch sizes for YouTube/X (1:1), Instagram (4:5), TikTok/Stories (9:16) or wide 16:9. Tap a post (or its Answer button) to see the answer reveal. Tap ☆ on the ones you like. Your picks are saved in this browser; hit “Copy my picks” and paste the list to Claude to turn them into Photoshop templates and builder code.</p>
+    <p class="lede">188 ideas for trivia posts: 47 layouts, each in 4 colour themes. Formats 101–148 come from my Quiz Format Backlog and the Soluna mechanic map; 161–180 are my Image Creations tools (Map Creator, Formation Builder, Pictogram); 181–188 are the college lineup in card and field modes. Switch sizes for YouTube/X (1:1), Instagram (4:5), TikTok/Stories (9:16) or wide 16:9. Tap a post (or its Answer button) to see the answer reveal. Tap ☆ on the ones you like. Your picks are saved in this browser; hit “Copy my picks” and paste the list to Claude to turn them into Photoshop templates and builder code.</p>
   </div>
 </header>
 
@@ -140,7 +156,7 @@ svg.sil{fill:currentColor}
       <a href="https://commons.wikimedia.org/wiki/File:Stanley_Cup,_2015.jpg">Stanley Cup</a> by Alex Goykhman, CC BY-SA 4.0 ·
       <a href="https://commons.wikimedia.org/wiki/File:Cappelletti_Heisman_Trophy_crop_1.jpg">Heisman Trophy</a> by Robert J. La Verghetta, CC BY-SA 3.0 ·
       <a href="https://commons.wikimedia.org/wiki/File:Blank_US_Map_(states_only).svg">US map</a>, CC0</p>
-    <p>Logos (public domain, Wikimedia Commons): <a href="https://commons.wikimedia.org/wiki/File:Ohio_State_Buckeyes_logo.svg">Ohio State</a> · <a href="https://commons.wikimedia.org/wiki/File:LSU_Athletics_logo.svg">LSU</a> · <a href="https://commons.wikimedia.org/wiki/File:Cincinnati_Bengals_logo.svg">Cincinnati Bengals</a>. Trademarks belong to their owners.</p>
+    <p>Logos (public domain, Wikimedia Commons): <a href="https://commons.wikimedia.org/wiki/File:Ohio_State_Buckeyes_logo.svg">Ohio State</a> · <a href="https://commons.wikimedia.org/wiki/File:LSU_Athletics_logo.svg">LSU</a> · <a href="https://commons.wikimedia.org/wiki/File:Cincinnati_Bengals_logo.svg">Cincinnati Bengals</a> · Michigan · Texas A&amp;M · Penn State · Central Michigan · Arizona. Trademarks belong to their owners.</p>
   </div>
 </footer>
 
@@ -163,7 +179,12 @@ const IMG={
 const LOGO={
   osu:'https://upload.wikimedia.org/wikipedia/commons/thumb/c/c1/Ohio_State_Buckeyes_logo.svg/500px-Ohio_State_Buckeyes_logo.svg.png',
   lsu:'https://upload.wikimedia.org/wikipedia/commons/thumb/4/4a/LSU_Athletics_logo.svg/500px-LSU_Athletics_logo.svg.png',
-  bengals:'https://upload.wikimedia.org/wikipedia/commons/thumb/8/81/Cincinnati_Bengals_logo.svg/500px-Cincinnati_Bengals_logo.svg.png'
+  bengals:'https://upload.wikimedia.org/wikipedia/commons/thumb/8/81/Cincinnati_Bengals_logo.svg/500px-Cincinnati_Bengals_logo.svg.png',
+  mich:'https://upload.wikimedia.org/wikipedia/commons/thumb/f/fb/Michigan_Wolverines_logo.svg/500px-Michigan_Wolverines_logo.svg.png',
+  tamu:'https://upload.wikimedia.org/wikipedia/commons/thumb/e/ee/Texas_A%26M_University_logo.svg/500px-Texas_A%26M_University_logo.svg.png',
+  psu:'https://upload.wikimedia.org/wikipedia/commons/thumb/c/cc/Penn_State_Athletics_wordmark.svg/500px-Penn_State_Athletics_wordmark.svg.png',
+  cmu:'https://upload.wikimedia.org/wikipedia/commons/thumb/2/2a/Central_Michigan_Chippewas_logo.svg/500px-Central_Michigan_Chippewas_logo.svg.png',
+  ariz:'https://upload.wikimedia.org/wikipedia/commons/thumb/3/34/Arizona_Wildcats_logo.svg/500px-Arizona_Wildcats_logo.svg.png'
 };
 const PHOTOS=[IMG.arrow,IMG.met,IMG.azteca,IMG.arrow];
 // real US map (CC0, Albers). CITY = % position on that image, fitted to Four Corners, Cape Mendocino, West Quoddy Head and Brownsville (±0.4%)
@@ -276,6 +297,14 @@ L.push(
  ,{name:'Picture puzzle',fam:'Game',r:t=>`<div class="pad cen" style="gap:5cqmin"><p class="k">Picture puzzle · NFL</p><div style="display:flex;align-items:center;gap:3cqmin"><div class="tile">🐄</div><span class="big" style="font-size:14cqmin;color:var(--a)">+</span><div class="tile" style="font-size:12cqmin">👦👦</div></div><p class="big" style="font-size:12cqmin;color:var(--f)">= <span style="color:var(--a)">?</span></p><p class="q" style="font-size:5.6cqmin">Name the team</p></div>${HANDLE}`}
 );
 
+// College lineup: 2020 Buccaneers (Super Bowl LV starters + leading tackler). [pos, logo key, college, player, field x%, field y%]
+const BUCS=[['QB','mich','Michigan','Tom Brady',50,69],['RB','lsu','LSU','Leonard Fournette',50,88],['WR','tamu','Texas A&M','Mike Evans',8,54],['WR','psu','Penn State','Chris Godwin',23,61],
+ ['WR','cmu','Central Michigan','Antonio Brown',92,54],['TE','ariz','Arizona','Rob Gronkowski',75,54],['Top tackler','lsu','LSU','Devin White',50,20]];
+const disc=(k,n)=>`<span class="disc"><img class="logo" src="${LOGO[k]}" alt="${n} logo"></span>`;
+L.push(
+ {name:'College lineup: cards',fam:'Lineup',r:t=>`<div class="pad col" style="gap:2.4cqmin"><p class="k" style="text-align:center">Super Bowl champs · starters by college</p><div class="lu">${BUCS.map(([pos,k,c])=>`<div class="c"><em>${pos}</em>${disc(k,c)}<b>${c}</b></div>`).join('')}<div class="c"><span class="big" style="font-size:10cqmin;color:var(--x)">?</span><b>Team</b></div></div><p class="q" style="font-size:5.2cqmin;text-align:center">Name the team and the season.</p></div>${HANDLE}`},
+ {name:'College lineup: field',fam:'Lineup',r:t=>`<div class="pad col" style="gap:2.4cqmin"><p class="k" style="text-align:center">Super Bowl champs · starters by college</p><div class="fld"><i class="los"></i>${[36,43,50,57,64].map(x=>`<i class="ol" style="left:${x}%;top:54%"></i>`).join('')}${BUCS.map(([pos,k,c,,x,y])=>`<div class="fp" style="left:${x}%;top:${y}%">${disc(k,c)}<em>${pos}</em></div>`).join('')}</div><p class="q" style="font-size:5.2cqmin;text-align:center">Name the team and the season.</p></div>${HANDLE}`}
+);
 const SN={[IMG.arrow]:['Arrowhead Stadium','Kansas City Chiefs'],[IMG.met]:['MetLife Stadium','New York Giants & Jets'],[IMG.azteca]:['Estadio Azteca','Mexico City']};
 const YRS={[IMG.arrow]:['1994','2003','2013','2021',2],[IMG.met]:['1996','2005','2014','2022',2],[IMG.azteca]:['1986','1999','2011','2024',3]};
 // answer helpers: find the deepest element whose text is exactly `old`, swap its text
@@ -329,6 +358,10 @@ Object.assign(ANS,{
  'Soccer XI':p=>{p.querySelectorAll('.pl').forEach((e,k)=>e.insertAdjacentHTML('beforeend',`<span>${XI[k][3]}</span>`));T(p,'Won 1–0 in extra time. Name the team.','Spain, 2010 (beat the Netherlands)')},
  'NBA starting five':p=>{p.querySelectorAll('.pl').forEach((e,k)=>e.insertAdjacentHTML('beforeend',`<span class="who">${FIVE[k][4]}</span>`));T(p,'They went 72–10. Name the team.','1995–96 Chicago Bulls')},
  'Picture puzzle':p=>{T(p,'?','COWBOYS');T(p,'Name the team','Cow + boys = Dallas Cowboys','',0)}
+});
+Object.assign(ANS,{
+ 'College lineup: cards':p=>{p.querySelectorAll('.lu .c').forEach((e,k)=>{if(BUCS[k])e.insertAdjacentHTML('beforeend',`<span class="who">${BUCS[k][3].split(' ').pop()}</span>`)});T(p,'?','BUCS','font-size:7cqmin');T(p,'Name the team and the season.','2020 Tampa Bay Buccaneers (won Super Bowl LV)')},
+ 'College lineup: field':p=>{p.querySelectorAll('.fp').forEach((e,k)=>e.insertAdjacentHTML('beforeend',`<span class="who">${BUCS[k][3].split(' ').pop()}</span>`));T(p,'Name the team and the season.','2020 Tampa Bay Buccaneers (won Super Bowl LV)')}
 });
 const ALL=[]; L.forEach((l,li)=>THEMES.forEach((t,ti)=>ALL.push({n:li*4+ti+1,l,t,ti,li})));
 const SIZES=[

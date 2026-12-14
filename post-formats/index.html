@@ -637,7 +637,7 @@ function flash(msg){toast.innerHTML=`<span>${esc(msg)}</span>`;toast.hidden=fals
 function teamDir(){
   const box=document.getElementById('teamdir');
   if(!tdReady){box.innerHTML='<p class="td-note">Loading teams…</p>';
-    tdReady=Promise.all([loadJs('teams.js'),LOCALHOST?loadJs('local/media.js'):null]).then(()=>{tdBuild();tdDraw()});return}
+    const v='?v='+Math.floor(Date.now()/36e5);tdReady=Promise.all([loadJs('teams.js'+v),LOCALHOST?loadJs('local/media.js'+v):null]).then(()=>{tdBuild();tdDraw()});return}
   tdDraw();
 }
 function tdBuild(){

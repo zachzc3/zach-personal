@@ -71,7 +71,7 @@ footer{color:var(--mute);font-size:13px}
   <div class="wrap">
     <a class="back" href="../">← Zach Personal</a>
     <h1>Trivia Research</h1>
-    <p class="lede">Turns the data behind my cross-era sim sites into ready-to-check trivia questions: champions, first overall picks, MVPs, Heisman winners, title counts, name changes and home venues for the NFL, NBA, MLB, NHL and college football. Pick a league and question types, generate, tick the good ones into the basket, and export a CSV for my Post Queue (or Question Master). Team facts shows everything the data knows about one franchise.</p>
+    <p class="lede">Turns the data behind my cross-era sim sites into ready-to-check trivia questions: champions, first overall picks, MVPs, Heisman winners, title counts, name changes, home venues and records (Monday night and Thanksgiving wins, Christmas Day games, playoff wins, win streaks, best seasons, rivalries) for the NFL, NBA, MLB, NHL and college football. Pick a league and question types, generate, tick the good ones into the basket, and export a CSV for my Post Queue (or Question Master). Team facts shows everything the data knows about one franchise.</p>
   </div>
 </header>
 
@@ -127,6 +127,7 @@ const TYPES={
   heis:{name:'Heisman',lgs:['CFB']},
   hist:{name:'Name changes',lgs:['NFL','NBA','MLB','NHL']},
   venue:{name:'Home venues',lgs:['MLB','NHL']},
+  rec:{name:'Records',lgs:['NFL','NBA','MLB','NHL']},
 };
 const ROMAN=n=>{const m=[[50,'L'],[40,'XL'],[10,'X'],[9,'IX'],[5,'V'],[4,'IV'],[1,'I']];let s='';for(const[v,r]of m)while(n>=v){s+=r;n-=v}return s};
 const esc=t=>String(t??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]);
@@ -329,9 +330,106 @@ const GEN={
   },
 };
 
+/* ---------- game-level records (Monday nights, Thanksgiving, Christmas, playoff wins, streaks, blowouts) ---------- */
+const DONE={NFL:2025,NBA:2026,NHL:2026,MLB:2025};   // last finished season in the data (NBA/NHL: the year the season ended)
+const CUT={NBA:{OKC:2009},NHL:{UTA:2025}};             // the Thunder don't claim the Seattle SuperSonics' records; Utah began in 2024–25 as a new team (the Coyotes' history stays with Arizona)
+const own=(lg,id,y)=>!(((CUT[lg]||{})[id]||0)>y);
+const thru=lg=>`through the ${season(lg,DONE[lg])} season`;
+const GM={};
+async function games(lg){   // -> [season, 'YYYY-MM-DD', home, away, homeScore, awayScore, playoff]
+  if(GM[lg])return GM[lg];
+  const g=await get(lg,'games');let rows;
+  if(lg==='NHL'){const d0=Date.UTC(1917,0,1);rows=g.s.map((s,i)=>[s,new Date(d0+g.d[i]*864e5).toISOString().slice(0,10),g.t[g.h[i]],g.t[g.a[i]],g.hs[i],g.as[i],g.x[i]>=100])}
+  else rows=g.map(r=>[r[0],r[1],r[2],r[3],r[4],r[5],r[7]!=='']);
+  if(lg==='NBA'){const aba=new Set((await get('NBA','seasons')).filter(x=>x.lg==='ABA').map(x=>x.id+'|'+x.s));rows=rows.filter(r=>!aba.has(r[2]+'|'+r[0]))}
+  return GM[lg]=rows.filter(r=>r[0]<=DONE[lg]).sort((a,b)=>a[1]<b[1]?-1:a[1]>b[1]?1:0);
+}
+const dow=d=>new Date(d+'T12:00:00Z').getUTCDay();
+const fmtDate=d=>new Date(d+'T12:00:00Z').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'});
+function thanksgiving(d){   // last Thursday of November until 1938, either Thursday 1939-41 ("Franksgiving"), fourth Thursday from 1942
+  const[y,m,day]=d.split('-').map(Number);if(m!==11||dow(d)!==4)return false;
+  const last=day+7>30;return y>=1942?day>=22&&day<=28:y>=1939?last||(day>=15&&day<=21):last}
+const SPECIAL={
+  NFL:[{id:'mnf',f:r=>!r[6]&&r[0]>=1970&&dow(r[1])===1,won:'won the most Monday night games',played:'played the most Monday night games',kick:'Monday Night Football',note:'regular-season Monday games since 1970'},
+       {id:'thanksgiving',f:r=>!r[6]&&thanksgiving(r[1]),won:'won the most Thanksgiving Day games',played:'played the most Thanksgiving Day games',kick:'Thanksgiving football'},
+       {id:'playoffwins',f:r=>r[6],won:'won the most playoff games',kick:'NFL playoffs',note:'NFL title games and Super Bowls included'}],
+  NBA:[{id:'christmas',f:r=>!r[6]&&r[1].endsWith('-12-25'),won:'won the most Christmas Day games',played:'played the most Christmas Day games',kick:'NBA on Christmas'},
+       {id:'playoffwins',f:r=>r[6],won:'won the most playoff games',kick:'NBA playoffs'}],
+  NHL:[{id:'playoffwins',f:r=>r[6],won:'won the most playoff games',kick:'Stanley Cup playoffs'}],
+};
+const FINALS={NFL:['made the most Super Bowl appearances',r=>r.kind==='SB','Super Bowl history'],NBA:['made the most NBA Finals appearances',r=>r.kind==='NBA'||r.kind==='BAA','NBA Finals'],
+  MLB:['made the most World Series appearances',r=>r.kind==='WS','World Series'],NHL:['made the most Stanley Cup Final appearances',r=>r.kind==='Cup'&&r.y>=1927,'Stanley Cup Final','counting from 1926–27, when the Final became NHL-only']};
+function mostQs(lg,tt,counts,{id,verb,kick,note,through=true}){
+  const rank=Object.entries(counts).filter(([i])=>tt.byId[i]&&tt.byId[i].cur).sort((a,b)=>b[1]-a[1]);
+  if(rank.length<8)return[];
+  const nm=i=>tt.byId[i].name,out=[];
+  const det=`${rank.slice(0,5).map(([i,c])=>`${nm(i)} ${c}`).join(' · ')} (${[through?thru(lg):'',note].filter(Boolean).join('; ')})`;
+  if(rank[0][1]-rank[1][1]>=2){const top=rank.slice(0,4).map(([i])=>nm(i));
+    out.push(Q({id:`${lg}-rec-${id}`,lg,type:'rec',q:`Which franchise has ${verb}?`,opts:shuffle(top),ans:top[0],det,kicker:kick,team:tt.byId[rank[0][0]],fmt:teamFmt(top)}))}
+  for(const[i,c]of rank.slice(0,3)){   // "which of these": the other three are well behind (3+), so the answer holds for a while
+    const low=rank.filter(([,x])=>x<=c-3).slice(0,12);if(low.length<3)continue;
+    const o=shuffle([nm(i),...pick(low,3).map(([j])=>nm(j))]);
+    out.push(Q({id:`${lg}-rec-${id}-${i}`,lg,type:'rec',q:`Which of these franchises has ${verb}?`,opts:o,ans:nm(i),det,kicker:kick,team:tt.byId[i],fmt:teamFmt(o)}));
+  }
+  return out;
+}
+function topSeasonQ(lg,tt,list,{id,label,val,line,kick}){   // list: team-seasons; the record must be held alone
+  const s=list.filter(x=>tt.byId[x.id]&&own(lg,x.id,x.s)).sort((a,b)=>val(b)-val(a));
+  if(s.length<8||val(s[0])===val(s[1]))return[];
+  const seen=new Set([s[0].id]),others=[];for(const x of s.slice(1)){if(!seen.has(x.id)){seen.add(x.id);others.push(x)}if(others.length===3)break}
+  const nm=x=>nameAt(tt.byId[x.id],x.s),o=shuffle([s[0],...others].map(nm));
+  return[Q({id:`${lg}-rec-${id}`,lg,type:'rec',q:`Which team holds the ${lg} record for ${label}?`,opts:o,ans:nm(s[0]),
+    det:`${season(lg,s[0].s)} ${nm(s[0])}, ${line(s[0])}. Next: ${s.slice(1,4).map(x=>`${season(lg,x.s)} ${nm(x)} ${line(x)}`).join(' · ')} (${thru(lg)})`,kicker:kick,team:tt.byId[s[0].id],fmt:teamFmt(o)})];
+}
+GEN.rec=async function(lg){
+  const tt=await teams(lg),out=[];
+  const [verb,f,kick,note]=FINALS[lg],fa={};
+  (await champRows(lg)).filter(f).forEach(r=>[r.w,r.l].forEach(i=>{if(i&&own(lg,i,r.y))fa[i]=(fa[i]||0)+1}));
+  out.push(...mostQs(lg,tt,fa,{id:'finals',verb,kick,note}));
+  if(lg==='MLB')return out;
+  const g=(await games(lg)).filter(r=>own(lg,r[2],r[0])||own(lg,r[3],r[0]));
+  const ok=(id,y)=>own(lg,id,y);
+  for(const sp of SPECIAL[lg]){
+    const w={},n={};
+    for(const r of g)if(sp.f(r)){for(const i of[r[2],r[3]])if(ok(i,r[0]))n[i]=(n[i]||0)+1;if(r[4]!==r[5]){const x=r[4]>r[5]?r[2]:r[3];if(ok(x,r[0]))w[x]=(w[x]||0)+1}}
+    out.push(...mostQs(lg,tt,w,{id:sp.id,verb:sp.won,kick:sp.kick,note:sp.note}));
+    if(sp.played)out.push(...mostQs(lg,tt,n,{id:sp.id+'-played',verb:sp.played,kick:sp.kick,note:sp.note}));
+  }
+  /* single-season records */
+  const ss=(await get(lg,'seasons')).filter(x=>x.s<=DONE[lg]&&(lg!=='NBA'||x.lg==='NBA'));
+  const rec=x=>`${x.w}–${x.l}${(x.t||0)+(x.otl||0)?'–'+((x.t||0)+(x.otl||0)):''}`;
+  out.push(...topSeasonQ(lg,tt,ss,{id:'mostwins',label:'the most wins in a regular season',val:x=>x.w,line:rec,kick:`${lg} records`}));
+  if(lg==='NHL')out.push(...topSeasonQ(lg,tt,ss,{id:'mostpoints',label:'the most points in a regular season',val:x=>x.pts,line:x=>`${x.pts} points`,kick:'NHL records'}));
+  if(lg==='NBA')out.push(...topSeasonQ(lg,tt,ss.filter(x=>x.w+x.l>=50).map(x=>({...x,neg:1})),{id:'worstpct',label:'the worst winning percentage in a season',val:x=>-x.w/(x.w+x.l),line:x=>`${x.w}–${x.l}`,kick:'NBA records'}));
+  /* longest regular-season winning streak (a tie or a loss ends it; playoff games don't) */
+  const cur={},best={};
+  for(const r of g){if(r[6])continue;const[h,a]=[r[2],r[3]];if(r[4]===r[5]){cur[h]=cur[a]=null;continue}
+    const W=r[4]>r[5]?h:a;cur[W===h?a:h]=null;const c=cur[W]||{n:0,from:r[1],id:W};c.n++;c.to=r[1];c.s=r[0];cur[W]=c;if(!best[W]||c.n>best[W].n)best[W]={...c}}
+  const st=Object.values(best).filter(x=>tt.byId[x.id]&&ok(x.id,x.s)).sort((a,b)=>b.n-a.n);
+  if(st.length>=4&&st[0].n>st[1].n){const nm=x=>nameAt(tt.byId[x.id],x.s),o=shuffle(st.slice(0,4).map(nm));
+    if(new Set(o).size===4)out.push(Q({id:`${lg}-rec-streak`,lg,type:'rec',q:`Which team holds the ${lg} record for the longest regular-season winning streak?`,opts:o,ans:nm(st[0]),
+      det:`${nm(st[0])}, ${st[0].n} straight (${fmtDate(st[0].from)} – ${fmtDate(st[0].to)}). Next: ${st.slice(1,4).map(x=>`${nm(x)} ${x.n}`).join(' · ')} (${thru(lg)})`,kicker:`${lg} records`,team:tt.byId[st[0].id],fmt:teamFmt(o)}))}
+  /* most lopsided game, and (NBA) the highest-scoring game */
+  const one=(key,make)=>{const s=[...g].sort((a,b)=>key(b)-key(a));if(key(s[0])===key(s[1]))return;make(s[0])};
+  const gameQ=(r,id,what)=>{const hw=r[4]>r[5],W=hw?r[2]:r[3],Lz=hw?r[3]:r[2],hi=Math.max(r[4],r[5]),lo=Math.min(r[4],r[5]),wn=nameAt(tt.byId[W],r[0]),ln=nameAt(tt.byId[Lz],r[0]);
+    const o=opts(wn,[ln,...shuffle(activeAt(tt,r[0]).map(t=>nameAt(t,r[0])))]);if(!o)return;
+    out.push(Q({id:`${lg}-rec-${id}`,lg,type:'rec',q:`Which team won ${what}, ${hi}–${lo} on ${fmtDate(r[1])}?`,opts:o,ans:wn,det:`${wn} ${hi}, ${ln} ${lo}${r[6]?' (playoffs)':''} · ${fmtDate(r[1])}`,kicker:`${lg} records`,team:tt.byId[W],fmt:teamFmt(o)}))};
+  one(r=>Math.abs(r[4]-r[5]),r=>gameQ(r,'blowout',`the most lopsided game in ${lg} history`));
+  if(lg==='NBA')one(r=>r[4]+r[5],r=>gameQ(r,'highscore','the highest-scoring game in NBA history'));
+  /* the opponent each current team has beaten most */
+  for(const t of tt.list.filter(t=>t.cur)){
+    const w={};for(const r of g){if(r[4]===r[5]||!ok(t.id,r[0]))continue;const W=r[4]>r[5]?r[2]:r[3],Lz=W===r[2]?r[3]:r[2];if(W===t.id&&tt.byId[Lz]&&tt.byId[Lz].cur&&ok(Lz,r[0]))w[Lz]=(w[Lz]||0)+1}
+    const rank=Object.entries(w).sort((a,b)=>b[1]-a[1]);if(rank.length<4||rank[0][1]-rank[1][1]<3)continue;
+    const o=rank.slice(0,4).map(([i])=>tt.byId[i].name);
+    out.push(Q({id:`${lg}-rec-beaten-${t.id}`,lg,type:'rec',q:`Which opponent have the ${t.name} beaten more times than any other?`,opts:shuffle(o),ans:o[0],
+      det:`${rank.slice(0,4).map(([i,c])=>`${tt.byId[i].name} ${c}`).join(' · ')} (wins, playoffs included, ${thru(lg)})`,kicker:'Rivalries',team:t,fmt:teamFmt(o)}));
+  }
+  return out;
+};
+
 /* ---------- UI ---------- */
 const ui=Object.fromEntries(['y0','y1','team','n','go','list','status','types','lgrow','fteam','bcount','toast'].map(i=>[i,document.getElementById(i)]));
-let lg='NFL',on=new Set(['champ','draft','hist']),shown=[],view='build';
+let lg='NFL',on=new Set(['champ','draft','hist','rec']),shown=[],view='build';
 const BK='zp-research-basket';
 let basket=JSON.parse(localStorage.getItem(BK)||'[]');
 const saveB=()=>{localStorage.setItem(BK,JSON.stringify(basket));ui.bcount.textContent=`Basket · ${basket.length}`};

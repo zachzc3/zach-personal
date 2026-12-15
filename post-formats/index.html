@@ -655,6 +655,12 @@ details.td-more>summary{cursor:pointer;font:700 15px Inter,sans-serif;margin:18p
 @container (aspect-ratio < .9){
  .play p{font-size:calc(8*var(--u))}
 }
+
+.so-ov{pointer-events:none}
+.live-stage{inset:0;pointer-events:none}
+.live-stage>div{position:absolute;text-align:center;font:900 5cqw/1.12 Arial,sans-serif;text-transform:none;white-space:nowrap;letter-spacing:-.035em;-webkit-text-stroke:.85cqw #101016;paint-order:stroke fill;text-shadow:0 .55cqw .7cqw #0009}
+.so-cam video{width:100%;height:100%;object-fit:cover}
+#schips select{max-width:100%}
 </style>
 </head>
 <body>
@@ -667,7 +673,7 @@ details.td-more>summary{cursor:pointer;font:700 15px Inter,sans-serif;margin:18p
 </header>
 
 <div class="bar band" style="padding-block:0">
-  <div class="wrap views" id="views" role="tablist"><button role="tab" data-v="main" aria-selected="true">Templates <span id="tcount">0</span></button><button role="tab" data-v="vars" aria-selected="false">Variations <span id="vcount">0</span></button><button role="tab" data-v="discarded" aria-selected="false">Discarded templates <span id="dcount">0</span></button><button role="tab" data-v="teams" aria-selected="false">Team directory <span id="tdcount">322</span></button><button role="tab" data-v="thumbs" aria-selected="false">Thumbnail templates <span>213</span></button><button role="tab" data-v="shorts" aria-selected="false">Shorts graphics <span>78</span></button></div>
+  <div class="wrap views" id="views" role="tablist"><button role="tab" data-v="main" aria-selected="true">Templates <span id="tcount">0</span></button><button role="tab" data-v="vars" aria-selected="false">Variations <span id="vcount">0</span></button><button role="tab" data-v="discarded" aria-selected="false">Discarded templates <span id="dcount">0</span></button><button role="tab" data-v="teams" aria-selected="false">Team directory <span id="tdcount">322</span></button><button role="tab" data-v="thumbs" aria-selected="false">Thumbnail templates <span>213</span></button><button role="tab" data-v="shorts" aria-selected="false">Shorts graphics <span>98</span></button></div>
   <div class="wrap" id="filters"></div>
 </div>
 
@@ -2172,6 +2178,70 @@ const D=[
  {ov:1,name:'Answer slots',cat:'Over the host',use:'Empty slots under your chest fill in as you go',hints:'One slot per answer, never over your face',timing:'A slot fills per answer',swap:'Topic, slot count',
   html:()=>`<div class="so-title">Name the 5 NFL bird teams</div><div class="so-grid">${[['Cardinals','#97233F'],['Falcons','#A71930'],['Ravens','#241773'],['Eagles','#004C54'],['Seahawks','#002244']].map(([n,c],k)=>`<p><span class="q" data-g="${k+1}">${k+1}</span><span data-h="${k+1}" style="background:${c}">${n}</span></p>`).join('')}</div>`}
 ];
+// S79–S98. Coordinates are percentages of frame width on a 100 × 177.78 canvas.
+function live(name,use,hints,timing,swap,render){
+ D.push({ov:1,cat:'Over the host',name,use,hints,timing,swap,html:()=>'<div class="live-stage"></div>',render});
+}
+const gold='#ffda38',mint='#63ffb4';
+function overlay(stage,render){
+ const end=step===6, n=Math.min(step,5);
+ const line=(x,y,w,size,text,color='white',style='')=>
+  `<div style="left:${x}cqw;top:${y}cqw;width:${w}cqw;font-size:${size}cqw;color:${color};${style}">${text}</div>`;
+ const title=t=>line(7,19,86,6,tpl?'Question':t);
+ const clue=(list,i=n-1)=>tpl?'Clue '+(i+1):list[i];
+ const answer=t=>line(4,112,81,8,tpl?'Answer':t,mint);
+ const five=fn=>Array.from({length:5},(_,i)=>fn(i)).join('');
+ const count=()=>line(2,36,27,8,n+'/5',gold);
+ const current=(list,a)=>end?answer(a):n?line(4,94,81,7,clue(list),gold):'';
+ stage.innerHTML=render({line,title,clue,answer,five,count,current,n,end});
+}
+const curry=['Born in Akron','Davidson','Pick No. 7','Two MVPs','No. 30'];
+const birds=['Ravens','Eagles','Falcons','Seahawks','Cardinals'];
+const finals=['Spain','Germany','France','Argentina','Brazil'];
+const pace='Hold each clue for 3 s and the answer for 2 s';
+live('Clue ladder','Guess the NBA guard','Read down the left edge. Each new clue steps toward the centre.',pace,'Five clues and player',
+ ({title,five,line,n,end,clue,answer})=>title('Name the guard')+five(i=>i<n?line(4+i*6,65+i*9,55,5.8,clue(curry,i),i===n-1?gold:'white','text-align:left'):'')+(end?answer('Steph Curry'):''));
+live('Scouting file','Identify a quarterback','Point left for the field and right for its value. Keep previous rows visible.',pace,'Fields, values and player',
+ ({title,five,line,n,end,clue,answer})=>title('Mystery QB')+five(i=>i<n?line(4,65+i*9,36,5,clue(['College','Draft','Pick','Number','Rings'],i),'white','text-align:left')+line(41,65+i*9,43,5,tpl?'Value '+(i+1):['Michigan','2000','199','12','7'][i],gold,'text-align:right'):'')+(end?answer('Tom Brady'):''));
+live('Last team standing','Find the Super Bowl XLVIII winner','Cross off one wrong pick after each spoken clue. Leave the winner alone at the end.',pace,'Six candidates, elimination order and winner',
+ ({title,line,n,end})=>title('Who won SB XLVIII?')+['Bears','Jets','Seahawks','Broncos','Giants','Rams'].map((t,i)=>{
+ const out=[1,3,6,5,4,2][i]<=n;
+ return line(3+i%2*42,72+Math.floor(i/2)*14,40,6,tpl?'Team '+(i+1):t,out?'#ff948c':end?mint:'white',out?'text-decoration:line-through .9cqw':end?'transform:scale(1.12)':'')
+ }).join(''));
+live('Career stops','Guess the NBA centre','Follow five stops across the shirt. Reveal the player before the final Boston stop.',pace,'First five teams and player',
+ ({title,line,five,n,end,clue,answer})=>title('Who played here?')+line(9,87,70,1,'','white','border-top:.8cqw solid white;box-shadow:0 0 0 .35cqw black')+five(i=>line(2+i*17,83,16,6,i<n?'●':'○',i<n?gold:'white')+line(2+i*17,i%2?94:75,16,5,i<n?(tpl?'T'+(i+1):['ORL','LAL','MIA','PHX','CLE'][i]):'?'))+(end?answer('Shaq'):''));
+live('Confidence meter','Call your points before guessing','Five bars sit beside your shoulder. Lose one point per extra clue.',pace,'Clues, player and starting points',
+ ({title,five,line,n,current})=>title('Guess for points')+five(i=>line(6,38+i*5,18-i*2,1,'','white','height:3cqw;border:.4cqw solid black;background:'+(i>=n-1?gold:'#ffffff50')))+line(3,65,26,6,Math.min(5,6-n)+' pts')+current(curry,'Steph Curry'));
+live('Stat decoder','Identify a historic scoring night','Start with the total. Reveal the four quarters and opponent below it.',pace,'Points, splits, opponent and scorer',
+ ({title,line,five,n,end,clue,answer})=>title('Who scored it?')+line(4,66,81,17,tpl?'##':'81',gold)+five(i=>i<n?line(2+i*17,93,17,5,tpl?'#'+(i+1):['14','12','27','28','TOR'][i]) + line(2+i*17,101,17,4,i===4?'vs':'Q'+(i+1),gold):'')+(end?answer('Kobe Bryant'):''));
+live('Kit roll call','Name five World Cup winners','A plain jersey changes colour beside your head while answers fill two columns.','Change kit every 2.5 s','Countries and shirt colours',
+ ({title,line,n,five,clue,end})=>title('World Cup winners')+(n?line(3,36,26,1,'','white','height:29cqw;clip-path:polygon(28% 0,42% 9%,58% 9%,72% 0,100% 17%,90% 39%,81% 33%,81% 100%,19% 100%,19% 33%,10% 39%,0 17%);background:'+['#cd1726','#fff','#183ca4','repeating-linear-gradient(90deg,#86d4ff 0 4cqw,white 4cqw 8cqw)','#ffdf23'][n-1]):'')+five(i=>line(3+i%2*42,76+Math.floor(i/2)*12,41,5.4,i<n?clue(finals,i):'???',end?mint:i===n-1?gold:'white')));
+live('Finals ledger','Recall NBA Finals winners','Call out the year, reveal the winner, then show the series score.','3 s per row, hold scores 3 s','Years, teams and results',
+ ({title,line,five,clue,n,end})=>title('NBA champions')+five(i=>line(3,68+i*11,20,5.4,tpl?'Year':2019+i,gold)+line(23,68+i*11,44,5.4,i<n?clue(['Raptors','Lakers','Bucks','Warriors','Nuggets'],i):'???')+line(67,68+i*11,18,5.4,end?(tpl?'#–#':i===4?'4–1':'4–2'):'?',mint)));
+live('Finish the call','Complete a famous sports call','Speak one word at a time. The final word lands in green.','0.6 s per word, pause 2 s before reveal','Call and final word',
+ ({line,n,end})=>line(10,16,80,10,'2/10')+line(4,74,81,7,(tpl?'One two three four five':'The Giants win the pennant!').split(' ').slice(0,Math.min(n,4)).join(' ')+(n===5?' …':''),gold)+(end?line(4,90,81,10,tpl?'Word':'Pennant!',mint):''));
+live('Letter steal','Guess the NFL bird team','Reveal letters out of order. Point at the missing tile before the last beat.','1.5 s per letter','Six letters and reveal order',
+ ({title,line,n,end})=>title('NFL bird team')+[...'RAVENS'].map((c,i)=>line(4+i*13.5,85,11.5,8,end||[4,2,6,1,5,3][i]<=n?(tpl?'X':c):'?',end?mint:gold,'border-bottom:1cqw solid white')).join(''));
+live('Two truths and a lie','Spot the false Jordan claim','Show three claims, then two supporting facts. Strike the lie at the reveal.',pace,'Claims, evidence and false row',
+ ({title,line,five,n,end,clue})=>title('Spot the lie')+five(i=>i<n?line(3,66+i*11,82,5.7,clue(['A   Six NBA titles','B   Drafted first','C   Five MVPs','1984 draft','Pick No. 3'],i),end&&i===1?'#ff8989':i>2?gold:'white',end&&i===1?'text-decoration:line-through':''):''));
+live('Higher or lower chain','Compare career NBA titles','Keep the previous total high and the next player low. Each guess becomes the next benchmark.',pace,'Six players and title totals',
+ ({title,line,n,end,clue})=>title('More or fewer rings?')+line(3,70,82,8,clue(['Dirk · 1','Wade · 3','Kobe · 5','Bird · 3','Jordan · 6'],Math.max(0,n-1)))+line(3,84,82,7,'↑   /   ↓',gold)+(n?line(3,101,82,8,clue(['Wade','Kobe','Bird','Jordan','Shaq'],n-1)+(end?' · '+(tpl?'#':'4'):' ?'),end?mint:'white'):''));
+live('Draft countdown','Name the 2003 NBA top five','Count backwards from pick five. Leave the first pick hidden until Answer.',pace,'Draft year and five players',
+ ({title,line,n,end,five,clue})=>title('2003 NBA draft')+five(i=>line(5,66+i*11,12,6,5-i,gold)+line(20,66+i*11,64,6,end||i<n&&i<4?clue(['Wade','Bosh','Anthony','Miličić','James'],i):i===4&&n===5?'Lock it in':'???',i===4?mint:'white','text-align:left')));
+live('Nickname relay','Connect nicknames to one player','Swap one large nickname on the shirt. Keep a small running count at the shoulder.',pace,'Aliases and player',
+ ({title,count,current})=>title('Same player?')+count()+current(['Diesel','The Big Aristotle','Superman','Shaq Fu','The Big Diesel'],'Shaquille O’Neal'));
+live('Number closet','Recognise a player by jersey history','A single jersey changes number. The team appears under the collar.',pace,'Teams, numbers and player',
+ ({title,line,n,end,clue,answer})=>title('Whose jerseys?')+(n?line(21,66,47,1,'','white','height:42cqw;background:'+['#126ac3','#522583','#960028','#5e3294','#862633'][n-1]+';clip-path:polygon(25% 0,40% 8%,60% 8%,75% 0,100% 21%,85% 41%,77% 35%,77% 100%,23% 100%,23% 35%,15% 41%,0 21%)')+line(24,74,41,5,tpl?'TEAM':['ORL','LAL','MIA','PHX','CLE'][n-1])+line(23,81,43,16,tpl?'##':['32','34','32','32','33'][n-1]):'')+(end?answer('Shaq'):''));
+live('Box score build','Identify a triple double','Build three stat columns, then add season and team underneath.',pace,'Stat line, year, team and player',
+ ({title,five,line,n,end,answer})=>title('Season averages')+five(i=>i<n?line(i<3?3+i*28:4,i<3?78:95+(i-3)*8,i<3?27:81,i<3?8:5,tpl?'#'+(i+1):['31.6','10.7','10.4','2016–17','Oklahoma City'][i]):'')+['PTS','REB','AST'].map((t,i)=>line(3+i*28,70,27,5,t,gold)).join('')+(end?answer('Westbrook'):''));
+live('City to city','Guess the relocated franchise','Leave the starting city by the left shoulder. Add destination clues one at a time.',pace,'Origin, destination clues and current team',
+ ({title,line,current,n})=>title('Where did they go?')+line(3,41,26,5.6,tpl?'City':'Seattle')+line(4,50,23,10,'→',gold)+current(['Moved in 2008','Central time','Great Plains','Blue & orange','Weather name'],'OKC Thunder'));
+live('Ring stack','Identify the title dynasty','Stack championship years beside the host. The sixth ring completes the set.',pace,'Six title years and team',
+ ({title,five,line,n,end,answer})=>title('Which NBA team?')+five(i=>i<n?line(4,93-i*12,25,6,tpl?'Year':[1991,1992,1993,1996,1997][i],gold,'border:.8cqw solid currentColor;border-radius:50%;background:#1119'):'')+(end?line(4,33,25,6,tpl?'Year':'1998',mint,'border:.8cqw solid currentColor;border-radius:50%;background:#1119')+answer('Chicago Bulls'):''));
+live('Beat the buzzer','Guess a record from narrowing bounds','Read the low and high limits aloud as they close in.',pace,'Record, five ranges and exact value',
+ ({title,line,n,end,answer})=>title('Wilt’s single-game high?')+line(3,74,38,5,'AT LEAST')+line(46,74,38,5,'AT MOST')+[0,1].map(i=>line(3+i*43,83,38,12,!n?'?':tpl?'##':[[50,150],[70,130],[80,120],[90,110],[99,101]][n-1][i],gold)).join('')+(end?answer('100 points'):''));
+live('Five into one','Find the team linking five players','Build a basketball lineup below your hands, then reveal the shared team.',pace,'Five starters and team',
+ ({title,line,five,n,end,clue,answer})=>title('Which starting five?')+five(i=>line([3,47,3,47,25][i],68+Math.floor(i/2)*14,38,5.8,i<n?clue(['Curry','Thompson','Durant','Green','Pachulia'],i):['PG','SG','SF','PF','C'][i],i<n?'white':gold,'border-bottom:.6cqw solid currentColor'))+(end?answer('Warriors'):''));
 const oStr=hits=>`<div class="so-strk">${[0,1,2].map(k=>`<i>✕${hits[k]?`<b data-h="${hits[k]}">✕</b>`:''}</i>`).join('')}</div>`;
 const MICH0=[['Ohio State',122],['Michigan State',119],['Minnesota',107],['Illinois',98],['Northwestern',78]];
 const ans2=(n,a,b,c1,c2)=>`<div class="s-ans"><div class="s-q" data-q>?</div><div class="s-a" data-a style="--c1:${c1||col(a)[0]};--c2:${c2||col(b)[0]}">${a?chip(a)+chip(b):''}<b style="font-size:${n.length>14?6.4:n.length>11?7.6:10}cqw">${n}</b></div></div>`;
@@ -2179,8 +2249,20 @@ const rowsRev=(list,unit)=>list.map(([n,v,y],k)=>`<div class="s-rk" data-h="${k+
 const CATS=['Over the host','Opponent hints','Games & seasons','Team & player hints','Frame pieces'];
 const STEPS=['Hook','Hint 1','Hint 2','Hint 3','Hint 4','Hint 5','Answer'];
 let cat='All',step=6,tpl=false,timer=null;
+const clip=document.createElement('video');
+clip.controls=true;clip.loop=true;clip.muted=true;clip.playsInline=true;
+let preview=-1;
+function placeClip(){
+  if(!clip.src)return;
+  const card=box.querySelector('.tbcard[data-k="'+preview+'"]');
+  if(!card||card.hidden){clip.pause();return}
+  const camera=card.querySelector('.so-cam');camera.removeAttribute('aria-hidden');camera.replaceChildren(clip);
+}
 
 function apply(f){
+  const stage=f.querySelector('.live-stage');
+  if(stage)overlay(stage,D[+f.closest('.tbcard').dataset.k].render);
+
   f.querySelectorAll('[data-h]').forEach(e=>e.classList.toggle('s-hid',+e.dataset.h>step));
   {const os=f.querySelectorAll('[data-only]'),mx=Math.max(0,...[...os].map(e=>+e.dataset.only));os.forEach(e=>e.classList.toggle('s-hid',+e.dataset.only!==(mx==3?Math.max(1,Math.min(step,3)):Math.min(step,5))))}
   f.querySelectorAll('[data-f]').forEach(e=>e.classList.toggle('s-on',+e.dataset.f<=step));
@@ -2200,17 +2282,42 @@ function templatize(f){
   const s=document.createElement('span');s.className='s-tsz';s.textContent='1080 × 1920';f.appendChild(s);
 }
 function draw(){
-  box.querySelectorAll('.tbcard').forEach(card=>{const d=D[+card.dataset.k];card.hidden=!(cat=='All'||d.cat==cat);
+  box.querySelectorAll('.tbcard').forEach(card=>{const d=D[+card.dataset.k];card.hidden=!(cat=='All'||d.cat==cat||cat==='new'&&!!d.render);
     const f=card.querySelector('.s-sf');f.classList.toggle('so-on',!!d.ov);f.innerHTML=(d.ov?`<div class="so-cam" aria-hidden="true"><svg viewBox="0 0 100 178" preserveAspectRatio="none"><path class="bd" d="M20 178L23 86C25 73 36 68 50 68S75 73 77 86L80 178Z"/><rect class="bd" x="45" y="57" width="10" height="13"/><ellipse class="hd" cx="50" cy="47" rx="10.5" ry="13"/></svg><span>Your camera</span></div><div class="so-ov">${d.html()}</div>`:`<div class="s-sfb">${d.html()}</div>`)+`<div class="s-safe"><i class="s-t" data-l="Search bar"></i><i class="s-r" data-l="Buttons"></i><i class="s-b" data-l="Title, channel, music"></i>${d.ov?'<i class="so-face" data-l="Face"></i><i class="so-capz" data-l="Captions"></i>':''}</div>`;
-    if(tpl)templatize(f);apply(f)});
+    if(tpl)templatize(f);apply(f)});placeClip();
 }
 function setStep(s){step=s;box.querySelectorAll('#ssteps button').forEach((b,k)=>b.setAttribute('aria-pressed',k==step));document.querySelectorAll('.s-sf').forEach(apply)}
 box.innerHTML=`<p class="td-note">On-screen graphics for vertical hint Shorts (1080 × 1920). <b>Over the host</b> designs sit on top of my own camera footage: the stand-in figure shows where my face goes, so turn on Safe zones to see the Face and Captions areas the graphics keep clear of. The other groups are full-screen frames for Shorts with no camera. A post is one still and a thumbnail is one frame, but a Short is a sequence: a 1-second hook, hints that build one at a time (earlier ones stay on screen), then the answer and a comment prompt. Step through the frames, press Play to watch the build, turn on Safe zones to see what YouTube's search bar, buttons and caption cover, and use Template view for a labelled version to build in After Effects. Sample numbers come from my college football game file (every result since 1869, including the 2026 season so far); check counts before posting. Colour squares stand in for logos.</p>
   <div class="tbrules"><span><i style="background:#FFC629"></i>Headline #FFC629</span><span><i style="background:#0B1B3F"></i>Navy #0B1B3F</span><span><i style="background:#E63946"></i>Red #E63946</span><span>1080 × 1920 · keep clear of top 7%, bottom 19%, right 13% · a hint every 2.5–3 s</span></div>
   <div class="tbbar" id="schips">${['All',...CATS].map(c=>`<button class="chip" data-c="${c}" aria-pressed="${c=='All'}">${c} <small>${c=='All'?D.length:D.filter(d=>d.cat==c).length}</small></button>`).join('')}<span class="sp"></span><span class="s-steps" id="ssteps" role="group" aria-label="Frame">${STEPS.map((s,k)=>`<button data-s="${k}" aria-pressed="${k==step}">${s}</button>`).join('')}</span><button class="chip" id="splay" aria-pressed="false">▶ Play</button><button class="chip" id="ssafe" aria-pressed="false">Safe zones</button><button class="chip" id="stpl" aria-pressed="false">Template view</button></div>
+  <div class="tbbar"><button class="chip" id="newlive" aria-pressed="false">New overlays · S79–S98</button>
+  <select id="clipstyle" class="chip" aria-label="Overlay for local clip">${D.map((d,k)=>d.ov?`<option value="${k}" ${k===78?'selected':''}>S${k+1} · ${d.name}</option>`:'').join('')}</select>
+  <button class="chip" id="loadclip">Try local video</button><input type="file" hidden id="clipfile" accept="video/*"><button class="chip" id="clearclip" hidden>Remove video</button>
+  <small>Stays in your browser. Video controls run separately from hint playback.</small></div>
   <div class="s-grid">${D.map((d,k)=>`<article class="tbcard" data-k="${k}"><div class="s-sf"></div><div class="tbinfo"><h3><span>S${k+1}</span>${d.name}</h3><p class="tbcat">${d.cat}</p><p><b>For</b> ${d.use}</p><p><b>Hints</b> ${d.hints}</p><p><b>Timing</b> ${d.timing}</p><p><b>Swap each Short</b> ${d.swap}</p></div></article>`).join('')}</div>`;
+const pickClip=box.querySelector('#clipfile'),stylePick=box.querySelector('#clipstyle'),clearClip=box.querySelector('#clearclip'),newLive=box.querySelector('#newlive');
+function showClip(){
+ preview=+stylePick.value;
+ box.querySelector('[data-c="Over the host"]').click();
+ box.querySelector('.tbcard[data-k="'+preview+'"]').scrollIntoView({block:'center'});
+}
+stylePick.onchange=showClip;
+box.querySelector('#loadclip').onclick=()=>pickClip.click();
+pickClip.onchange=()=>{
+ const file=pickClip.files[0];if(!file)return;
+ if(clip.src)URL.revokeObjectURL(clip.src);
+ clip.src=URL.createObjectURL(file);clearClip.hidden=false;showClip();
+};
+clearClip.onclick=()=>{
+ clip.pause();URL.revokeObjectURL(clip.src);clip.removeAttribute('src');clip.load();
+ pickClip.value='';clearClip.hidden=true;draw();
+};
+newLive.onclick=()=>{
+ cat='new';newLive.setAttribute('aria-pressed',true);
+ box.querySelectorAll('#schips [data-c]').forEach(b=>b.setAttribute('aria-pressed',false));draw();
+};
 box.querySelector('#schips').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
-  if(b.dataset.c){cat=b.dataset.c;box.querySelectorAll('#schips [data-c]').forEach(x=>x.setAttribute('aria-pressed',x==b));draw()}
+  if(b.dataset.c){newLive.setAttribute("aria-pressed",false);cat=b.dataset.c;box.querySelectorAll('#schips [data-c]').forEach(x=>x.setAttribute('aria-pressed',x==b));draw()}
   else if(b.dataset.s){stop();setStep(+b.dataset.s)}
   else if(b.id=='splay'){if(timer)return stop();b.setAttribute('aria-pressed',true);b.textContent='❚❚ Pause';setStep(0);timer=setInterval(()=>{if(box.hidden)return stop();setStep(step>=6?0:step+1)},1200)}
   else if(b.id=='ssafe'){b.setAttribute('aria-pressed',box.classList.toggle('s-show-safe'))}

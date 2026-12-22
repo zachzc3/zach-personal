@@ -2727,7 +2727,7 @@ button {
  .pill-nav .nav-tab{padding:9px 1.45vw;font-size:min(2.94vw,12px)}
 }
 </style>
-</head>
+<style>@media(max-width:900px){#addBtn{display:none}#activeTreeLabel{max-width:calc(100vw - 240px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#searchTriggerBtn{width:34px;padding:0;justify-content:center}#searchTriggerBtn span,#searchTriggerBtn kbd{display:none}}</style></head>
 <body>
   <div id="app" class="app-shell">
     <!-- Top Floating Chrome -->
@@ -2767,7 +2767,7 @@ button {
         <span class="search-placeholder">Search</span>
         <kbd class="kbd-hint">⌘K</kbd>
       </button>
-      <button id="addBtn" class="pill pill-icon" title="Import Ancestry GEDCOM or add record" aria-label="Add or import">
+      <a class="pill" style="height:38px;background:#214d42;color:white;font:500 12px var(--font-sans);text-decoration:none;padding:0 14px;white-space:nowrap" href="private.html">Unlock full tree</a><button id="addBtn" class="pill pill-icon" title="Import Ancestry GEDCOM or add record" aria-label="Add or import">
         <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
           <path d="M8 3.2v9.6M3.2 8h9.6" stroke="currentColor" stroke-width="1.45" stroke-linecap="round"/>
         </svg>

@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
+<title>Family Archive · Private edition</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#183d35;background:radial-gradient(ellipse at top,#fffdf7,#edeae1);font:15px/1.5 system-ui;display:grid;place-items:center;min-height:100dvh}main{width:min(92%,425px);padding:36px 28px;border:1px solid #ddd9ce;border-radius:20px;background:#fffef9;box-shadow:0 12px 60px #423c2810}h1{font:42px Georgia;margin:18px 0 0;letter-spacing:-1.5px}small{font-size:11px;letter-spacing:2px}p{color:#575e56}a{color:inherit}label{font-weight:600}button,input{font:inherit;border-radius:10px;padding:12px;width:100%;margin-top:9px;border:1px solid #bbb}button{background:#214d42;color:white;cursor:pointer;border:none;font-weight:600}#status{min-height:24px;color:#8b421c;font-size:14px}section{position:fixed;inset:0;background:#214d42}header{display:flex;justify-content:space-between;align-items:center;height:44px;color:white;padding:0 12px;font-size:13px}header button{width:auto;background:white;color:#214d42;margin:0;padding:5px 14px}iframe{width:100%;height:calc(100% - 44px);border:0;display:block;background:#faf9f4}
+</style></head><body>
+<main><small>PRIVATE EDITION</small><h1>Family Archive</h1>
+<p>Enter the family password to open the complete collection. Your browser unlocks it on this device.</p>
+<form><label for="pass">Archive password</label><input type="password" id="pass" autocomplete="off" required>
+<button id="unlock">Unlock archive</button><div role="status" id="status"></div></form>
+<a href="./">← Historical edition</a></main>
+<section hidden><header>Private · Changes last until locked or refreshed<button id="lock">Lock</button></header></section>
+<script>
+const form=document.querySelector('form'), section=document.querySelector('section'), main=document.querySelector('main'), pass=document.querySelector('#pass'), msg=document.querySelector('#status'), btn=document.querySelector('#unlock');
+let session=0;
+function lock(){
+ session++;section.querySelector('iframe')?.remove();section.hidden=true;main.hidden=false;pass.value='';msg.textContent='';btn.disabled=false;
+}
+document.querySelector('#lock').onclick=lock;
+addEventListener('pagehide',lock);
+form.onsubmit=async event=>{
+ event.preventDefault();
+ const current=++session;
+ btn.disabled=true;msg.textContent='Opening the collection…';
+ const password=new TextEncoder().encode(pass.value.trim());pass.value='';
+ try{
+  const response=await fetch('./archive.bin',{credentials:'omit'});
+  if(!response.ok)throw Error();
+  const data=new Uint8Array(await response.arrayBuffer());
+  const raw=await crypto.subtle.importKey('raw',password,'PBKDF2',false,['deriveKey']);
+  password.fill(0);
+  const key=await crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt:data.slice(0,16),iterations:600000},raw,{name:'AES-GCM',length:256},false,['decrypt']);
+  const packed=await crypto.subtle.decrypt({name:'AES-GCM',iv:data.slice(16,28)},key,data.subarray(28));
+  const html=await new Response(new Blob([packed]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+  if(current!==session)return;
+  const frame=document.createElement('iframe');
+  frame.title='Full family archive';
+  frame.setAttribute('sandbox','allow-scripts allow-downloads allow-popups allow-popups-to-escape-sandbox allow-modals');
+  frame.srcdoc=html;main.hidden=true;section.hidden=false;section.append(frame);
+ }catch(e){
+  if(current===session){msg.textContent=e.name==='OperationError'?'Unable to unlock. Check the password and try again.':'Unable to load. Check your connection and use a current browser.';pass.focus()}
+ }finally{btn.disabled=false}
+};
+</script></body></html>

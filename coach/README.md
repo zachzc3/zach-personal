@@ -26,7 +26,7 @@ Both sites are on the same web address, so they can read the same browser storag
 
 - Coach writes only `coach_v1`. It reads the food log, typed weights and targets from `macroscale_v1`.
 - MacroScale writes only `macroscale_v1`. `syncFromCoach` in its `app.js` picks up scale weights and new targets from `coach_v1`.
-- SETLOG reads `coach_v1` and the weights in `macroscale_v1`, and writes to neither.
+- SETLOG reads both. Its Body view adds typed weight, waist and blood pressure to `coach_v1`, and never changes `macroscale_v1`.
 - A weight typed or cleared in MacroScale wins over the scale file.
 - All three must be opened in the same browser on the same device. Home screen icons on an iPhone can keep separate storage.
 

@@ -451,7 +451,8 @@
         const tapeDays = Object.keys(got.tape || {}).sort(), bpDays = [...new Set((got.bp || []).map(r => r.date))].sort();
         if (!H.countOf(got)) throw new Error("Only today's steps were found, and today isn't finished yet.");
         for (const key of bodyDays) {
-          const same = state.body[key]?.kg === got.body[key].kg;
+          // Allow for rounding, so a Shortcut weight keeps the body fat from the scale file
+          const same = Math.abs(state.body[key]?.kg - got.body[key].kg) < 0.06;
           state.body[key] = same ? mergeDay(state.body[key], got.body[key]) : got.body[key];
         }
         for (const key of stepDays) state.activity[key] = mergeDay(state.activity[key], got.activity[key]);
@@ -476,7 +477,7 @@
       note("There isn't enough storage in this browser for that data, so nothing was added.", true);
     } else {
       note(messages.join(" "), failed);
-      if (changed) showToast("Data added", () => { restoreOld(); $("import-note").classList.add("hidden"); });
+      if (changed) showToast("Data added", () => { restoreOld(); $("import-note").classList.add("hidden"); $("link-note").classList.add("hidden"); });
     }
     render();
   }
@@ -501,10 +502,31 @@
     return addData([{ name: "Pasted text", read: async () => {
       const got = H.parseHealthCsv(text);
       if (!got || !H.countOf(got)) {
-        throw new Error("I couldn't find a date with any numbers I know. Copy the first line from the Shortcut template below.");
+        throw new Error("I couldn't find a date with any numbers I know. The first line should be headings, such as Date,Steps,Weight (lb).");
       }
       return got;
     } }]);
+  }
+
+  // The daily Shortcut opens Coach with the numbers after #add in the address
+  async function addFromLink() {
+    if (!/^#add\b/.test(location.hash)) return;
+    const hash = location.hash;
+    history.replaceState(null, "", location.pathname + location.search); // so a refresh doesn't add them again
+    state = load();
+    food = loadFood();
+    const today = todayKey(), lastDay = Object.keys(state.body).filter(k => k <= today).sort().at(-1);
+    const { got, problems } = H.parseLink(hash, today, state.body[lastDay]?.kg);
+    let text = "The Shortcut didn't send any numbers. Check that your phone was unlocked and that Shortcuts can read Health.", bad = true;
+    if (H.countOf(got)) {
+      await addData([{ name: "Shortcut", read: async () => got }]);
+      text = $("import-note").textContent;
+      bad = $("import-note").classList.contains("warn");
+      $("import-note").classList.add("hidden");
+    } else if (problems.length) text = "Nothing was added.";
+    $("link-text").textContent = [text, ...problems].join(" ");
+    $("link-note").className = `note${bad || problems.length ? " warn" : ""}`;
+    scrollTo(0, 0);
   }
 
   function applyTheme() {
@@ -577,6 +599,7 @@
   // Pick up changes made in MacroScale, or in another Coach tab
   function refresh() { state = load(); food = loadFood(); applyTheme(); render(); }
   window.addEventListener("storage", e => { if (!e.key || e.key === KEY || e.key === FOOD_KEY) refresh(); });
+  window.addEventListener("hashchange", addFromLink);
   window.addEventListener("pageshow", e => { if (e.persisted) refresh(); });
   let lastWidth = innerWidth;
   window.addEventListener("resize", () => { if (innerWidth !== lastWidth) { lastWidth = innerWidth; render(); } });
@@ -584,4 +607,5 @@
   applyTheme();
   setEntryDates();
   render();
+  addFromLink();
 })();

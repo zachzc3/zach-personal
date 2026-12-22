@@ -160,6 +160,44 @@ window.MacroCoach = (() => {
     return Object.keys(got.body).length + Object.keys(got.activity).length + Object.keys(got.tape || {}).length + (got.bp || []).length;
   }
 
+  // ==================== SHORTCUT LINK ====================
+  // Reads #add?steps=8000&weight=150&waist=33&sys=118&dia=76&pulse=60
+  // Steps belong to yesterday, everything else to today. Blank values are left out.
+  function parseLink(hash, today, lastKg = null) {
+    const query = new URLSearchParams(hash.replace(/^#add\??/, ""));
+    const got = { body: {}, activity: {}, tape: {}, bp: [], skipped: 0 }, problems = [];
+    const read = (name, label, units, lo, hi) => {
+      const text = (query.get(name) ?? "").trim();
+      if (!text) return null;
+      const m = /^(\d{1,3}(?:,\d{3})+|\d+)(\.\d+)?\s*([a-z/]*)$/i.exec(text);
+      const unit = (m?.[3] || "").toLowerCase(), value = m ? Number(m[1].replace(/,/g, "") + (m[2] || "")) : NaN;
+      if (value === 0) return null; // Shortcuts adds up "no samples" as 0
+      const scale = units ? units[unit] : 1;
+      if (!m || !scale || !(value * scale >= lo && value * scale <= hi)) {
+        problems.push(`${label} was left out because "${text.slice(0, 30)}" doesn't look right.`);
+        return null;
+      }
+      return value * scale;
+    };
+    const steps = read("steps", "Steps", null, 1, 200000);
+    const kg = read("weight", "Weight", { "": 1 / LB, lb: 1 / LB, lbs: 1 / LB, kg: 1 }, 20, 350);
+    // With no unit this is inches, so a bare 82 is really centimeters
+    const waist = read("waist", "Waist", { "": CM_PER_IN, in: CM_PER_IN, cm: 1 }, 40, 190);
+    const sys = read("sys", "The top blood pressure number", null, 50, 300);
+    const dia = read("dia", "The bottom blood pressure number", null, 30, 200);
+    const pulse = read("pulse", "Pulse", null, 25, 250);
+    if (steps != null) got.activity[shift(today, -1)] = { steps: Math.round(steps), kcal: null, active: null, rhr: null };
+    if (kg != null) {
+      // Kilograms sent as pounds would still be a possible weight, so compare it with the last one
+      if (lastKg && Math.abs(kg / lastKg - 1) > 0.2) problems.push("Weight was left out because it's more than 20% away from your last one. Check that the Shortcut sends pounds.");
+      else got.body[today] = { kg, fat: null, muscleKg: null, bmi: null };
+    }
+    if (waist != null) got.tape[today] = { waist };
+    if (sys != null && dia != null && validBp(sys, dia)) got.bp.push({ date: today, minutes: null, sys: Math.round(sys), dia: Math.round(dia), pulse: pulse == null ? null : Math.round(pulse) });
+    else if (sys != null || dia != null) problems.push("Blood pressure was left out because it needs a top number and a smaller bottom number.");
+    return { got, problems };
+  }
+
   // ==================== GARMIN JSON & ZIP ====================
   function parseGarminDays(list) {
     if (!Array.isArray(list)) return null;
@@ -418,5 +456,5 @@ window.MacroCoach = (() => {
     return bars;
   }
 
-  return { LB, CM_PER_IN, PARTS, validCm, validBp, countOf, mergeBp, tapeTrend, bpCategory, bpSummary, shift, daysBetween, parseHealthCsv, parseGarminDays, readFile, analyze, weightSeries, stepSeries };
+  return { LB, CM_PER_IN, PARTS, validCm, validBp, countOf, mergeBp, tapeTrend, bpCategory, bpSummary, shift, daysBetween, parseHealthCsv, parseLink, parseGarminDays, readFile, analyze, weightSeries, stepSeries };
 })();

@@ -17,7 +17,8 @@ A weekly read on weight, steps and calories, aimed at slow fat loss while keepin
 - **Garmin**: the full account export zip, or its `UDSFile` JSON files. Only the daily summaries are opened. Days the watch didn't cover in full are skipped.
 - **Tape measure (Arboleaf)**: typed in on the page. No file export was found. Store listings say the app sends waist to Apple Health, so the Shortcut can bring that in.
 - **Blood pressure (iHealth)**: typed in, or a CSV with a date and systolic and diastolic columns. The reader is flexible about headings, but hasn't been tried with a real iHealth file.
-- **iPhone Shortcut**: copies yesterday's steps and the latest weight, waist and blood pressure as text for the Paste button. The steps are on the page.
+- **iPhone Shortcut**: opens `coach/#add?steps=&weight=&waist=&sys=&dia=&pulse=` and Coach saves the numbers. Steps count for yesterday and the rest for today. Blank or zero values are left out, and odd ones are refused with a message. The part after `#` isn't sent to the web server, and Coach removes it from the address after reading it. Any link in this form adds numbers, so there is an Undo. The setup steps are on the page. `parseLink` in `health.js` does the reading.
+- **Pasted text**: the same columns as a CSV.
 - **Any CSV** with a Date column and a Steps, Weight (lb/kg), measurement (in/cm) or blood pressure column.
 
 ## How it connects to MacroScale

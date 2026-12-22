@@ -22,6 +22,7 @@
   </header>
 
   <main class="wrap">
+    <div id="link-note" class="note hidden" role="status"><span id="link-text"></span> <a href="/SETLOG/Workout_Tracker.html#body">See it in SETLOG</a></div>
     <div id="report" class="hidden">
       <div id="bp-alert" class="panel alert hidden" role="alert">
         <strong id="bp-alert-reading"></strong>
@@ -123,7 +124,7 @@
         <label class="btn primary">Add a file
           <input type="file" id="files" accept=".csv,.json,.zip" multiple class="visually-hidden" />
         </label>
-        <button type="button" class="btn" id="btn-paste">Paste from Shortcut</button>
+        <button type="button" class="btn" id="btn-paste">Paste text</button>
       </div>
       <div id="paste-box" class="hidden">
         <label for="paste-text" class="small">Paste the text here</label>
@@ -145,19 +146,17 @@
 
       <details>
         <summary>Set up a daily iPhone Shortcut</summary>
-        <p class="small">This works if your Garmin, VeSync, Arboleaf and iHealth apps save to Apple Health. Turn that on in each app first. In the Shortcuts app, make a new shortcut with these steps:</p>
+        <p class="small">One tap sends yesterday's steps and today's weight, waist and blood pressure here. Your Garmin, VeSync, Arboleaf and iHealth apps need to save to Apple Health first. In the Shortcuts app, make a new shortcut with these steps:</p>
         <ol>
           <li><strong>Find Health Samples:</strong> Steps, where Start Date is yesterday and Source is Connect (that is how Apple Health lists Garmin). Then <strong>Calculate Statistics:</strong> Sum. The Source filter stops your phone and watch being counted twice.</li>
-          <li><strong>Find Health Samples:</strong> Weight, where Start Date is today, sorted oldest first, limit 1.</li>
-          <li>Do the same for <strong>Waist Circumference</strong>, <strong>Systolic</strong> and <strong>Diastolic Blood Pressure</strong>, and <strong>Heart Rate</strong> from iHealth, where your phone offers them. Sort these newest first, limit 1. Leave out any you don't use.</li>
-          <li><strong>Text:</strong> use the template below. Replace each word in capitals with the matching result, and format both dates as yyyy-MM-dd.</li>
-          <li><strong>Copy to Clipboard</strong>, then <strong>Open URL</strong> with this page's address.</li>
+          <li><strong>Find Health Samples:</strong> Weight, where Start Date is today, sorted oldest first, limit 1. Then <strong>Get Details of Health Sample:</strong> Value.</li>
+          <li>Do the same for <strong>Waist Circumference</strong>, <strong>Systolic</strong> and <strong>Diastolic Blood Pressure</strong>, and <strong>Heart Rate</strong> from iHealth, where your phone offers them. Sort these newest first.</li>
+          <li><strong>Text:</strong> paste the link below. Replace each word in capitals with the matching result, and delete any you don't use.</li>
+          <li><strong>Open URLs:</strong> choose that Text.</li>
         </ol>
-        <pre id="template">Date,Steps,Weight (lb),Waist (in),Systolic,Diastolic,Pulse
-YESTERDAY,"STEPS",,,,,
-TODAY,,WEIGHT,WAIST,SYSTOLIC,DIASTOLIC,PULSE</pre>
-        <button type="button" class="btn" id="btn-copy-template">Copy template</button>
-        <p class="small">Run it each morning, then tap Paste from Shortcut. Use one browser for Coach, MacroScale and SETLOG, such as Safari. Icons on an iPhone home screen can keep their data separate.</p>
+        <pre id="template">https://zachzc3.github.io/zach-personal/coach/#add?steps=STEPS&amp;weight=WEIGHT&amp;waist=WAIST&amp;sys=SYSTOLIC&amp;dia=DIASTOLIC&amp;pulse=PULSE</pre>
+        <button type="button" class="btn" id="btn-copy-template">Copy link</button>
+        <p class="small">Weight is in pounds and waist in inches. For metric, type kg or cm right after the number. Add the shortcut to your Home Screen and run it after you've measured, with your phone unlocked. Running it again the same day is fine. It opens your default browser, so use that one for Coach, MacroScale and SETLOG.</p>
       </details>
 
       <details>

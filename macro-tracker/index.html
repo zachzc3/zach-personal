@@ -30,7 +30,7 @@
         <nav class="main-nav" aria-label="Primary navigation">
           <button class="nav-tab active" data-tab="diary">Diary</button>
           <button class="nav-tab" data-tab="foods">Foods</button>
-          <button class="nav-tab" data-tab="recipes">Recipes</button>
+          <button class="nav-tab" data-tab="meals">Meals</button>
           <button class="nav-tab" data-tab="trends">Trends</button>
           <button class="nav-tab" data-tab="targets">Targets</button>
           <a class="nav-tab" href="../coach/">Coach ↗</a>
@@ -193,6 +193,11 @@
           </div>
         </div>
 
+        <div class="ideas-row">
+          <span class="muted text-sm">Not sure what to eat?</span>
+          <button class="btn btn-outline btn-sm" data-go="meals">Meal ideas for what's left</button>
+        </div>
+
         <!-- Meal Sections Container -->
         <div id="meals-container" class="meals-container"></div>
 
@@ -258,8 +263,74 @@
         </div>
       </section>
 
+      <!-- ==================== MEAL IDEAS VIEW ==================== -->
+      <section id="view-meals" class="view">
+        <div class="segmented-control meals-subnav" aria-label="Meals sections">
+          <button class="seg-btn active" data-go="meals">Ideas</button>
+          <button class="seg-btn" data-go="shopping">Shopping List<span data-shopping-count></span></button>
+          <button class="seg-btn" data-go="recipes">My Recipes</button>
+        </div>
+        <div class="view-header">
+          <div>
+            <h1>Meal Ideas</h1>
+            <p class="muted">High-protein meals from Trader Joe's and Sam's Club, matched to what you have left.</p>
+          </div>
+        </div>
+        <div class="card meals-left" id="meals-left"></div>
+        <div class="meals-filters">
+          <div class="segmented-control" id="meals-slot" role="group" aria-label="Meal">
+            <button class="seg-btn" data-slot="breakfast">Breakfast</button>
+            <button class="seg-btn" data-slot="lunch">Lunch</button>
+            <button class="seg-btn" data-slot="dinner">Dinner</button>
+            <button class="seg-btn" data-slot="snacks">Snacks</button>
+          </div>
+          <div class="segmented-control" id="meals-store" role="group" aria-label="Store">
+            <button class="seg-btn" data-store="all">Both</button>
+            <button class="seg-btn" data-store="tj">Trader Joe's</button>
+            <button class="seg-btn" data-store="sams">Sam's Club</button>
+          </div>
+        </div>
+        <div id="meals-grid" class="meals-grid"></div>
+        <p class="muted text-xs mt-sm">Weigh everything as bought: raw meat, dry rice, frozen vegetables. Linked products use the store's own label, checked Dec 22, 2026. Labels, stock and recipes change, so compare with your package. Basics like eggs, rice and vegetables use USDA averages. <strong>Estimates:</strong> some Sam's Club listings leave out the serving weight, so the grams for the pulled chicken, chicken bites, egg whites and Greek yogurt are worked out from the package size. Trader Joe's doesn't list sugar for the lentils, so it counts as 0.</p>
+      </section>
+
+      <!-- ==================== SHOPPING LIST VIEW ==================== -->
+      <section id="view-shopping" class="view">
+        <div class="segmented-control meals-subnav" aria-label="Meals sections">
+          <button class="seg-btn" data-go="meals">Ideas</button>
+          <button class="seg-btn active" data-go="shopping">Shopping List<span data-shopping-count></span></button>
+          <button class="seg-btn" data-go="recipes">My Recipes</button>
+        </div>
+        <div class="view-header">
+          <div>
+            <h1>Shopping List</h1>
+            <p class="muted">Built from the meal ideas you pick. Tick things off as you shop.</p>
+          </div>
+        </div>
+        <div class="card" id="shopping-empty">
+          <p class="mb-md">Your list is empty. Add a few meals and the ingredients will be totaled here by store.</p>
+          <button class="btn btn-primary" data-go="meals">Browse Meal Ideas</button>
+        </div>
+        <div id="shopping-body" class="hidden">
+          <div class="card">
+            <h2>Meals planned</h2>
+            <ul class="shopping-meals" id="shopping-meals"></ul>
+          </div>
+          <div class="meals-grid" id="shopping-stores"></div>
+          <div class="meal-actions mt-sm">
+            <button class="btn btn-outline" id="btn-shopping-copy">Copy List</button>
+            <button class="btn btn-danger-ghost" id="btn-shopping-clear">Clear List</button>
+          </div>
+        </div>
+      </section>
+
       <!-- ==================== RECIPES VIEW ==================== -->
       <section id="view-recipes" class="view">
+        <div class="segmented-control meals-subnav" aria-label="Meals sections">
+          <button class="seg-btn" data-go="meals">Ideas</button>
+          <button class="seg-btn" data-go="shopping">Shopping List<span data-shopping-count></span></button>
+          <button class="seg-btn active" data-go="recipes">My Recipes</button>
+        </div>
         <div class="view-header">
           <div>
             <h1>Custom Recipes</h1>
@@ -488,7 +559,7 @@
 
     <footer class="app-footer">
       <div class="app-footer-inner">
-        <span>Built-in foods: <a href="https://fdc.nal.usda.gov/" target="_blank" rel="noopener">USDA FoodData Central</a> per-100g averages. Barcode lookups: <a href="https://world.openfoodfacts.org/" target="_blank" rel="noopener">Open Food Facts</a>. TDEE is a Mifflin-St Jeor estimate. Your diary and photos stay on your device.</span>
+        <span>Built-in foods: <a href="https://fdc.nal.usda.gov/" target="_blank" rel="noopener">USDA FoodData Central</a> per-100g averages. Store products: labels from Trader Joe's and Sam's Club, which aren't affiliated with this site. Barcode lookups: <a href="https://world.openfoodfacts.org/" target="_blank" rel="noopener">Open Food Facts</a>. TDEE is a Mifflin-St Jeor estimate. Your diary and photos stay on your device.</span>
         <a href="../">← Zach Personal</a>
       </div>
     </footer>
@@ -831,6 +902,7 @@
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
   <script src="data/foods.js"></script>
+  <script src="data/meals.js"></script>
   <script src="scan.js"></script>
   <script src="app.js"></script>
 </body>

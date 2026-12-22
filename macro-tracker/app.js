@@ -45,6 +45,8 @@
       coachTargetsAt: 0, // when the last targets taken from the Coach site were sent
       customFoods: [],  // [ Food ]
       recipes: [],      // [ Recipe ]
+      mealPlan: {},     // meal ideas on the shopping list: { mealId: how many }
+      shoppingDone: [], // ticked shopping items: [ "store:foodId" ]
       favorites: [],    // [ foodOrRecipeId ]
       recentIds: [],    // [ foodOrRecipeId ]
       lastBackupAt: null,    // ms timestamp of the last JSON export
@@ -88,6 +90,8 @@
         coachWeights: parsed.coachWeights || {},
         customFoods: Array.isArray(parsed.customFoods) ? parsed.customFoods : [],
         recipes: Array.isArray(parsed.recipes) ? parsed.recipes : [],
+        mealPlan: parsed.mealPlan || {},
+        shoppingDone: Array.isArray(parsed.shoppingDone) ? parsed.shoppingDone : [],
         favorites: Array.isArray(parsed.favorites) ? parsed.favorites : [],
         recentIds: Array.isArray(parsed.recentIds) ? parsed.recentIds : []
       };
@@ -175,6 +179,8 @@
         saveState();
         if (activeTab === "diary") renderDiary();
         if (activeTab === "trends") renderTrends();
+        if (activeTab === "meals") renderMeals();
+        if (activeTab === "shopping") renderShopping();
         showToast("Undone");
       });
       el.appendChild(btn);
@@ -232,7 +238,7 @@
   }
 
   function getAllBaseFoods() {
-    const builtin = (window.BUILTIN_FOODS || []).map(f => ({ ...f, custom: false, isRecipe: false }));
+    const builtin = [...(window.BUILTIN_FOODS || []), ...(window.STORE_FOODS || [])].map(f => ({ ...f, custom: false, isRecipe: false }));
     const custom = state.customFoods.map(f => ({ ...f, custom: true, isRecipe: false }));
     return [...custom, ...builtin];
   }
@@ -393,6 +399,7 @@
     }
     if (activeTab === "diary") renderDiary();
     if (activeTab === "trends") renderTrends();
+    if (activeTab === "meals") renderMeals();
   }
 
   function noteActivity() {
@@ -440,6 +447,7 @@
     if (activeTab === "diary") renderDiary();
     if (activeTab === "trends") renderTrends();
     if (activeTab === "targets" && before) renderTargetsView();
+    if (activeTab === "meals") renderMeals();
     if (before) {
       showToast(`New targets from Coach: ${fmtInt(state.targets.cal)} kcal, ${fmtInt(state.targets.pro)}g protein`, () => {
         state.targets = before;
@@ -449,7 +457,8 @@
   }
 
   // ==================== NAVIGATION ====================
-  const VALID_TABS = ["diary", "foods", "recipes", "trends", "targets"];
+  const VALID_TABS = ["diary", "foods", "meals", "shopping", "recipes", "trends", "targets"];
+  const MEAL_TABS = ["meals", "shopping", "recipes"]; // share one button in the menu
 
   function switchTab(tab, updateHash = true) {
     if (!VALID_TABS.includes(tab)) tab = "diary";
@@ -458,14 +467,16 @@
       history.replaceState(null, "", `#${tab}`);
     }
     document.querySelectorAll(".nav-tab").forEach(btn => {
-      btn.classList.toggle("active", btn.dataset.tab === tab);
+      btn.classList.toggle("active", btn.dataset.tab === tab || (btn.dataset.tab === "meals" && MEAL_TABS.includes(tab)));
     });
     document.querySelectorAll(".view").forEach(sec => {
       sec.classList.toggle("active", sec.id === `view-${tab}`);
     });
     if (tab === "diary") renderDiary();
     if (tab === "foods") renderFoodsTable();
-    if (tab === "recipes") renderRecipes();
+    if (tab === "meals") renderMeals();
+    if (tab === "shopping") renderShopping();
+    if (tab === "recipes") { renderRecipes(); renderShoppingCount(); }
     if (tab === "trends") renderTrends();
     if (tab === "targets") renderTargetsView();
   }
@@ -1471,6 +1482,194 @@
     showToast(`Saved recipe "${name}"`);
   }
 
+  // ==================== MEAL IDEAS & SHOPPING LIST ====================
+  const SLOT_SHARE = { breakfast: 0.25, lunch: 0.3, dinner: 0.35, snacks: 0.1 };
+  let ideaSlot = null;   // null = pick from the time of day
+  let ideaStore = "all";
+
+  function mealItems(meal) {
+    return meal.items.map(([id, grams]) => {
+      // Built-in values only, so a meal can't change because of something else in the library
+      const food = [...window.STORE_FOODS, ...window.BUILTIN_FOODS].find(f => f.id === id);
+      return { food, grams, name: MEAL_IDEAS.plain[id] || food.name.replace(/ \((Trader Joe's|Sam's Club)\)$/, ""), ...computeNutrition(food, grams) };
+    });
+  }
+
+  function leftToday() {
+    const eaten = sumEntries(getDayEntries(currentDate));
+    return { cal: state.targets.cal - eaten.cal, pro: state.targets.pro - eaten.pro };
+  }
+
+  // A fair share of what's left for this meal, given the meals not logged yet
+  function slotTarget(slot, left) {
+    const order = MEALS.map(m => m.id);
+    const used = new Set(getDayEntries(currentDate).map(e => e.meal));
+    const open = order.filter(m => m === slot || (!used.has(m) && order.indexOf(m) > order.indexOf(slot)));
+    const share = SLOT_SHARE[slot] / open.reduce((s, m) => s + SLOT_SHARE[m], 0);
+    return { cal: Math.max(0, left.cal * share), pro: Math.max(0, left.pro * share) };
+  }
+
+  function rankedMeals(slot, store) {
+    const left = leftToday(), goal = slotTarget(slot, left);
+    return MEAL_IDEAS.meals
+      .filter(m => m.slots.includes(slot) && (store === "all" || m.store === store))
+      .map(meal => {
+        const totals = sumEntries(mealItems(meal));
+        const over = totals.cal - left.cal;
+        const miss = Math.abs(totals.cal - goal.cal) / Math.max(goal.cal, 100) +
+          Math.max(0, goal.pro - totals.pro) / Math.max(goal.pro, 10);
+        return { meal, totals, over, miss };
+      })
+      .sort((a, b) => (a.over > 25) - (b.over > 25) || (a.over > 25 ? a.over - b.over : a.miss - b.miss));
+  }
+
+  function renderMeals() {
+    const slot = ideaSlot || mealForNow();
+    const label = MEALS.find(m => m.id === slot).label;
+    const left = leftToday(), goal = slotTarget(slot, left);
+    const day = formatDateHeading(currentDate);
+    document.getElementById("meals-left").innerHTML = left.cal > 0
+      ? `<strong>${fmtInt(left.cal)} calories and ${fmtInt(Math.max(0, left.pro))} g protein left</strong> <span class="muted">${esc(day)}</span>
+         <div class="muted text-sm">A good size for ${label.toLowerCase()} is about ${fmtInt(goal.cal)} calories and ${fmtInt(goal.pro)} g protein. ${goal.cal > 750 ? "That's more than one of these meals, so add a snack or weigh out a bigger portion." : "The closest matches come first."}</div>`
+      : `<strong>You've reached your calorie target</strong> <span class="muted">${esc(day)}</span>
+         <div class="muted text-sm">The smallest meals come first, in case you're still hungry.</div>`;
+    const press = (box, attr, value) => document.querySelectorAll(`#${box} .seg-btn`).forEach(b => {
+      b.classList.toggle("active", b.dataset[attr] === value);
+      b.setAttribute("aria-pressed", String(b.dataset[attr] === value));
+    });
+    press("meals-slot", "slot", slot);
+    press("meals-store", "store", ideaStore);
+
+    document.getElementById("meals-grid").innerHTML = rankedMeals(slot, ideaStore).map(({ meal, totals, over }) => {
+      const planned = state.mealPlan[meal.id] || 0;
+      const items = mealItems(meal).map(i => {
+        const name = i.food.url
+          ? `<a href="${esc(i.food.url)}" target="_blank" rel="noopener">${esc(i.name)}</a>` : esc(i.name);
+        return `<li><span>${name}</span><span class="muted">${fmtInt(i.grams)} g</span></li>`;
+      }).join("");
+      return `
+        <article class="card meal-idea">
+          <div class="card-header-row">
+            <h2>${esc(meal.name)}</h2>
+            <span class="badge badge-neutral">${esc(MEAL_IDEAS.stores[meal.store])}</span>
+          </div>
+          <div class="recipe-macro-strip">
+            <div><span>Calories</span><strong>${fmtInt(totals.cal)}</strong></div>
+            <div><span>Protein</span><strong>${fmtInt(totals.pro)}g</strong></div>
+            <div><span>Carbs</span><strong>${fmtInt(totals.carb)}g</strong></div>
+            <div><span>Fat</span><strong>${fmtInt(totals.fat)}g</strong></div>
+          </div>
+          ${over > 25 ? `<p class="meal-flag">${fmtInt(over)} calories more than you have left</p>` : ""}
+          ${totals.sodium > 900 ? `<p class="meal-flag">High in sodium: ${fmtInt(totals.sodium)} mg</p>` : ""}
+          <ul class="meal-items">${items}</ul>
+          <p class="muted text-sm">${esc(meal.how)}</p>
+          <div class="meal-actions">
+            <button class="btn btn-primary btn-sm" data-meal-log="${meal.id}">Log to ${label}</button>
+            <button class="btn btn-outline btn-sm" data-meal-plan="${meal.id}">${planned ? `On list ×${planned}. Add again` : "Add to shopping list"}</button>
+          </div>
+        </article>`;
+    }).join("");
+    renderShoppingCount();
+  }
+
+  function logMealIdea(id) {
+    const meal = MEAL_IDEAS.meals.find(m => m.id === id);
+    const slot = ideaSlot || mealForNow(), date = currentDate;
+    const entries = mealItems(meal).map(i => ({
+      id: uid("ent"), meal: slot, foodId: i.food.id, name: i.food.name, isRecipe: false, isQuick: false,
+      amount: i.grams, unitLabel: "g", grams: i.grams,
+      cal: i.cal, pro: i.pro, carb: i.carb, fat: i.fat, fiber: i.fiber, sodium: i.sodium, sugar: i.sugar
+    }));
+    state.diary[date] = [...(state.diary[date] || []), ...entries];
+    saveState();
+    switchTab("diary");
+    showToast(`Logged ${meal.name}`, () => {
+      const ids = new Set(entries.map(e => e.id));
+      state.diary[date] = (state.diary[date] || []).filter(e => !ids.has(e.id));
+    });
+  }
+
+  function changePlan(id, delta) {
+    const meal = MEAL_IDEAS.meals.find(m => m.id === id);
+    const count = Math.max(0, Math.min(21, (state.mealPlan[id] || 0) + delta));
+    if (count) state.mealPlan[id] = count;
+    else delete state.mealPlan[id];
+    // Needing more of something already ticked off puts it back on the list
+    if (delta > 0) {
+      const keys = new Set(meal.items.map(([food]) => `${meal.store}:${food}`));
+      state.shoppingDone = state.shoppingDone.filter(k => !keys.has(k));
+    }
+    saveState();
+  }
+
+  function shoppingItems() {
+    const items = new Map();
+    for (const meal of MEAL_IDEAS.meals) {
+      const count = state.mealPlan[meal.id] || 0;
+      if (!count) continue;
+      for (const i of mealItems(meal)) {
+        const key = `${meal.store}:${i.food.id}`;
+        const item = items.get(key) || { key, store: meal.store, name: i.name, food: i.food, grams: 0 };
+        item.grams += i.grams * count;
+        items.set(key, item);
+      }
+    }
+    // Store products first, then basics
+    return [...items.values()].sort((a, b) => !a.food.pack - !b.food.pack || a.name.localeCompare(b.name));
+  }
+
+  function shoppingAmount(item) {
+    const piece = MEAL_IDEAS.pieces[item.food.id];
+    if (piece) {
+      const n = Math.ceil(item.grams / piece[1] - 0.01);
+      return `${n} ${piece[0]}${n === 1 ? "" : "s"}`;
+    }
+    const oz = item.grams / OZ_TO_G;
+    const weight = `${fmtInt(item.grams)} g (${oz >= 16 ? `${fmt1(oz / 16)} lb` : `${fmt1(oz)} oz`})`;
+    if (!item.food.pack) return weight;
+    const packs = Math.ceil(item.grams / item.food.pack - 0.01);
+    return `${packs} package${packs === 1 ? "" : "s"}, uses ${weight}`;
+  }
+
+  function renderShoppingCount() {
+    const n = shoppingItems().filter(i => !state.shoppingDone.includes(i.key)).length;
+    document.querySelectorAll("[data-shopping-count]").forEach(el => { el.textContent = n ? ` (${n})` : ""; });
+  }
+
+  function renderShopping() {
+    const items = shoppingItems();
+    const planned = MEAL_IDEAS.meals.filter(m => state.mealPlan[m.id]);
+    renderShoppingCount();
+    document.getElementById("shopping-empty").classList.toggle("hidden", planned.length > 0);
+    document.getElementById("shopping-body").classList.toggle("hidden", !planned.length);
+    document.getElementById("shopping-meals").innerHTML = planned.map(m => `
+      <li>
+        <span>${esc(m.name)} <span class="muted text-sm">${esc(MEAL_IDEAS.stores[m.store])}</span></span>
+        <span class="stepper">
+          <button class="btn btn-outline btn-icon" data-plan-less="${m.id}" aria-label="One fewer ${esc(m.name)}">−</button>
+          <strong>${state.mealPlan[m.id]}</strong>
+          <button class="btn btn-outline btn-icon" data-plan-more="${m.id}" aria-label="One more ${esc(m.name)}">+</button>
+        </span>
+      </li>`).join("");
+    document.getElementById("shopping-stores").innerHTML = Object.entries(MEAL_IDEAS.stores).map(([store, name]) => {
+      const mine = items.filter(i => i.store === store);
+      if (!mine.length) return "";
+      return `<div class="card"><h2>${esc(name)}</h2><ul class="shopping-list">${mine.map(i => `
+        <li><label>
+          <input type="checkbox" data-shopping-key="${esc(i.key)}" ${state.shoppingDone.includes(i.key) ? "checked" : ""} />
+          <span><strong>${esc(i.name)}</strong><span class="muted text-sm">${esc(shoppingAmount(i))}</span></span>
+        </label></li>`).join("")}</ul></div>`;
+    }).join("");
+  }
+
+  function shoppingText() {
+    const items = shoppingItems().filter(i => !state.shoppingDone.includes(i.key));
+    return Object.entries(MEAL_IDEAS.stores).map(([store, name]) => {
+      const mine = items.filter(i => i.store === store);
+      return mine.length ? `${name}\n${mine.map(i => `- ${i.name}: ${shoppingAmount(i)}`).join("\n")}` : "";
+    }).filter(Boolean).join("\n\n");
+  }
+
   // ==================== TRENDS & SVG CHARTS ====================
   function renderTrends() {
     const days = [];
@@ -2409,6 +2608,55 @@
       };
       saveState();
       showToast("Daily targets saved");
+    });
+
+    // Meal ideas and shopping list
+    document.querySelectorAll("[data-go]").forEach(btn => btn.addEventListener("click", () => switchTab(btn.dataset.go)));
+    document.getElementById("meals-slot").addEventListener("click", e => {
+      const btn = e.target.closest("[data-slot]");
+      if (btn) { ideaSlot = btn.dataset.slot; renderMeals(); }
+    });
+    document.getElementById("meals-store").addEventListener("click", e => {
+      const btn = e.target.closest("[data-store]");
+      if (btn) { ideaStore = btn.dataset.store; renderMeals(); }
+    });
+    document.getElementById("meals-grid").addEventListener("click", e => {
+      const log = e.target.closest("[data-meal-log]"), plan = e.target.closest("[data-meal-plan]");
+      if (log) logMealIdea(log.dataset.mealLog);
+      if (plan) {
+        changePlan(plan.dataset.mealPlan, 1);
+        renderMeals();
+        document.querySelector(`[data-meal-plan="${plan.dataset.mealPlan}"]`)?.focus({ preventScroll: true });
+        showToast("Added to your shopping list");
+      }
+    });
+    document.getElementById("shopping-meals").addEventListener("click", e => {
+      const less = e.target.closest("[data-plan-less]"), more = e.target.closest("[data-plan-more]");
+      if (!less && !more) return;
+      changePlan(less ? less.dataset.planLess : more.dataset.planMore, less ? -1 : 1);
+      renderShopping();
+    });
+    document.getElementById("shopping-stores").addEventListener("change", e => {
+      const key = e.target.dataset.shoppingKey;
+      if (!key) return;
+      state.shoppingDone = state.shoppingDone.filter(k => k !== key);
+      if (e.target.checked) state.shoppingDone.push(key);
+      saveState();
+      renderShoppingCount();
+    });
+    document.getElementById("btn-shopping-copy").addEventListener("click", async () => {
+      const text = shoppingText();
+      if (!text) return showToast("Everything is ticked off");
+      try { await navigator.clipboard.writeText(text); showToast("Shopping list copied"); }
+      catch { showToast("Couldn't copy the list in this browser"); }
+    });
+    document.getElementById("btn-shopping-clear").addEventListener("click", () => {
+      const before = { mealPlan: state.mealPlan, shoppingDone: state.shoppingDone };
+      state.mealPlan = {};
+      state.shoppingDone = [];
+      saveState();
+      renderShopping();
+      showToast("Shopping list cleared", () => Object.assign(state, before));
     });
 
     // Data backup actions

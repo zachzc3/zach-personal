@@ -147,14 +147,14 @@
         <summary>Set up a daily iPhone Shortcut</summary>
         <p class="small">This works if your Garmin, VeSync, Arboleaf and iHealth apps save to Apple Health. Turn that on in each app first. In the Shortcuts app, make a new shortcut with these steps:</p>
         <ol>
-          <li><strong>Find Health Samples:</strong> Steps, where Start Date is yesterday and Source is Garmin Connect. Then <strong>Calculate Statistics:</strong> Sum. The Source filter stops your phone and watch being counted twice.</li>
+          <li><strong>Find Health Samples:</strong> Steps, where Start Date is yesterday and Source is Connect (that is how Apple Health lists Garmin). Then <strong>Calculate Statistics:</strong> Sum. The Source filter stops your phone and watch being counted twice.</li>
           <li><strong>Find Health Samples:</strong> Weight, where Start Date is today, sorted oldest first, limit 1.</li>
           <li>Do the same for <strong>Waist Circumference</strong>, <strong>Systolic</strong> and <strong>Diastolic Blood Pressure</strong>, and <strong>Heart Rate</strong> from iHealth, where your phone offers them. Sort these newest first, limit 1. Leave out any you don't use.</li>
           <li><strong>Text:</strong> use the template below. Replace each word in capitals with the matching result, and format both dates as yyyy-MM-dd.</li>
           <li><strong>Copy to Clipboard</strong>, then <strong>Open URL</strong> with this page's address.</li>
         </ol>
         <pre id="template">Date,Steps,Weight (lb),Waist (in),Systolic,Diastolic,Pulse
-YESTERDAY,STEPS
+YESTERDAY,"STEPS",,,,,
 TODAY,,WEIGHT,WAIST,SYSTOLIC,DIASTOLIC,PULSE</pre>
         <button type="button" class="btn" id="btn-copy-template">Copy template</button>
         <p class="small">Run it each morning, then tap Paste from Shortcut. Use one browser for Coach, MacroScale and SETLOG, such as Safari. Icons on an iPhone home screen can keep their data separate.</p>

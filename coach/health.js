@@ -119,8 +119,10 @@ window.MacroCoach = (() => {
     const at = (r, i) => (i < 0 ? null : r[i]);
     for (const r of rows) {
       while (r.length > head.length && !r.at(-1).trim()) r.pop();
-      // A stray comma, as in 10,433 without quotes, would shift every column after it
+      // A stray comma, as in 1,234 without quotes, would shift every column after it
       if (r.length > head.length) { skipped++; continue; }
+      // The same comma in a short row: 1,234 would read as 1 step and 234 in the next column
+      if (r.length < head.length && c.steps >= 0 && /^\s*\d{1,3}\s*$/.test(r[c.steps] ?? "") && /^\s*\d{3}\s*$/.test(r[c.steps + 1] ?? "")) { skipped++; continue; }
       const when = parseWhen(c.time < 0 ? r[c.when] : `${String(r[c.when]).trim()} ${at(r, c.time) ?? ""}`);
       const kg = c.kg < 0 ? null : toKg(r[c.kg], head[c.kg]);
       const steps = numberIn(at(r, c.steps), 0, 200000);

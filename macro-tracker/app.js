@@ -44,7 +44,10 @@
       customFoods: [],  // [ Food ]
       recipes: [],      // [ Recipe ]
       favorites: [],    // [ foodOrRecipeId ]
-      recentIds: []     // [ foodOrRecipeId ]
+      recentIds: [],    // [ foodOrRecipeId ]
+      lastBackupAt: null,    // ms timestamp of the last JSON export
+      lastBackupHash: null,  // what the data looked like then
+      backupSnoozeUntil: 0
     };
   }
 
@@ -559,6 +562,7 @@
     // Welcome banner if completely empty across all days
     const hasAnyEntries = Object.values(state.diary).some(arr => arr && arr.length > 0);
     document.getElementById("welcome-banner").classList.toggle("hidden", hasAnyEntries || state.welcomeDismissed);
+    renderBackupBanner();
   }
 
   function updateMacroBar(key, val, target, unit) {
@@ -985,6 +989,8 @@
     const existing = foodId ? state.customFoods.find(f => f.id === foodId) : null;
     document.getElementById("custom-food-title").textContent = existing ? "Edit Custom Food" : "Create Custom Food";
     document.getElementById("cf-id").value = existing ? existing.id : "";
+    document.getElementById("cf-barcode").value = (existing && existing.barcode) || "";
+    clearScanMarks();
     document.getElementById("cf-name").value = existing ? existing.name : "";
     document.getElementById("cf-category").value = existing ? existing.category : "Packaged & Custom";
 
@@ -1037,10 +1043,182 @@
     const fat = (parseFloat(document.getElementById("cf-fat").value) || 0) * f;
     document.getElementById("cf-norm-preview-text").textContent =
       `Per 100g: ${r0(cal)} kcal · ${fmt1(pro)}g P · ${fmt1(carb)}g C · ${fmt1(fat)}g F`;
+
+    const fit = scannedForm ? formCalorieFit() : { ok: true };
+    const warn = document.getElementById("cf-cal-warning");
+    warn.classList.toggle("hidden", fit.ok);
+    if (!fit.ok) {
+      warn.textContent = `Look again: these macros add up to about ${fit.expected} kcal, not ${document.getElementById("cf-cal").value}. One of the numbers may be misread.`;
+    }
+  }
+
+  // ==================== SCANNING ====================
+  const SCAN_FIELDS = { cal: "Calories", pro: "Protein", carb: "Carbs", fat: "Fat", fiber: "Fiber", sodium: "Sodium", sugar: "Sugars" };
+  let scannedForm = false;    // the custom food form was filled in by a scan
+  let scanFrom = "foods";     // "log" | "foods" | "form": where the scan was started
+  let scanMeal = null;        // meal to return to after saving, when started from Log Food
+  let stopCamera = null;
+  let scanJob = 0;            // bumped to ignore results that arrive after closing
+
+  function formNumber(id) {
+    const v = document.getElementById(id).value;
+    return v === "" ? null : Number(v);
+  }
+
+  function formCalorieFit() {
+    const v = {};
+    Object.keys(SCAN_FIELDS).forEach(k => { v[k] = formNumber(`cf-${k}`); });
+    return MacroScan.caloriesFit(v);
+  }
+
+  function clearScanMarks() {
+    scannedForm = false;
+    document.querySelectorAll("#custom-food-form .check-me").forEach(el => el.classList.remove("check-me"));
+    document.getElementById("cf-scan-note").classList.add("hidden");
+  }
+
+  function setScanNote(text, isWarning = false) {
+    const el = document.getElementById("cf-scan-note");
+    el.textContent = text;
+    el.classList.remove("hidden");
+    el.classList.toggle("warn", isWarning);
+  }
+
+  function setScanStatus(text, isWarning = false) {
+    const el = document.getElementById("scan-status");
+    el.textContent = text;
+    el.classList.toggle("warn", isWarning);
+  }
+
+  function endCamera() {
+    if (stopCamera) stopCamera();
+    stopCamera = null;
+  }
+
+  function openScanModal(from, meal = null) {
+    scanFrom = from;
+    scanMeal = meal;
+    if (from === "log") closeModal("modal-log-food");
+    document.getElementById("scan-code").value = "";
+    document.getElementById("scan-view").classList.remove("hidden");
+    setScanStatus("Point the camera at the barcode.");
+    openModal("modal-scan");
+    endCamera();
+    stopCamera = MacroScan.startCamera(document.getElementById("scan-video"), handleBarcode, msg => {
+      document.getElementById("scan-view").classList.add("hidden");
+      setScanStatus(msg, true);
+    });
+  }
+
+  // Leaves the scan window with the custom food form open underneath
+  function showFormAfterScan() {
+    const from = scanFrom, meal = scanMeal;
+    if (from !== "form") openCustomFoodModal();
+    closeModal("modal-scan");
+    scanFrom = from;
+    scanMeal = meal;
+  }
+
+  async function handleBarcode(code) {
+    endCamera();
+    document.getElementById("scan-view").classList.add("hidden");
+    const saved = state.customFoods.find(f => f.barcode === code);
+    if (saved && scanFrom !== "form") {
+      const meal = scanMeal || mealForNow();
+      closeModal("modal-scan");
+      openLogFoodModal(meal, saved.id);
+      return;
+    }
+    const job = ++scanJob;
+    setScanStatus(`Looking up ${code}…`);
+    let food;
+    try {
+      food = await MacroScan.lookupBarcode(code);
+    } catch (e) {
+      if (job === scanJob) setScanStatus(e.message, true);
+      return;
+    }
+    if (job !== scanJob) return;
+    showFormAfterScan();
+    document.getElementById("cf-barcode").value = code;
+    if (!food || Object.values(food.values).every(v => v == null)) {
+      if (food && food.name && !document.getElementById("cf-name").value) document.getElementById("cf-name").value = food.name;
+      setScanNote("No nutrition listed for this barcode. Take a photo of the label, or type the numbers in. Next time, the barcode will find it.", true);
+      return;
+    }
+    fillFromScan(food, [], "From Open Food Facts, which anyone can edit. Check these against the package.");
+  }
+
+  function fillFromScan(food, unsure, intro) {
+    const set = (id, v) => { document.getElementById(id).value = v == null ? "" : numStr(v); };
+    document.querySelectorAll("#custom-food-form .check-me").forEach(el => el.classList.remove("check-me"));
+    const nameEl = document.getElementById("cf-name");
+    if (food.name && !nameEl.value.trim()) nameEl.value = food.name;
+    set("cf-serving-grams", food.servingGrams);
+    document.getElementById("cf-serving-label").value = food.servingLabel || "";
+    if (!food.servingGrams || food.servingUnsure) document.getElementById("cf-serving-grams").classList.add("check-me");
+
+    const missing = [];
+    Object.entries(SCAN_FIELDS).forEach(([k, label]) => {
+      set(`cf-${k}`, food.values[k]);
+      if (food.values[k] == null) missing.push(label.toLowerCase());
+      if (food.values[k] == null || unsure.includes(k)) document.getElementById(`cf-${k}`).classList.add("check-me");
+    });
+    if (!food.servingGrams) missing.unshift("serving weight");
+
+    const notes = [intro];
+    if (missing.length) notes.push(`Not found: ${missing.join(", ")}.`);
+    if (unsure.length || food.servingUnsure) notes.push("Double-check the highlighted boxes.");
+    if (food.isLiquid) notes.push("The label is in ml, so 1 ml is counted as 1 g.");
+    setScanNote(notes.join(" "), missing.length > 0 || unsure.length > 0);
+    scannedForm = true;
+    updateCustomFoodPreview();
+    if (!nameEl.value.trim()) nameEl.focus();
+  }
+
+  async function handleLabelPhoto(input) {
+    const file = input.files && input.files[0];
+    input.value = "";
+    if (!file) return;
+    if (input.id === "scan-label-photo") showFormAfterScan();
+    const job = ++scanJob;
+    setScanNote("Getting the reader ready…");
+    try {
+      const res = await MacroScan.readLabel(file, msg => { if (job === scanJob) setScanNote(msg); });
+      if (job !== scanJob) return;
+      const found = Object.values(res.values).filter(v => v != null).length;
+      if (found < 3) {
+        setScanNote("Could not read that label. Try again with the Nutrition Facts panel filling the photo, flat and in good light.", true);
+        return;
+      }
+      fillFromScan(res, res.unsure, "Read from your photo. Check these against the label.");
+    } catch (e) {
+      if (job === scanJob) setScanNote(e.message || "Could not read that photo.", true);
+    }
+  }
+
+  async function handleBarcodePhoto(input) {
+    const file = input.files && input.files[0];
+    input.value = "";
+    if (!file) return;
+    endCamera();
+    document.getElementById("scan-view").classList.add("hidden");
+    const job = ++scanJob;
+    setScanStatus("Reading the barcode…");
+    try {
+      const code = await MacroScan.barcodeFromPhoto(file);
+      if (job !== scanJob) return;
+      if (code) handleBarcode(code);
+      else setScanStatus("No barcode found in that photo. Get closer, or type the number.", true);
+    } catch (e) {
+      if (job === scanJob) setScanStatus(e.message, true);
+    }
   }
 
   function submitCustomFood(e) {
     e.preventDefault();
+    const fit = scannedForm ? formCalorieFit() : { ok: true };
+    if (!fit.ok && !confirm(`These macros add up to about ${fit.expected} kcal, which doesn't match the calories. Save anyway?`)) return;
     const id = document.getElementById("cf-id").value || uid("cf");
     const name = document.getElementById("cf-name").value.trim();
     const category = document.getElementById("cf-category").value;
@@ -1063,13 +1241,18 @@
       servings: sLabel ? [{ label: sLabel, grams: sg }] : (sg !== 100 ? [{ label: "1 label serving", grams: sg }] : [])
     };
 
+    const barcode = document.getElementById("cf-barcode").value;
+    if (barcode) food.barcode = barcode;
+
     const idx = state.customFoods.findIndex(x => x.id === id);
     if (idx >= 0) state.customFoods[idx] = food;
     else state.customFoods.push(food);
 
     saveState();
+    const backToMeal = scanFrom === "log" ? scanMeal : null;
     closeModal("modal-custom-food");
     renderFoodsTable();
+    if (backToMeal) openLogFoodModal(backToMeal, id);
     showToast(`Saved "${name}" to Food Library`);
   }
 
@@ -1450,6 +1633,8 @@
     document.getElementById("target-sodium").value = r0(t.sodium);
     document.getElementById("target-sugar").value = r0(t.sugar);
 
+    document.getElementById("last-backup-text").textContent = lastBackupText();
+
     updateTdeePreview();
     updateManualCalCheck();
   }
@@ -1543,10 +1728,46 @@
   }
 
   // ==================== DATA MANAGEMENT ====================
+  const DAY_MS = 24 * 60 * 60 * 1000;
+
+  function dataHash() {
+    const text = JSON.stringify([state.diary, state.weights, state.customFoods, state.recipes, state.targets]);
+    let h = 5381;
+    for (let i = 0; i < text.length; i++) h = ((h * 33) ^ text.charCodeAt(i)) >>> 0;
+    return `${text.length}-${h}`;
+  }
+
+  function lastBackupText() {
+    if (!state.lastBackupAt) return "Last backup: never";
+    const when = new Date(state.lastBackupAt).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+    return `Last backup: ${when}${dataHash() === state.lastBackupHash ? " (up to date)" : " (changes since then)"}`;
+  }
+
+  // First reminder after 3 logged days, then weekly, and only if something changed
+  function renderBackupBanner() {
+    const now = Date.now();
+    const daysLogged = Object.values(state.diary).filter(list => list && list.length).length;
+    const age = state.lastBackupAt ? Math.floor((now - state.lastBackupAt) / DAY_MS) : null;
+    const due = age == null ? daysLogged >= 3 : age >= 7;
+    const show = due && now >= (state.backupSnoozeUntil || 0) && dataHash() !== state.lastBackupHash;
+    document.getElementById("backup-banner").classList.toggle("hidden", !show);
+    if (show) {
+      document.getElementById("backup-banner-text").textContent = age == null
+        ? `You have ${daysLogged} days logged, and they exist only in this browser.`
+        : `Your last backup was ${age} days ago, and your data has changed since.`;
+    }
+  }
+
   function exportJsonBackup() {
+    state.lastBackupAt = Date.now();
+    state.lastBackupHash = dataHash();
+    state.backupSnoozeUntil = 0;
+    saveState();
     const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
     downloadBlob(blob, `macroscale-backup-${toDateKey(new Date())}.json`);
-    showToast("Exported JSON backup");
+    showToast("Backup file downloaded");
+    renderBackupBanner();
+    document.getElementById("last-backup-text").textContent = lastBackupText();
   }
 
   function importJsonBackup(file) {
@@ -1651,10 +1872,16 @@
 
   function closeModal(id) {
     document.getElementById(id).classList.add("hidden");
+    if (id === "modal-scan" || id === "modal-custom-food") {
+      endCamera();
+      scanJob++;
+      scanFrom = "foods";
+      scanMeal = null;
+    }
   }
 
   function closeAllModals() {
-    document.querySelectorAll(".modal-backdrop").forEach(m => m.classList.add("hidden"));
+    document.querySelectorAll(".modal-backdrop").forEach(m => closeModal(m.id));
   }
 
   // ==================== EVENT LISTENERS ====================
@@ -1703,7 +1930,7 @@
     });
     document.querySelectorAll(".modal-backdrop").forEach(backdrop => {
       backdrop.addEventListener("click", e => {
-        if (e.target === backdrop) backdrop.classList.add("hidden");
+        if (e.target === backdrop) closeModal(backdrop.id);
       });
     });
 
@@ -1935,10 +2162,25 @@
     });
 
     // Custom Food form live preview & submit
-    ["cf-serving-grams", "cf-cal", "cf-pro", "cf-carb", "cf-fat"].forEach(id => {
+    ["cf-serving-grams", "cf-cal", "cf-pro", "cf-carb", "cf-fat", "cf-fiber"].forEach(id => {
       document.getElementById(id).addEventListener("input", updateCustomFoodPreview);
     });
     document.getElementById("custom-food-form").addEventListener("submit", submitCustomFood);
+
+    // Scanning
+    document.getElementById("btn-foods-scan").addEventListener("click", () => openScanModal("foods"));
+    document.getElementById("btn-cf-scan").addEventListener("click", () => openScanModal("form", scanMeal));
+    document.getElementById("btn-log-scan").addEventListener("click", () => openScanModal("log", logModalState.meal));
+    document.getElementById("cf-label-photo").addEventListener("change", e => handleLabelPhoto(e.target));
+    document.getElementById("scan-label-photo").addEventListener("change", e => handleLabelPhoto(e.target));
+    document.getElementById("scan-barcode-photo").addEventListener("change", e => handleBarcodePhoto(e.target));
+    document.getElementById("scan-code-form").addEventListener("submit", e => {
+      e.preventDefault();
+      const code = MacroScan.normalizeBarcode(document.getElementById("scan-code").value);
+      if (code) handleBarcode(code);
+      else setScanStatus("That number doesn't check out. Type all the digits under the barcode.", true);
+    });
+    document.getElementById("custom-food-form").addEventListener("input", e => e.target.classList.remove("check-me"));
 
     // Recipes View & Builder controls
     document.getElementById("btn-new-recipe").addEventListener("click", () => openRecipeModal());
@@ -2126,6 +2368,12 @@
     });
 
     // Data backup actions
+    document.getElementById("btn-backup-now").addEventListener("click", exportJsonBackup);
+    document.getElementById("btn-backup-later").addEventListener("click", () => {
+      state.backupSnoozeUntil = Date.now() + 3 * DAY_MS;
+      saveState();
+      renderBackupBanner();
+    });
     document.getElementById("btn-export-json").addEventListener("click", exportJsonBackup);
     document.getElementById("input-import-json").addEventListener("change", e => {
       const file = e.target.files && e.target.files[0];

@@ -50,6 +50,17 @@
     <main class="main-content">
       <!-- ==================== DIARY VIEW ==================== -->
       <section id="view-diary" class="view active">
+        <div id="backup-banner" class="backup-banner hidden">
+          <div>
+            <strong>Time to back up your diary</strong>
+            <div class="muted text-sm" id="backup-banner-text"></div>
+          </div>
+          <div class="welcome-actions">
+            <button class="btn btn-primary btn-sm" id="btn-backup-now">Back up now</button>
+            <button class="btn btn-ghost btn-sm" id="btn-backup-later">Remind me later</button>
+          </div>
+        </div>
+
         <!-- Date & Biometrics Strip -->
         <div class="diary-toolbar">
           <div class="date-controls">
@@ -204,7 +215,10 @@
             <h1>Food Library</h1>
             <p class="muted">USDA whole-food staples plus your custom foods. All nutrition is normalized per 100g for accurate kitchen-scale logging.</p>
           </div>
-          <button class="btn btn-primary" id="btn-new-custom-food">+ Create Custom Food</button>
+          <div class="welcome-actions">
+            <button class="btn btn-outline" id="btn-foods-scan">Scan Package</button>
+            <button class="btn btn-primary" id="btn-new-custom-food">+ Create Custom Food</button>
+          </div>
         </div>
 
         <div class="filter-bar">
@@ -455,7 +469,8 @@
             <hr class="divider" />
 
             <h3>Data &amp; Backup</h3>
-            <p class="muted text-xs mb-sm">All data is stored privately in your browser's local storage. Export backups anytime.</p>
+            <p class="muted text-xs mb-sm">Your diary is stored only in this browser. Export a backup to keep it safe or move it to another device.</p>
+            <p class="text-sm mb-sm" id="last-backup-text"></p>
             <div class="backup-actions">
               <button class="btn btn-outline btn-sm" id="btn-export-json">Export JSON Backup</button>
               <label class="btn btn-outline btn-sm file-btn">
@@ -472,7 +487,7 @@
 
     <footer class="app-footer">
       <div class="app-footer-inner">
-        <span>Built-in foods: <a href="https://fdc.nal.usda.gov/" target="_blank" rel="noopener">USDA FoodData Central</a> per-100g averages. TDEE is a Mifflin-St Jeor estimate. Data stays in your browser.</span>
+        <span>Built-in foods: <a href="https://fdc.nal.usda.gov/" target="_blank" rel="noopener">USDA FoodData Central</a> per-100g averages. Barcode lookups: <a href="https://world.openfoodfacts.org/" target="_blank" rel="noopener">Open Food Facts</a>. TDEE is a Mifflin-St Jeor estimate. Your diary and photos stay on your device.</span>
         <a href="../">← Zach Personal</a>
       </div>
     </footer>
@@ -491,6 +506,7 @@
         <div id="log-search-pane" class="log-search-pane">
           <div class="search-row">
             <input type="search" id="log-search-input" class="input" placeholder="Search foods or recipes (e.g. chicken, rice, egg)..." autocomplete="off" />
+            <button type="button" class="btn btn-outline" id="btn-log-scan" title="Scan a barcode or label">Scan</button>
           </div>
           <div class="filter-pills" id="log-filter-pills">
             <button class="pill active" data-filter="all">All</button>
@@ -651,7 +667,16 @@
       </div>
       <form id="custom-food-form" class="modal-body">
         <input type="hidden" id="cf-id" />
-        <p class="muted text-sm mb-md">Enter values directly from a Nutrition Facts label. We automatically convert it to per-100g so you can weigh any amount on your scale.</p>
+        <input type="hidden" id="cf-barcode" />
+        <div class="scan-actions">
+          <button type="button" class="btn btn-outline" id="btn-cf-scan">Scan barcode</button>
+          <label class="btn btn-outline file-btn">
+            Photo of label
+            <input type="file" id="cf-label-photo" accept="image/*" class="visually-hidden" />
+          </label>
+        </div>
+        <div id="cf-scan-note" class="scan-note hidden" role="status" aria-live="polite"></div>
+        <p class="muted text-sm mb-md">Scan the package, or type the values from its Nutrition Facts label. For a photo, fill the frame with the panel. We automatically convert it to per-100g so you can weigh any amount on your scale.</p>
         <div class="form-grid">
           <div class="field field-full">
             <label for="cf-name">Food Name / Brand</label>
@@ -712,12 +737,45 @@
             <span class="muted text-xs" id="cf-norm-preview-text">Per 100g: —</span>
           </div>
         </div>
+        <div id="cf-cal-warning" class="scan-note warn hidden" role="status"></div>
 
         <div class="modal-footer-inline">
           <button type="button" class="btn btn-ghost" data-close="modal-custom-food">Cancel</button>
           <button type="submit" class="btn btn-primary">Save Food</button>
         </div>
       </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: SCAN ==================== -->
+  <div id="modal-scan" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="scan-title">
+    <div class="modal modal-sm">
+      <div class="modal-header">
+        <h2 id="scan-title">Scan Barcode</h2>
+        <button class="btn btn-icon modal-close" data-close="modal-scan" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="scan-view" id="scan-view">
+          <video id="scan-video" playsinline muted></video>
+          <div class="scan-frame" aria-hidden="true"></div>
+        </div>
+        <div id="scan-status" class="scan-note" role="status" aria-live="polite"></div>
+        <form id="scan-code-form" class="scan-code-row">
+          <input type="text" id="scan-code" class="input" inputmode="numeric" autocomplete="off" placeholder="Barcode number" aria-label="Barcode number" />
+          <button type="submit" class="btn btn-primary">Look up</button>
+        </form>
+        <div class="scan-actions">
+          <label class="btn btn-outline file-btn">
+            Photo of barcode
+            <input type="file" id="scan-barcode-photo" accept="image/*" class="visually-hidden" />
+          </label>
+          <label class="btn btn-outline file-btn">
+            Photo of label
+            <input type="file" id="scan-label-photo" accept="image/*" class="visually-hidden" />
+          </label>
+        </div>
+        <p class="muted text-xs">For a label, fill the photo with the Nutrition Facts panel, flat and in good light. Photos stay on your device. Only the barcode number is sent, to Open Food Facts.</p>
+      </div>
     </div>
   </div>
 
@@ -772,6 +830,7 @@
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
   <script src="data/foods.js"></script>
+  <script src="scan.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

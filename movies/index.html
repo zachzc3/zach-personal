@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Zach’s Movie Ratings</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23c8372d'/><rect x='4' y='6' width='3' height='4' rx='1' fill='%23faf7f2' opacity='.85'/><rect x='4' y='14' width='3' height='4' rx='1' fill='%23faf7f2' opacity='.85'/><rect x='4' y='22' width='3' height='4' rx='1' fill='%23faf7f2' opacity='.85'/><rect x='25' y='6' width='3' height='4' rx='1' fill='%23faf7f2' opacity='.85'/><rect x='25' y='14' width='3' height='4' rx='1' fill='%23faf7f2' opacity='.85'/><rect x='25' y='22' width='3' height='4' rx='1' fill='%23faf7f2' opacity='.85'/><text x='16' y='21.5' font-family='Georgia,serif' font-size='15' font-weight='700' text-anchor='middle' fill='%23faf7f2'>Z</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700;9..144,800&family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="site-header">
+  <div class="wrap header-top">
+    <div class="brand-block">
+      <a class="back-hub" href="../">← Zach Personal</a>
+      <div class="brand-row">
+        <span class="film-badge" aria-hidden="true">MR</span>
+        <div>
+          <h1>Zach’s Movie Ratings</h1>
+          <p class="subtitle">Rewatchability &times; Movie Quality (1–10) &middot; synced with <a href="https://letterboxd.com/LiterallyZach/" target="_blank" rel="noopener">letterboxd.com/LiterallyZach ↗</a></p>
+        </div>
+      </div>
+    </div>
+    <div class="header-actions">
+      <button type="button" class="btn btn-ghost" id="btnAddMovie">+ Rate Film</button>
+      <button type="button" class="btn btn-ghost" id="btnSync">Sync / Export <span class="edit-dot" id="editDot" hidden></span></button>
+      <button type="button" class="btn btn-icon" id="btnTheme" aria-label="Toggle light and dark theme" title="Toggle light / dark mode">◐</button>
+    </div>
+  </div>
+
+  <div class="wrap stats-strip" id="statsStrip" aria-label="Summary metrics"></div>
+
+  <nav class="wrap tabs-bar" aria-label="Views" id="tabsBar">
+    <a class="tab" href="#library" data-tab="library">Ranked Library <span class="tab-pill" id="pillLibrary"></span></a>
+    <a class="tab" href="#missing" data-tab="missing">Missing Ratings <span class="tab-pill pill-warn" id="pillMissing"></span></a>
+    <a class="tab" href="#series" data-tab="series">Series <span class="tab-pill" id="pillSeries"></span></a>
+    <a class="tab" href="#crowd" data-tab="crowd">Me vs. Crowd</a>
+    <a class="tab" href="#matrix" data-tab="matrix">2D Matrix</a>
+    <a class="tab" href="#tiers" data-tab="tiers">1–10 Tiers</a>
+    <a class="tab" href="#top100" data-tab="top100">Top 100 <span class="tab-pill" id="pillTop100"></span></a>
+    <a class="tab" href="#stats" data-tab="stats">Stats</a>
+  </nav>
+</header>
+
+<main class="wrap main-content" id="app" aria-live="polite">
+  <div class="loading-state">Loading film ledger…</div>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap footer-inner">
+    <span id="footerMeta">Built from Zach’s Movie Ratings workbook &amp; Letterboxd profile.</span>
+    <span>Edits save in this browser &middot; use <strong>Sync / Export</strong> to download updated JSON or CSV.</span>
+  </div>
+</footer>
+
+<!-- Film detail & editor modal -->
+<div class="modal-backdrop" id="filmModal" hidden>
+  <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <button type="button" class="modal-close" id="modalClose" aria-label="Close dialog">×</button>
+    <div id="modalBody"></div>
+  </div>
+</div>
+
+<!-- Sync / Import / Export modal -->
+<div class="modal-backdrop" id="syncModal" hidden>
+  <div class="modal-dialog modal-narrow" role="dialog" aria-modal="true" aria-labelledby="syncTitle">
+    <button type="button" class="modal-close" id="syncClose" aria-label="Close dialog">×</button>
+    <div id="syncBody"></div>
+  </div>
+</div>
+
+<!-- Toast notification -->
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+<script src="app.js"></script>
+</body>
+</html>

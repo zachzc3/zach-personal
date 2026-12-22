@@ -12,7 +12,7 @@
 <style>
 /* Same family as the public hub (zachzc3.github.io): element tiles up top, one band per section below. */
 :root{color-scheme:light dark;--bg:light-dark(#ffffff,#101216);--ink:light-dark(#121418,#eef0f4);--mute:light-dark(#5a6070,#a3a9b6);--line:light-dark(#e3e5ea,#262a33);--card:light-dark(#f6f7f9,#181b21);
---rambles:light-dark(#5b4a9e,#a593f0);--family:light-dark(#86602c,#dfb77c);--travel:light-dark(#2f5d9a,#7fa8dc);--money:light-dark(#a3215c,#f08ab4);--fitness:light-dark(#0f7a6c,#3cc7b2);--youtube:light-dark(#c4262e,#f05a5f)}
+--rambles:light-dark(#5b4a9e,#a593f0);--family:light-dark(#86602c,#dfb77c);--travel:light-dark(#2f5d9a,#7fa8dc);--movies:light-dark(#b8322a,#f0655c);--money:light-dark(#a3215c,#f08ab4);--fitness:light-dark(#0f7a6c,#3cc7b2);--youtube:light-dark(#c4262e,#f05a5f)}
 *{box-sizing:border-box;min-width:0}
 html{scroll-padding-top:24px}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
@@ -77,7 +77,7 @@ footer a:hover{color:var(--ink);text-decoration:underline}
   <div class="wrap top">
     <div>
       <h1>Zach Personal</h1>
-      <p class="lede">My own corner: family history, travels, rambles, money, training and the YouTube channel. Tap a tile to open it.</p>
+      <p class="lede">My own corner: family history, travels, movies, rambles, money, training and the YouTube channel. Tap a tile to open it.</p>
     </div>
     <div class="tools">
       <nav class="quick" aria-label="Quick links">
@@ -106,6 +106,7 @@ const U='https://zachzc3.github.io/',G='https://github.com/zachzc3/';
 const CATS=[
  {id:'family',name:'Family history',blurb:'A place for family records and stories.'},
  {id:'travel',name:'Travel',blurb:'Everywhere I’ve been, on maps and a calendar.'},
+ {id:'movies',name:'Movies',blurb:'My personal movie ratings (Rewatchability & Quality) synced with Letterboxd.'},
  {id:'rambles',name:'Rambles',blurb:'My rambles, transcribed and sorted. These open only for me: the Drive files need my Google sign-in and the boards need my Claude sign-in.'},
  {id:'money',name:'Money',blurb:'Planning tools. My real numbers stay on my own devices.'},
  {id:'fitness',name:'Fitness',blurb:'Training at my gym and tracking macros.'},
@@ -114,6 +115,7 @@ const CATS=[
 const SITES=[
  {cat:'family',sym:'Ft',name:'Family Archive',href:'./family-tree/',local:true,tag:'Family tree',d:'Explore generations, places, timelines and original records. Historical edition covering people born before 1870 with recorded deaths before 1940.'},
  {cat:'travel',sym:'Ta',name:'Travel Atlas',repo:'travel-atlas',d:'Everywhere I’ve been since 2002 on world, region and county maps. Press play to replay every trip day by day on the map and a travel calendar, plus a bucket list and road-trip ideas.'},
+ {cat:'movies',sym:'Mr',name:'Movie Ratings',repo:'zach-personal',path:'movies/',local:true,src:'zach-personal/tree/main/movies',extra:[{label:'Missing',href:'movies/#missing',local:true},{label:'Series',href:'movies/#series',local:true},{label:'Me vs. Crowd',href:'movies/#crowd',local:true},{label:'Letterboxd',href:'https://letterboxd.com/LiterallyZach/'}],d:'Every movie I’ve rated on Rewatchability and Movie Quality (1–10), with Letterboxd missing-ratings sync, chronological franchise series charts, Me vs. Letterboxd/IMDb comparisons, a 2D scatter map, 1–10 tiers, and Top 100 classics tracker.'},
  {cat:'rambles',sym:'Rf',name:'Rambles folder',href:'https://drive.google.com/drive/folders/1LY0iEJE8wD9a9mN6hVE5jX4C7AqRdSAj',badge:'Drive',tag:'Google Drive',d:'Everything in one place: the raw transcripts plus the summaries and ideas built from them.'},
  {cat:'rambles',sym:'Rs',name:'Ramble summaries',href:'https://docs.google.com/document/d/15gwAW2fxojzkEbecP-rIa8o6DpjryonBJXxFqq49IAU/edit',badge:'Doc',tag:'Google Doc',d:'A summary of each ramble.'},
  {cat:'rambles',sym:'Ra',name:'Ramble ideas & actions',href:'https://docs.google.com/spreadsheets/d/1_NkhrrcGrlAS3M5OFvWn_Pljr4MvmA17Xd0Ml-LvRkQ/edit',badge:'Sheet',tag:'Google Sheet',d:'The ideas and to-dos pulled out of the rambles, in one sheet.'},

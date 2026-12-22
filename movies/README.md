@@ -1,0 +1,36 @@
+# Zach’s Movie Ratings
+
+Personal movie ranking ledger built around two 1–10 axes—**Rewatchability** and **Movie Quality**—averaged into an overall score and 1–10 tier, synced against [@LiterallyZach on Letterboxd](https://letterboxd.com/LiterallyZach/), compared against **Letterboxd** and **IMDb** community ratings, and charted across chronological movie **Series / Franchises**.
+
+## Features
+
+- **Ranked Library (`#library`)** — Search and filter by tier, genre, or decade; sort by rank, Rewatchability, Quality, Rewatch-vs-Quality gap, or disagreements with Letterboxd and IMDb; toggle between Ledger and Poster Grid views.
+- **Missing Ratings (`#missing`)** — Lists every film logged on [Letterboxd](https://letterboxd.com/LiterallyZach/films/) that still needs Rewatchability and Movie Quality scores (*Not in Sheet* vs *Unrated in Sheet*), plus workbook films not on Letterboxd, with inline 1–10 sliders to rate right away.
+- **Series (`#series` / `#series/<slug>`)** — Chronological premiere-order charts for 80+ franchises (Star Wars, Harry Potter, Middle-earth, MCU, Batman, Toy Story, The Hunger Games, etc.) tracking your Average, Rewatchability, Quality, Letterboxd community (×2), and IMDb over each release.
+- **Me vs. Crowd (`#crowd`)** — Measures how different you are from Letterboxd and IMDb (mean bias, average absolute gap, correlation `r`, agreement bands, scatter plot, biggest hot takes, and split decisions where Letterboxd and IMDb disagree).
+- **2D Matrix (`#matrix`)** — Interactive 1–10 × 1–10 Rewatchability vs. Movie Quality scatter plot with quadrants and top comfort-rewatch / one-time-masterpiece lists.
+- **1–10 Tiers (`#tiers`)** — Mirrors the workbook's `10` through `1` sheets in 0.05-step score bands.
+- **Top 100 Classics (`#top100`)** — Progress tracker across AFI (1998), AFI (2007), The Hollywood Reporter (2014), and IMDb Top lists.
+- **Stats (`#stats`)** — Top 4 Favorites showcase, Me vs. Letterboxd vs. IMDb rating distributions, decades, top directors, genre averages, and runtime stats.
+- **Adding Movies & Updating Live** — Click **+ Rate Film** or rate any missing movie, then open **Sync / Export** to either **Publish Edits to GitHub** in one click (using an optional fine-grained personal access token kept only in your browser's `localStorage`), import fresh Letterboxd `watched.csv` / `ratings.csv` exports, or download updated `data.json` / CSV files.
+
+## Data Sources
+
+- **Personal ratings workbook (`Movie_Ratings.xlsm`)** — Rewatchability, Movie Quality, runtimes, genres, directors, IMDb ratings, and the Top 100 classics tracker (source spreadsheet kept local, not committed).
+- **[Letterboxd — @LiterallyZach](https://letterboxd.com/LiterallyZach/)** — Watched film list (883 films), personal star ratings, Top 4 favorites, recent RSS diary dates, poster artwork, and Letterboxd community aggregate ratings (synced 2026-12-22).
+- **[IMDb Non-Commercial Datasets (`title.ratings.tsv.gz`)](https://developer.imdb.com/non-commercial-datasets/)** — Official IMDb community ratings and vote counts used to fill in Letterboxd-only films and power crowd comparisons.
+- **Canonical Top 100 lists** — [AFI's 100 Years…100 Movies (1998 & 2007)](https://www.afi.com/afis-100-years-100-movies/), [The Hollywood Reporter's 100 Favorite Films (2014)](https://www.hollywoodreporter.com/lists/100-best-films-ever-hollywood-favorites-818512/), and [IMDb Top 250](https://www.imdb.com/chart/top/).
+
+## Rebuilding `data.json`
+
+From `zach-personal/movies/`:
+
+```powershell
+python build/build.py --workbook path\to\Movie_Ratings.xlsm --letterboxd-csv path\to\letterboxd-export\
+```
+
+Preview locally:
+
+```powershell
+python -m http.server 8000
+```

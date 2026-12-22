@@ -1,0 +1,776 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>MacroScale — Precision Calorie &amp; Macro Tracker</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Navigation Bar -->
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="brand">
+          <a href="../" class="back-hub-link" title="Back to Zach Personal" aria-label="Back to Zach Personal">←</a>
+          <div class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="9"></circle>
+              <path d="M12 7v5l3.5 2"></path>
+              <path d="M7.5 16.5A6.5 6.5 0 0 1 12 5.5"></path>
+            </svg>
+          </div>
+          <div>
+            <span class="brand-name">MacroScale</span>
+            <span class="brand-sub">Gram-first nutrition</span>
+          </div>
+        </div>
+
+        <nav class="main-nav" aria-label="Primary navigation">
+          <button class="nav-tab active" data-tab="diary">Diary</button>
+          <button class="nav-tab" data-tab="foods">Foods</button>
+          <button class="nav-tab" data-tab="recipes">Recipes</button>
+          <button class="nav-tab" data-tab="trends">Trends</button>
+          <button class="nav-tab" data-tab="targets">Targets</button>
+        </nav>
+
+        <div class="topbar-actions">
+          <button class="btn btn-primary" id="btn-global-add" title="Log food (shortcut: /)">
+            <span>+ Log Food</span>
+            <kbd>/</kbd>
+          </button>
+          <button class="btn btn-icon" id="btn-theme-toggle" title="Toggle dark/light theme" aria-label="Toggle theme">
+            <span id="theme-icon">☾</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="main-content">
+      <!-- ==================== DIARY VIEW ==================== -->
+      <section id="view-diary" class="view active">
+        <!-- Date & Biometrics Strip -->
+        <div class="diary-toolbar">
+          <div class="date-controls">
+            <button class="btn btn-ghost btn-sm" id="btn-prev-day" title="Previous day" aria-label="Previous day">‹</button>
+            <div class="date-picker-wrap">
+              <span id="date-display" class="date-display">Today</span>
+              <input type="date" id="date-input" class="date-input-native" aria-label="Select date" />
+            </div>
+            <button class="btn btn-ghost btn-sm" id="btn-next-day" title="Next day" aria-label="Next day">›</button>
+            <button class="btn btn-outline btn-sm" id="btn-today">Today</button>
+          </div>
+
+          <div class="diary-toolbar-right">
+            <label class="weight-pill" title="Log today's body weight">
+              <span class="weight-pill-label">Weight</span>
+              <input type="number" id="daily-weight-input" step="0.1" min="0" placeholder="—" aria-label="Daily body weight" />
+              <span id="daily-weight-unit" class="weight-pill-unit">lb</span>
+            </label>
+            <button class="btn btn-outline btn-sm" id="btn-quick-add" title="Quick add calories & macros without creating a food">Quick Entry</button>
+            <button class="btn btn-outline btn-sm" id="btn-copy-prev" title="Copy all entries from the previous day">Copy Yesterday</button>
+          </div>
+        </div>
+
+        <!-- Nutrition Summary Dashboard -->
+        <div class="summary-grid">
+          <!-- Calories Ring Card -->
+          <div class="card summary-calories">
+            <div class="card-header-row">
+              <h2>Energy</h2>
+              <span class="badge badge-neutral" id="cal-status-badge">On track</span>
+            </div>
+            <div class="ring-layout">
+              <div class="ring-container">
+                <svg class="cal-ring" viewBox="0 0 140 140" aria-hidden="true">
+                  <circle class="ring-track" cx="70" cy="70" r="56" />
+                  <circle class="ring-progress" id="cal-ring-progress" cx="70" cy="70" r="56" />
+                </svg>
+                <div class="ring-center">
+                  <div class="ring-value" id="cal-remaining-val">0</div>
+                  <div class="ring-label" id="cal-remaining-label">remaining</div>
+                </div>
+              </div>
+              <div class="energy-breakdown">
+                <div class="energy-stat">
+                  <span class="muted">Consumed</span>
+                  <strong id="cal-consumed-val">0 kcal</strong>
+                </div>
+                <div class="energy-stat">
+                  <span class="muted">Target</span>
+                  <strong id="cal-target-val">2,000 kcal</strong>
+                </div>
+                <div class="energy-stat">
+                  <span class="muted">Macro Split</span>
+                  <span class="split-text" id="macro-split-text">0% P · 0% C · 0% F</span>
+                </div>
+                <div class="stacked-bar" id="macro-stacked-bar" title="Calorie distribution by macro">
+                  <div class="stacked-seg seg-pro" id="seg-pro" style="width: 0%"></div>
+                  <div class="stacked-seg seg-carb" id="seg-carb" style="width: 0%"></div>
+                  <div class="stacked-seg seg-fat" id="seg-fat" style="width: 0%"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Macros Card -->
+          <div class="card summary-macros">
+            <div class="card-header-row">
+              <h2>Macronutrients</h2>
+              <span class="muted text-xs" id="net-carbs-summary">Net carbs: 0g</span>
+            </div>
+            <div class="progress-stack">
+              <div class="macro-row">
+                <div class="macro-row-top">
+                  <span class="macro-name"><i class="dot dot-pro"></i>Protein</span>
+                  <span class="macro-nums"><strong id="pro-val">0</strong> / <span id="pro-target">150</span>g <span class="muted" id="pro-rem">(150g left)</span></span>
+                </div>
+                <div class="bar-track"><div class="bar-fill fill-pro" id="pro-bar"></div></div>
+              </div>
+
+              <div class="macro-row">
+                <div class="macro-row-top">
+                  <span class="macro-name"><i class="dot dot-carb"></i>Carbs</span>
+                  <span class="macro-nums"><strong id="carb-val">0</strong> / <span id="carb-target">200</span>g <span class="muted" id="carb-rem">(200g left)</span></span>
+                </div>
+                <div class="bar-track"><div class="bar-fill fill-carb" id="carb-bar"></div></div>
+              </div>
+
+              <div class="macro-row">
+                <div class="macro-row-top">
+                  <span class="macro-name"><i class="dot dot-fat"></i>Fat</span>
+                  <span class="macro-nums"><strong id="fat-val">0</strong> / <span id="fat-target">65</span>g <span class="muted" id="fat-rem">(65g left)</span></span>
+                </div>
+                <div class="bar-track"><div class="bar-fill fill-fat" id="fat-bar"></div></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Key Micros Card -->
+          <div class="card summary-micros">
+            <div class="card-header-row">
+              <h2>Key Micronutrients</h2>
+              <span class="muted text-xs">Daily targets</span>
+            </div>
+            <div class="progress-stack">
+              <div class="macro-row">
+                <div class="macro-row-top">
+                  <span class="macro-name"><i class="dot dot-fiber"></i>Fiber <span class="micro-hint">goal</span></span>
+                  <span class="macro-nums"><strong id="fiber-val">0</strong> / <span id="fiber-target">30</span>g</span>
+                </div>
+                <div class="bar-track"><div class="bar-fill fill-fiber" id="fiber-bar"></div></div>
+              </div>
+
+              <div class="macro-row">
+                <div class="macro-row-top">
+                  <span class="macro-name"><i class="dot dot-sodium"></i>Sodium <span class="micro-hint">limit</span></span>
+                  <span class="macro-nums"><strong id="sodium-val">0</strong> / <span id="sodium-target">2,300</span>mg</span>
+                </div>
+                <div class="bar-track"><div class="bar-fill fill-sodium" id="sodium-bar"></div></div>
+              </div>
+
+              <div class="macro-row">
+                <div class="macro-row-top">
+                  <span class="macro-name"><i class="dot dot-sugar"></i>Sugar <span class="micro-hint">limit</span></span>
+                  <span class="macro-nums"><strong id="sugar-val">0</strong> / <span id="sugar-target">50</span>g</span>
+                </div>
+                <div class="bar-track"><div class="bar-fill fill-sugar" id="sugar-bar"></div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Meal Sections Container -->
+        <div id="meals-container" class="meals-container"></div>
+
+        <!-- Empty State Helper Banner (shown only on brand-new diary with 0 items across all days) -->
+        <div id="welcome-banner" class="welcome-banner hidden">
+          <div>
+            <strong>Ready to weigh &amp; log!</strong>
+            <span class="muted"> Press <kbd>/</kbd> to search over 140 whole foods by gram, or load a sample day to see how the dashboard works.</span>
+          </div>
+          <div class="welcome-actions">
+            <button class="btn btn-outline btn-sm" id="btn-load-sample">Load Sample Day</button>
+            <button class="btn btn-ghost btn-sm" id="btn-dismiss-welcome">Dismiss</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== FOODS LIBRARY VIEW ==================== -->
+      <section id="view-foods" class="view">
+        <div class="view-header">
+          <div>
+            <h1>Food Library</h1>
+            <p class="muted">USDA whole-food staples plus your custom foods. All nutrition is normalized per 100g for accurate kitchen-scale logging.</p>
+          </div>
+          <button class="btn btn-primary" id="btn-new-custom-food">+ Create Custom Food</button>
+        </div>
+
+        <div class="filter-bar">
+          <input type="search" id="foods-search" class="input search-input" placeholder="Search foods (e.g., chicken breast, oats, salmon)..." />
+          <select id="foods-category-filter" class="input select-sm">
+            <option value="all">All Categories</option>
+          </select>
+          <select id="foods-source-filter" class="input select-sm">
+            <option value="all">All Sources</option>
+            <option value="favorites">★ Favorites</option>
+            <option value="custom">Custom Only</option>
+            <option value="builtin">Built-in USDA</option>
+          </select>
+        </div>
+
+        <div class="card table-card">
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th style="width:36px"></th>
+                  <th>Food (per 100g)</th>
+                  <th>Category</th>
+                  <th class="num">Calories</th>
+                  <th class="num">Protein</th>
+                  <th class="num">Carbs</th>
+                  <th class="num">Fat</th>
+                  <th class="num">Fiber</th>
+                  <th class="num">Sodium</th>
+                  <th style="width:130px"></th>
+                </tr>
+              </thead>
+              <tbody id="foods-table-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== RECIPES VIEW ==================== -->
+      <section id="view-recipes" class="view">
+        <div class="view-header">
+          <div>
+            <h1>Custom Recipes</h1>
+            <p class="muted">Weigh raw ingredients once, enter the finished cooked weight (or servings), and log any exact gram portion directly from your scale.</p>
+          </div>
+          <button class="btn btn-primary" id="btn-new-recipe">+ Create Recipe</button>
+        </div>
+
+        <div id="recipes-grid" class="recipes-grid"></div>
+      </section>
+
+      <!-- ==================== TRENDS VIEW ==================== -->
+      <section id="view-trends" class="view">
+        <div class="view-header">
+          <div>
+            <h1>Trends &amp; Analytics</h1>
+            <p class="muted">Review calorie consistency, macro averages, and body weight over time.</p>
+          </div>
+          <div class="segmented-control" id="trends-range-control">
+            <button class="seg-btn active" data-days="7">7 Days</button>
+            <button class="seg-btn" data-days="14">14 Days</button>
+            <button class="seg-btn" data-days="30">30 Days</button>
+          </div>
+        </div>
+
+        <div class="kpi-grid" id="trends-kpis"></div>
+
+        <div class="trends-charts-grid">
+          <div class="card">
+            <div class="card-header-row">
+              <h2>Daily Calories vs. Target</h2>
+              <span class="muted text-xs" id="chart-cal-legend">Dashed line = target</span>
+            </div>
+            <div id="chart-calories" class="chart-box"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header-row">
+              <h2>Daily Protein (g)</h2>
+              <span class="muted text-xs">Dashed line = target</span>
+            </div>
+            <div id="chart-protein" class="chart-box"></div>
+          </div>
+
+          <div class="card chart-full">
+            <div class="card-header-row">
+              <h2>Body Weight Trend</h2>
+              <span class="muted text-xs" id="chart-weight-legend">Logged daily weigh-ins</span>
+            </div>
+            <div id="chart-weight" class="chart-box"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== TARGETS & CALCULATOR VIEW ==================== -->
+      <section id="view-targets" class="view">
+        <div class="view-header">
+          <div>
+            <h1>Targets &amp; TDEE Calculator</h1>
+            <p class="muted">Calculate daily calories and macros using Mifflin-St Jeor, or set your own custom targets.</p>
+          </div>
+          <div class="unit-toggle-group">
+            <span class="muted text-sm">Body Units:</span>
+            <div class="segmented-control" id="body-unit-control">
+              <button class="seg-btn active" data-unit="imperial">lbs / ft-in</button>
+              <button class="seg-btn" data-unit="metric">kg / cm</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="targets-layout">
+          <!-- TDEE Calculator Card -->
+          <div class="card">
+            <h2>TDEE &amp; Macro Calculator</h2>
+            <p class="muted text-sm mb-md">Estimate your maintenance calories and automatically build macro targets.</p>
+
+            <form id="tdee-form" class="form-grid">
+              <div class="field">
+                <label for="calc-sex">Sex</label>
+                <select id="calc-sex" class="input">
+                  <option value="male">Male</option>
+                  <option value="female">Female</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="calc-age">Age (years)</label>
+                <input type="number" id="calc-age" class="input" min="15" max="100" value="28" required />
+              </div>
+
+              <!-- Imperial height -->
+              <div class="field imperial-only" id="field-height-imp">
+                <label>Height (ft / in)</label>
+                <div class="input-pair">
+                  <input type="number" id="calc-height-ft" class="input" min="3" max="8" value="5" placeholder="ft" />
+                  <input type="number" id="calc-height-in" class="input" min="0" max="11" step="0.5" value="10" placeholder="in" />
+                </div>
+              </div>
+              <!-- Metric height -->
+              <div class="field metric-only hidden" id="field-height-met">
+                <label for="calc-height-cm">Height (cm)</label>
+                <input type="number" id="calc-height-cm" class="input" min="100" max="240" value="178" />
+              </div>
+
+              <div class="field">
+                <label for="calc-weight" id="calc-weight-label">Weight (lbs)</label>
+                <input type="number" id="calc-weight" class="input" min="60" max="600" step="0.5" value="175" required />
+              </div>
+
+              <div class="field field-full">
+                <label for="calc-activity">Activity Level</label>
+                <select id="calc-activity" class="input">
+                  <option value="1.2">Sedentary (desk job, little exercise)</option>
+                  <option value="1.375">Lightly Active (light exercise 1–3 days/wk)</option>
+                  <option value="1.55" selected>Moderately Active (moderate training 3–5 days/wk)</option>
+                  <option value="1.725">Very Active (hard training 6–7 days/wk)</option>
+                  <option value="1.9">Extra Active (physical job + daily training)</option>
+                </select>
+              </div>
+
+              <div class="field">
+                <label for="calc-goal">Goal</label>
+                <select id="calc-goal" class="input">
+                  <option value="-500">Fat Loss (-500 kcal / ~1 lb/wk)</option>
+                  <option value="-250">Mild Cut (-250 kcal / ~0.5 lb/wk)</option>
+                  <option value="0" selected>Maintenance (0 kcal)</option>
+                  <option value="250">Lean Bulk (+250 kcal)</option>
+                  <option value="500">Bulk (+500 kcal)</option>
+                </select>
+              </div>
+
+              <div class="field">
+                <label for="calc-split">Macro Style</label>
+                <select id="calc-split" class="input">
+                  <option value="high-protein-bw" selected>Scale-Friendly High Protein (0.9g/lb BW)</option>
+                  <option value="balanced">Balanced (30% P / 40% C / 30% F)</option>
+                  <option value="high-protein">High Protein (35% P / 35% C / 30% F)</option>
+                  <option value="athletic">Athletic (30% P / 45% C / 25% F)</option>
+                  <option value="low-carb">Low Carb (35% P / 20% C / 45% F)</option>
+                </select>
+              </div>
+
+              <div class="field field-full">
+                <div class="calc-preview" id="calc-preview">
+                  <div class="calc-preview-row">
+                    <span>BMR: <strong id="prev-bmr">—</strong></span>
+                    <span>TDEE: <strong id="prev-tdee">—</strong></span>
+                    <span>Goal: <strong id="prev-cal">—</strong></span>
+                  </div>
+                  <div class="calc-preview-macros" id="prev-macros"></div>
+                </div>
+              </div>
+
+          <div class="field field-full">
+            <p class="muted text-xs">Note: BMR and TDEE are estimates based on the Mifflin-St Jeor equation. Built-in foods use USDA FoodData Central per-100g averages; actual packaged items may vary.</p>
+          </div>
+
+          <div class="field field-full">
+            <button type="submit" class="btn btn-primary btn-full">Apply Calculated Targets</button>
+          </div>
+            </form>
+          </div>
+
+          <!-- Manual Overrides Card -->
+          <div class="card">
+            <h2>Active Daily Targets (Manual Override)</h2>
+            <p class="muted text-sm mb-md">Customize any target directly. Your diary progress rings and bars update immediately.</p>
+
+            <form id="manual-targets-form" class="form-grid">
+              <div class="field field-full">
+                <label for="target-cal">Daily Calories (kcal)</label>
+                <input type="number" id="target-cal" class="input" min="800" max="10000" step="10" required />
+              </div>
+
+              <div class="field">
+                <label for="target-pro">Protein (g)</label>
+                <input type="number" id="target-pro" class="input" min="0" max="600" step="1" required />
+              </div>
+              <div class="field">
+                <label for="target-carb">Carbs (g)</label>
+                <input type="number" id="target-carb" class="input" min="0" max="1200" step="1" required />
+              </div>
+              <div class="field">
+                <label for="target-fat">Fat (g)</label>
+                <input type="number" id="target-fat" class="input" min="0" max="400" step="1" required />
+              </div>
+              <div class="field">
+                <label for="target-fiber">Fiber Goal (g)</label>
+                <input type="number" id="target-fiber" class="input" min="0" max="150" step="1" required />
+              </div>
+              <div class="field">
+                <label for="target-sodium">Sodium Limit (mg)</label>
+                <input type="number" id="target-sodium" class="input" min="0" max="10000" step="50" required />
+              </div>
+              <div class="field">
+                <label for="target-sugar">Sugar Limit (g)</label>
+                <input type="number" id="target-sugar" class="input" min="0" max="300" step="1" required />
+              </div>
+
+              <div class="field field-full">
+                <div class="macro-cal-check muted text-xs" id="manual-cal-check"></div>
+              </div>
+
+              <div class="field field-full">
+                <button type="submit" class="btn btn-primary btn-full">Save Targets</button>
+              </div>
+            </form>
+
+            <hr class="divider" />
+
+            <h3>Data &amp; Backup</h3>
+            <p class="muted text-xs mb-sm">All data is stored privately in your browser's local storage. Export backups anytime.</p>
+            <div class="backup-actions">
+              <button class="btn btn-outline btn-sm" id="btn-export-json">Export JSON Backup</button>
+              <label class="btn btn-outline btn-sm file-btn">
+                Import JSON
+                <input type="file" id="input-import-json" accept=".json" hidden />
+              </label>
+              <button class="btn btn-outline btn-sm" id="btn-export-csv">Export Diary CSV</button>
+              <button class="btn btn-danger-ghost btn-sm" id="btn-reset-data">Reset All Data</button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="app-footer">
+      <div class="app-footer-inner">
+        <span>Built-in foods: <a href="https://fdc.nal.usda.gov/" target="_blank" rel="noopener">USDA FoodData Central</a> per-100g averages. TDEE is a Mifflin-St Jeor estimate. Data stays in your browser.</span>
+        <a href="../">← Zach Personal</a>
+      </div>
+    </footer>
+  </div>
+
+  <!-- ==================== MODAL: LOG / EDIT FOOD ==================== -->
+  <div id="modal-log-food" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="log-modal-title">
+    <div class="modal modal-lg">
+      <div class="modal-header">
+        <h2 id="log-modal-title">Log Food</h2>
+        <button class="btn btn-icon modal-close" data-close="modal-log-food" aria-label="Close">✕</button>
+      </div>
+
+      <div class="modal-body log-modal-body">
+        <!-- Step 1: Search Pane (hidden when editing an existing entry) -->
+        <div id="log-search-pane" class="log-search-pane">
+          <div class="search-row">
+            <input type="search" id="log-search-input" class="input" placeholder="Search foods or recipes (e.g. chicken, rice, egg)..." autocomplete="off" />
+          </div>
+          <div class="filter-pills" id="log-filter-pills">
+            <button class="pill active" data-filter="all">All</button>
+            <button class="pill" data-filter="recent">Recent</button>
+            <button class="pill" data-filter="favorites">★ Favorites</button>
+            <button class="pill" data-filter="recipes">Recipes</button>
+            <button class="pill" data-filter="custom">Custom</button>
+          </div>
+          <div id="log-search-results" class="search-results"></div>
+        </div>
+
+        <!-- Step 2: Weigh & Configure Pane -->
+        <div id="log-weigh-pane" class="log-weigh-pane">
+          <div id="log-empty-selection" class="empty-selection">
+            <div class="empty-icon">⚖️</div>
+            <p>Select a food or recipe to weigh and log it.</p>
+          </div>
+
+          <form id="log-entry-form" class="hidden">
+            <div class="selected-food-header">
+              <div>
+                <div class="selected-food-name" id="sel-food-name"></div>
+                <div class="selected-food-meta muted text-xs" id="sel-food-meta"></div>
+              </div>
+              <button type="button" class="btn btn-icon star-btn" id="btn-sel-star" title="Favorite this food">☆</button>
+            </div>
+
+            <div class="weigh-inputs">
+              <div class="field">
+                <label for="log-amount">Amount</label>
+                <input type="number" id="log-amount" class="input input-lg" step="any" min="0.01" required />
+              </div>
+              <div class="field">
+                <label for="log-unit">Unit</label>
+                <select id="log-unit" class="input input-lg"></select>
+              </div>
+            </div>
+
+            <!-- Scale Quick-Adjust Chips -->
+            <div class="scale-chips" id="scale-chips">
+              <span class="muted text-xs">Quick scale:</span>
+              <button type="button" class="chip" data-set-g="50">50g</button>
+              <button type="button" class="chip" data-set-g="100">100g</button>
+              <button type="button" class="chip" data-set-g="150">150g</button>
+              <button type="button" class="chip" data-set-g="200">200g</button>
+              <button type="button" class="chip chip-delta" data-add-g="10">+10g</button>
+              <button type="button" class="chip chip-delta" data-add-g="25">+25g</button>
+            </div>
+
+            <!-- Live Nutrition Preview -->
+            <div class="live-nutrition-card">
+              <div class="live-cal-row">
+                <div>
+                  <span class="live-cal-num" id="live-cal">0</span>
+                  <span class="muted">kcal</span>
+                </div>
+                <span class="muted text-xs" id="live-grams-equiv">0 g total</span>
+              </div>
+              <div class="live-macros-grid">
+                <div class="live-macro pro"><span class="lbl">Protein</span><strong id="live-pro">0g</strong></div>
+                <div class="live-macro carb"><span class="lbl">Carbs</span><strong id="live-carb">0g</strong></div>
+                <div class="live-macro fat"><span class="lbl">Fat</span><strong id="live-fat">0g</strong></div>
+              </div>
+              <div class="live-micros-row muted text-xs">
+                <span>Fiber: <strong id="live-fiber">0g</strong></span>
+                <span>Sodium: <strong id="live-sodium">0mg</strong></span>
+                <span>Sugar: <strong id="live-sugar">0g</strong></span>
+              </div>
+            </div>
+
+            <div class="field mt-sm">
+              <label for="log-meal">Meal</label>
+              <select id="log-meal" class="input">
+                <option value="breakfast">Breakfast</option>
+                <option value="lunch">Lunch</option>
+                <option value="dinner">Dinner</option>
+                <option value="snacks">Snacks</option>
+              </select>
+            </div>
+
+            <div class="modal-footer-inline">
+              <button type="button" class="btn btn-ghost" data-close="modal-log-food">Cancel</button>
+              <button type="submit" class="btn btn-primary" id="btn-submit-log">Add to Diary</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: QUICK CALORIES / MACROS ==================== -->
+  <div id="modal-quick-add" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="quick-add-title">
+    <div class="modal modal-sm">
+      <div class="modal-header">
+        <h2 id="quick-add-title">Quick Entry</h2>
+        <button class="btn btn-icon modal-close" data-close="modal-quick-add" aria-label="Close">✕</button>
+      </div>
+      <form id="quick-add-form" class="modal-body">
+        <p class="muted text-sm mb-md">Log a restaurant meal or estimate directly without saving to your food library.</p>
+        <div class="form-grid">
+          <div class="field field-full">
+            <label for="qa-name">Description</label>
+            <input type="text" id="qa-name" class="input" placeholder="e.g., Chipotle Bowl or Restaurant Lunch" required />
+          </div>
+          <div class="field">
+            <label for="qa-meal">Meal</label>
+            <select id="qa-meal" class="input">
+              <option value="breakfast">Breakfast</option>
+              <option value="lunch">Lunch</option>
+              <option value="dinner">Dinner</option>
+              <option value="snacks">Snacks</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="qa-cal">Calories (kcal)</label>
+            <input type="number" id="qa-cal" class="input" min="0" step="1" value="0" required />
+          </div>
+          <div class="field">
+            <label for="qa-pro">Protein (g)</label>
+            <input type="number" id="qa-pro" class="input" min="0" step="0.1" value="0" />
+          </div>
+          <div class="field">
+            <label for="qa-carb">Carbs (g)</label>
+            <input type="number" id="qa-carb" class="input" min="0" step="0.1" value="0" />
+          </div>
+          <div class="field">
+            <label for="qa-fat">Fat (g)</label>
+            <input type="number" id="qa-fat" class="input" min="0" step="0.1" value="0" />
+          </div>
+          <div class="field">
+            <label for="qa-fiber">Fiber (g)</label>
+            <input type="number" id="qa-fiber" class="input" min="0" step="0.1" value="0" />
+          </div>
+          <div class="field">
+            <label for="qa-sodium">Sodium (mg)</label>
+            <input type="number" id="qa-sodium" class="input" min="0" step="1" value="0" />
+          </div>
+          <div class="field">
+            <label for="qa-sugar">Sugar (g)</label>
+            <input type="number" id="qa-sugar" class="input" min="0" step="0.1" value="0" />
+          </div>
+        </div>
+        <div class="modal-footer-inline">
+          <button type="button" class="btn btn-ghost" data-close="modal-quick-add">Cancel</button>
+          <button type="submit" class="btn btn-primary">Add Quick Entry</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: CUSTOM FOOD (LABEL CREATOR) ==================== -->
+  <div id="modal-custom-food" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="custom-food-title">
+    <div class="modal modal-md">
+      <div class="modal-header">
+        <h2 id="custom-food-title">Create Custom Food</h2>
+        <button class="btn btn-icon modal-close" data-close="modal-custom-food" aria-label="Close">✕</button>
+      </div>
+      <form id="custom-food-form" class="modal-body">
+        <input type="hidden" id="cf-id" />
+        <p class="muted text-sm mb-md">Enter values directly from a Nutrition Facts label. We automatically convert it to per-100g so you can weigh any amount on your scale.</p>
+        <div class="form-grid">
+          <div class="field field-full">
+            <label for="cf-name">Food Name / Brand</label>
+            <input type="text" id="cf-name" class="input" placeholder="e.g., Fairlife Core Power Vanilla" required />
+          </div>
+          <div class="field">
+            <label for="cf-category">Category</label>
+            <select id="cf-category" class="input">
+              <option value="Proteins">Proteins</option>
+              <option value="Grains & Starches">Grains &amp; Starches</option>
+              <option value="Fruits">Fruits</option>
+              <option value="Vegetables">Vegetables</option>
+              <option value="Legumes">Legumes</option>
+              <option value="Dairy">Dairy</option>
+              <option value="Fats & Nuts">Fats &amp; Nuts</option>
+              <option value="Condiments & Extras">Condiments &amp; Extras</option>
+              <option value="Packaged & Custom" selected>Packaged &amp; Custom</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="cf-serving-grams">Label Serving Weight (g)</label>
+            <input type="number" id="cf-serving-grams" class="input" min="1" step="0.1" value="100" required />
+          </div>
+          <div class="field field-full">
+            <label for="cf-serving-label">Optional Serving Label (e.g., "1 scoop", "1 bar", "2 slices")</label>
+            <input type="text" id="cf-serving-label" class="input" placeholder="Leave blank if entering per 100g" />
+          </div>
+
+          <div class="field">
+            <label for="cf-cal">Calories (per serving)</label>
+            <input type="number" id="cf-cal" class="input" min="0" step="0.1" required />
+          </div>
+          <div class="field">
+            <label for="cf-pro">Protein (g)</label>
+            <input type="number" id="cf-pro" class="input" min="0" step="0.1" value="0" required />
+          </div>
+          <div class="field">
+            <label for="cf-carb">Total Carbs (g)</label>
+            <input type="number" id="cf-carb" class="input" min="0" step="0.1" value="0" required />
+          </div>
+          <div class="field">
+            <label for="cf-fat">Total Fat (g)</label>
+            <input type="number" id="cf-fat" class="input" min="0" step="0.1" value="0" required />
+          </div>
+          <div class="field">
+            <label for="cf-fiber">Dietary Fiber (g)</label>
+            <input type="number" id="cf-fiber" class="input" min="0" step="0.1" value="0" />
+          </div>
+          <div class="field">
+            <label for="cf-sodium">Sodium (mg)</label>
+            <input type="number" id="cf-sodium" class="input" min="0" step="1" value="0" />
+          </div>
+          <div class="field">
+            <label for="cf-sugar">Total Sugars (g)</label>
+            <input type="number" id="cf-sugar" class="input" min="0" step="0.1" value="0" />
+          </div>
+          <div class="field cf-norm-preview">
+            <span class="muted text-xs" id="cf-norm-preview-text">Per 100g: —</span>
+          </div>
+        </div>
+
+        <div class="modal-footer-inline">
+          <button type="button" class="btn btn-ghost" data-close="modal-custom-food">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Food</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: RECIPE BUILDER ==================== -->
+  <div id="modal-recipe" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="recipe-modal-title">
+    <div class="modal modal-lg">
+      <div class="modal-header">
+        <h2 id="recipe-modal-title">Create Recipe</h2>
+        <button class="btn btn-icon modal-close" data-close="modal-recipe" aria-label="Close">✕</button>
+      </div>
+      <form id="recipe-form" class="modal-body">
+        <input type="hidden" id="rec-id" />
+        <div class="form-grid mb-md">
+          <div class="field field-full">
+            <label for="rec-name">Recipe Name</label>
+            <input type="text" id="rec-name" class="input" placeholder="e.g., Meal Prep Chicken Burrito Bowl" required />
+          </div>
+          <div class="field">
+            <label for="rec-servings">Number of Servings</label>
+            <input type="number" id="rec-servings" class="input" min="0.25" step="0.25" value="4" required />
+          </div>
+          <div class="field">
+            <label for="rec-cooked-weight">Finished Cooked Weight (g) <span class="muted text-xs">(optional — leave blank to use raw sum)</span></label>
+            <input type="number" id="rec-cooked-weight" class="input" min="1" step="1" placeholder="Weigh finished dish for exact g scaling" />
+          </div>
+        </div>
+
+        <!-- Ingredient Adder -->
+        <div class="recipe-adder">
+          <label class="text-sm font-medium">Add Ingredient (weighed in grams)</label>
+          <div class="recipe-adder-row">
+            <input type="search" id="rec-ing-search" class="input" placeholder="Search food to add..." autocomplete="off" />
+            <input type="number" id="rec-ing-grams" class="input" min="1" step="any" value="100" placeholder="grams" style="max-width:110px" />
+            <button type="button" class="btn btn-outline" id="btn-rec-add-ing">Add</button>
+          </div>
+          <div id="rec-ing-suggestions" class="rec-suggestions hidden"></div>
+        </div>
+
+        <div class="recipe-ingredients-list" id="rec-ingredients-list"></div>
+
+        <div class="recipe-totals-bar" id="rec-totals-bar"></div>
+
+        <div class="modal-footer-inline">
+          <button type="button" class="btn btn-ghost" data-close="modal-recipe">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Recipe</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script src="data/foods.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

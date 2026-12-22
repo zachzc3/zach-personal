@@ -1,0 +1,2003 @@
+(() => {
+  "use strict";
+
+  const STORAGE_KEY = "macroscale_v1";
+  const MEALS = [
+    { id: "breakfast", label: "Breakfast" },
+    { id: "lunch", label: "Lunch" },
+    { id: "dinner", label: "Dinner" },
+    { id: "snacks", label: "Snacks" }
+  ];
+  const RING_CIRCUMFERENCE = 2 * Math.PI * 56; // 351.858
+  const OZ_TO_G = 28.3495;
+  const LB_TO_G = 453.592;
+  const KG_TO_LB = 2.2046226;
+
+  // ==================== DEFAULT STATE ====================
+  function createDefaultState() {
+    return {
+      theme: "light",
+      welcomeDismissed: false,
+      targets: {
+        cal: 2200,
+        pro: 165,
+        carb: 220,
+        fat: 73,
+        fiber: 32,
+        sodium: 2300,
+        sugar: 50
+      },
+      profile: {
+        sex: "male",
+        age: 28,
+        heightFt: 5,
+        heightIn: 10,
+        heightCm: 178,
+        weightKg: 79.4,
+        activity: 1.55,
+        goalDelta: 0,
+        split: "high-protein-bw",
+        unitSystem: "imperial"
+      },
+      diary: {},        // { "YYYY-MM-DD": [ Entry ] }
+      weights: {},      // { "YYYY-MM-DD": weightInKg }
+      customFoods: [],  // [ Food ]
+      recipes: [],      // [ Recipe ]
+      favorites: [],    // [ foodOrRecipeId ]
+      recentIds: []     // [ foodOrRecipeId ]
+    };
+  }
+
+  let state = loadState();
+  let currentDate = toDateKey(new Date());
+  let activeTab = "diary";
+  let trendsRange = 7;
+
+  // Log Modal ephemeral state
+  let logModalState = {
+    mode: "add", // "add" | "edit"
+    editEntryId: null,
+    filter: "all",
+    selectedItem: null, // normalized food or recipe object
+    meal: "breakfast"
+  };
+
+  // Recipe Builder ephemeral state
+  let recipeDraftIngredients = [];
+  let pendingRecipeIngredientFood = null;
+
+  // ==================== STORAGE ====================
+  function loadState() {
+    const def = createDefaultState();
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return def;
+      const parsed = JSON.parse(raw);
+      return {
+        ...def,
+        ...parsed,
+        targets: { ...def.targets, ...(parsed.targets || {}) },
+        profile: { ...def.profile, ...(parsed.profile || {}) },
+        diary: parsed.diary || {},
+        weights: parsed.weights || {},
+        customFoods: Array.isArray(parsed.customFoods) ? parsed.customFoods : [],
+        recipes: Array.isArray(parsed.recipes) ? parsed.recipes : [],
+        favorites: Array.isArray(parsed.favorites) ? parsed.favorites : [],
+        recentIds: Array.isArray(parsed.recentIds) ? parsed.recentIds : []
+      };
+    } catch (e) {
+      console.warn("Could not load saved state, using defaults:", e);
+      return def;
+    }
+  }
+
+  function saveState() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch (e) {
+      showToast("Storage full — export a JSON backup.", true);
+    }
+  }
+
+  // ==================== UTILITIES ====================
+  function uid(prefix = "id") {
+    return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+  }
+
+  function toDateKey(date) {
+    const y = date.getFullYear();
+    const m = String(date.getMonth() + 1).padStart(2, "0");
+    const d = String(date.getDate()).padStart(2, "0");
+    return `${y}-${m}-${d}`;
+  }
+
+  function parseDateKey(key) {
+    const [y, m, d] = key.split("-").map(Number);
+    return new Date(y, m - 1, d);
+  }
+
+  function shiftDateKey(key, deltaDays) {
+    const dt = parseDateKey(key);
+    dt.setDate(dt.getDate() + deltaDays);
+    return toDateKey(dt);
+  }
+
+  function formatDateHeading(key) {
+    const todayKey = toDateKey(new Date());
+    const yestKey = shiftDateKey(todayKey, -1);
+    const tomKey = shiftDateKey(todayKey, 1);
+    const dt = parseDateKey(key);
+    const short = dt.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
+    if (key === todayKey) return `Today · ${short}`;
+    if (key === yestKey) return `Yesterday · ${short}`;
+    if (key === tomKey) return `Tomorrow · ${short}`;
+    return dt.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric", year: "numeric" });
+  }
+
+  function r0(n) { return Math.round(Number(n) || 0); }
+  function r1(n) { return Math.round((Number(n) || 0) * 10) / 10; }
+  function fmtInt(n) { return r0(n).toLocaleString(); }
+  function fmt1(n) {
+    const v = r1(n);
+    return Number.isInteger(v) ? String(v) : v.toFixed(1);
+  }
+
+  function esc(str) {
+    return String(str ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
+  let toastTimer = null;
+  function showToast(msg) {
+    const el = document.getElementById("toast");
+    el.textContent = msg;
+    el.classList.remove("hidden");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.add("hidden"), 2600);
+  }
+
+  // ==================== CATALOG HELPERS ====================
+  function recipeToFoodItem(rec) {
+    const rawWeight = rec.ingredients.reduce((s, i) => s + (Number(i.grams) || 0), 0);
+    const effectiveWeight = rec.cookedWeightGrams > 0 ? rec.cookedWeightGrams : Math.max(rawWeight, 1);
+    const totals = rec.ingredients.reduce(
+      (acc, i) => {
+        acc.cal += i.cal || 0;
+        acc.pro += i.pro || 0;
+        acc.carb += i.carb || 0;
+        acc.fat += i.fat || 0;
+        acc.fiber += i.fiber || 0;
+        acc.sodium += i.sodium || 0;
+        acc.sugar += i.sugar || 0;
+        return acc;
+      },
+      { cal: 0, pro: 0, carb: 0, fat: 0, fiber: 0, sodium: 0, sugar: 0 }
+    );
+    const factor = 100 / effectiveWeight;
+    const servingsCount = Math.max(Number(rec.servingsCount) || 1, 0.01);
+    const gramsPerServing = effectiveWeight / servingsCount;
+
+    return {
+      id: rec.id,
+      name: rec.name,
+      category: "Recipe",
+      isRecipe: true,
+      cal: totals.cal * factor,
+      pro: totals.pro * factor,
+      carb: totals.carb * factor,
+      fat: totals.fat * factor,
+      fiber: totals.fiber * factor,
+      sodium: totals.sodium * factor,
+      sugar: totals.sugar * factor,
+      servings: [
+        { label: `1 serving (${r0(gramsPerServing)}g)`, grams: gramsPerServing },
+        { label: `Full recipe (${r0(effectiveWeight)}g)`, grams: effectiveWeight }
+      ],
+      _recipeMeta: {
+        rawWeight,
+        effectiveWeight,
+        servingsCount,
+        gramsPerServing,
+        totals
+      }
+    };
+  }
+
+  function getAllBaseFoods() {
+    const builtin = (window.BUILTIN_FOODS || []).map(f => ({ ...f, custom: false, isRecipe: false }));
+    const custom = state.customFoods.map(f => ({ ...f, custom: true, isRecipe: false }));
+    return [...custom, ...builtin];
+  }
+
+  function getAllCatalogItems() {
+    const foods = getAllBaseFoods();
+    const recipes = state.recipes.map(recipeToFoodItem);
+    return [...recipes, ...foods];
+  }
+
+  function findCatalogItemById(id) {
+    return getAllCatalogItems().find(item => item.id === id) || null;
+  }
+
+  function getUnitsForItem(item) {
+    const units = [
+      { key: "g", label: item.isRecipe ? "g (weighed portion)" : "g (grams)", grams: 1 },
+      { key: "oz", label: "oz (ounces)", grams: OZ_TO_G },
+      { key: "lb", label: "lb (pounds)", grams: LB_TO_G }
+    ];
+    if (Array.isArray(item.servings)) {
+      item.servings.forEach((s, idx) => {
+        if (s && s.grams > 0) {
+          units.push({
+            key: `srv_${idx}`,
+            label: s.label.includes("g)") ? s.label : `${s.label} (${fmt1(s.grams)}g)`,
+            shortLabel: s.label,
+            grams: Number(s.grams)
+          });
+        }
+      });
+    }
+    return units;
+  }
+
+  function computeNutrition(foodPer100g, grams) {
+    const mult = (Number(grams) || 0) / 100;
+    return {
+      cal: (foodPer100g.cal || 0) * mult,
+      pro: (foodPer100g.pro || 0) * mult,
+      carb: (foodPer100g.carb || 0) * mult,
+      fat: (foodPer100g.fat || 0) * mult,
+      fiber: (foodPer100g.fiber || 0) * mult,
+      sodium: (foodPer100g.sodium || 0) * mult,
+      sugar: (foodPer100g.sugar || 0) * mult
+    };
+  }
+
+  function matchesQuery(text, query) {
+    if (!query) return true;
+    const hay = text.toLowerCase();
+    const tokens = query.toLowerCase().trim().split(/\s+/).filter(Boolean);
+    return tokens.every(t => hay.includes(t));
+  }
+
+  function toggleFavorite(id) {
+    const idx = state.favorites.indexOf(id);
+    if (idx >= 0) state.favorites.splice(idx, 1);
+    else state.favorites.push(id);
+    saveState();
+  }
+
+  function pushRecent(id) {
+    state.recentIds = [id, ...state.recentIds.filter(x => x !== id)].slice(0, 25);
+  }
+
+  function getDayEntries(dateKey) {
+    return state.diary[dateKey] || [];
+  }
+
+  function sumEntries(entries) {
+    return entries.reduce(
+      (acc, e) => {
+        acc.cal += e.cal || 0;
+        acc.pro += e.pro || 0;
+        acc.carb += e.carb || 0;
+        acc.fat += e.fat || 0;
+        acc.fiber += e.fiber || 0;
+        acc.sodium += e.sodium || 0;
+        acc.sugar += e.sugar || 0;
+        return acc;
+      },
+      { cal: 0, pro: 0, carb: 0, fat: 0, fiber: 0, sodium: 0, sugar: 0 }
+    );
+  }
+
+  // ==================== THEME ====================
+  function applyTheme() {
+    document.documentElement.setAttribute("data-theme", state.theme);
+    document.getElementById("theme-icon").textContent = state.theme === "dark" ? "☀" : "☾";
+  }
+
+  // ==================== NAVIGATION ====================
+  const VALID_TABS = ["diary", "foods", "recipes", "trends", "targets"];
+
+  function switchTab(tab, updateHash = true) {
+    if (!VALID_TABS.includes(tab)) tab = "diary";
+    activeTab = tab;
+    if (updateHash && window.location.hash !== `#${tab}`) {
+      history.replaceState(null, "", `#${tab}`);
+    }
+    document.querySelectorAll(".nav-tab").forEach(btn => {
+      btn.classList.toggle("active", btn.dataset.tab === tab);
+    });
+    document.querySelectorAll(".view").forEach(sec => {
+      sec.classList.toggle("active", sec.id === `view-${tab}`);
+    });
+    if (tab === "diary") renderDiary();
+    if (tab === "foods") renderFoodsTable();
+    if (tab === "recipes") renderRecipes();
+    if (tab === "trends") renderTrends();
+    if (tab === "targets") renderTargetsView();
+  }
+
+  // ==================== DIARY RENDERING ====================
+  function renderDiary() {
+    document.getElementById("date-display").textContent = formatDateHeading(currentDate);
+    document.getElementById("date-input").value = currentDate;
+
+    // Daily body weight input
+    const isImp = state.profile.unitSystem === "imperial";
+    document.getElementById("daily-weight-unit").textContent = isImp ? "lb" : "kg";
+    const weightInput = document.getElementById("daily-weight-input");
+    const savedKg = state.weights[currentDate];
+    weightInput.value = savedKg ? fmt1(isImp ? savedKg * KG_TO_LB : savedKg) : "";
+
+    const entries = getDayEntries(currentDate);
+    const totals = sumEntries(entries);
+    const t = state.targets;
+
+    // Energy Ring
+    const calConsumed = r0(totals.cal);
+    const calTarget = Math.max(r0(t.cal), 1);
+    const calDiff = calTarget - calConsumed;
+    const calPct = Math.min(calConsumed / calTarget, 1);
+
+    const ringEl = document.getElementById("cal-ring-progress");
+    ringEl.style.strokeDashoffset = String(RING_CIRCUMFERENCE * (1 - calPct));
+
+    const badgeEl = document.getElementById("cal-status-badge");
+    if (calConsumed === 0) {
+      ringEl.style.stroke = "var(--accent)";
+      badgeEl.className = "badge badge-neutral";
+      badgeEl.textContent = "Not logged";
+    } else if (calConsumed > calTarget * 1.05) {
+      ringEl.style.stroke = "var(--danger)";
+      badgeEl.className = "badge badge-danger";
+      badgeEl.textContent = `${fmtInt(calConsumed - calTarget)} over`;
+    } else if (calConsumed >= calTarget * 0.92) {
+      ringEl.style.stroke = "var(--success)";
+      badgeEl.className = "badge badge-success";
+      badgeEl.textContent = "On target";
+    } else {
+      ringEl.style.stroke = "var(--accent)";
+      badgeEl.className = "badge badge-neutral";
+      badgeEl.textContent = `${Math.round((calConsumed / calTarget) * 100)}% of goal`;
+    }
+
+    document.getElementById("cal-remaining-val").textContent = fmtInt(Math.abs(calDiff));
+    document.getElementById("cal-remaining-label").textContent = calDiff >= 0 ? "kcal left" : "kcal over";
+    document.getElementById("cal-consumed-val").textContent = `${fmtInt(calConsumed)} kcal`;
+    document.getElementById("cal-target-val").textContent = `${fmtInt(calTarget)} kcal`;
+
+    // Macro calorie split
+    const proKcal = totals.pro * 4;
+    const carbKcal = totals.carb * 4;
+    const fatKcal = totals.fat * 9;
+    const macroTotalKcal = proKcal + carbKcal + fatKcal;
+    const pPct = macroTotalKcal > 0 ? Math.round((proKcal / macroTotalKcal) * 100) : 0;
+    const cPct = macroTotalKcal > 0 ? Math.round((carbKcal / macroTotalKcal) * 100) : 0;
+    const fPct = macroTotalKcal > 0 ? Math.max(0, 100 - pPct - cPct) : 0;
+
+    document.getElementById("macro-split-text").textContent = `${pPct}% P · ${cPct}% C · ${fPct}% F`;
+    document.getElementById("seg-pro").style.width = `${pPct}%`;
+    document.getElementById("seg-carb").style.width = `${cPct}%`;
+    document.getElementById("seg-fat").style.width = `${fPct}%`;
+
+    // Macros Bars
+    updateMacroBar("pro", totals.pro, t.pro, "g");
+    updateMacroBar("carb", totals.carb, t.carb, "g");
+    updateMacroBar("fat", totals.fat, t.fat, "g");
+    const netCarbs = Math.max(0, totals.carb - totals.fiber);
+    document.getElementById("net-carbs-summary").textContent = `Net carbs: ${fmt1(netCarbs)}g`;
+
+    // Micros Bars
+    updateMicroBar("fiber", totals.fiber, t.fiber, false);
+    updateMicroBar("sodium", totals.sodium, t.sodium, true);
+    updateMicroBar("sugar", totals.sugar, t.sugar, true);
+
+    // Meals
+    const mealsContainer = document.getElementById("meals-container");
+    mealsContainer.innerHTML = MEALS.map(meal => {
+      const mealEntries = entries.filter(e => e.meal === meal.id);
+      const mSum = sumEntries(mealEntries);
+
+      const rowsHtml = mealEntries.length
+        ? `<table class="meal-entries"><tbody>${mealEntries.map(entry => {
+            const amountText = entry.isQuick
+              ? "Quick entry"
+              : (entry.unitLabel === "g"
+                  ? `${fmt1(entry.grams)} g`
+                  : `${fmt1(entry.amount)} ${esc(entry.unitLabel)} (${r0(entry.grams)}g)`);
+            const tag = entry.isRecipe ? `<span class="entry-tag">Recipe</span>` : "";
+            return `
+              <tr>
+                <td>
+                  <button class="entry-name-btn" data-action="edit-entry" data-id="${esc(entry.id)}">${esc(entry.name)}</button>
+                  ${tag}
+                  <button class="entry-amount-pill" data-action="edit-entry" data-id="${esc(entry.id)}" title="Click to adjust weight">${amountText}</button>
+                </td>
+                <td class="entry-macros-col hide-sm" title="Protein"><span style="color:var(--pro)">${fmt1(entry.pro)}p</span></td>
+                <td class="entry-macros-col hide-sm" title="Carbs"><span style="color:var(--carb)">${fmt1(entry.carb)}c</span></td>
+                <td class="entry-macros-col hide-sm" title="Fat"><span style="color:var(--fat)">${fmt1(entry.fat)}f</span></td>
+                <td class="entry-cal-col">${fmtInt(entry.cal)} kcal</td>
+                <td class="entry-actions-col">
+                  <button class="btn btn-ghost btn-xs" data-action="dup-entry" data-id="${esc(entry.id)}" title="Duplicate">⧉</button>
+                  <button class="btn btn-danger-ghost btn-xs" data-action="del-entry" data-id="${esc(entry.id)}" title="Remove">✕</button>
+                </td>
+              </tr>`;
+          }).join("")}</tbody></table>`
+        : `<div class="meal-empty">
+             <span>No items logged for ${meal.label.toLowerCase()}.</span>
+             <button class="btn btn-ghost btn-xs" data-action="add-to-meal" data-meal="${meal.id}">+ Weigh &amp; add</button>
+           </div>`;
+
+      return `
+        <div class="meal-card">
+          <div class="meal-header">
+            <div class="meal-title-wrap">
+              <span class="meal-title">${meal.label}</span>
+              <div class="meal-subtotals">
+                <span><strong>${fmtInt(mSum.cal)}</strong> kcal</span>
+                <span class="c-pro">${fmt1(mSum.pro)}g P</span>
+                <span class="c-carb">${fmt1(mSum.carb)}g C</span>
+                <span class="c-fat">${fmt1(mSum.fat)}g F</span>
+              </div>
+            </div>
+            <button class="btn btn-outline btn-xs" data-action="add-to-meal" data-meal="${meal.id}">+ Add</button>
+          </div>
+          ${rowsHtml}
+        </div>`;
+    }).join("");
+
+    // Welcome banner if completely empty across all days
+    const hasAnyEntries = Object.values(state.diary).some(arr => arr && arr.length > 0);
+    document.getElementById("welcome-banner").classList.toggle("hidden", hasAnyEntries || state.welcomeDismissed);
+  }
+
+  function updateMacroBar(key, val, target, unit) {
+    const safeTarget = Math.max(Number(target) || 1, 1);
+    const pct = Math.min((val / safeTarget) * 100, 100);
+    const rem = safeTarget - val;
+    document.getElementById(`${key}-val`).textContent = fmt1(val);
+    document.getElementById(`${key}-target`).textContent = fmtInt(safeTarget);
+    document.getElementById(`${key}-rem`).textContent =
+      rem >= 0 ? `(${fmt1(rem)}${unit} left)` : `(+${fmt1(Math.abs(rem))}${unit} over)`;
+    document.getElementById(`${key}-bar`).style.width = `${pct}%`;
+  }
+
+  function updateMicroBar(key, val, target, isLimit) {
+    const safeTarget = Math.max(Number(target) || 1, 1);
+    const pct = Math.min((val / safeTarget) * 100, 100);
+    document.getElementById(`${key}-val`).textContent = key === "sodium" ? fmtInt(val) : fmt1(val);
+    document.getElementById(`${key}-target`).textContent = key === "sodium" ? fmtInt(safeTarget) : fmtInt(safeTarget);
+    const bar = document.getElementById(`${key}-bar`);
+    bar.style.width = `${pct}%`;
+    bar.classList.remove("fill-warn", "fill-danger");
+    if (isLimit) {
+      if (val > safeTarget) bar.classList.add("fill-danger");
+      else if (val >= safeTarget * 0.85) bar.classList.add("fill-warn");
+    }
+  }
+
+  // ==================== LOG FOOD MODAL ====================
+  function openLogFoodModal(meal = "breakfast", preselectFoodId = null) {
+    logModalState = {
+      mode: "add",
+      editEntryId: null,
+      filter: "all",
+      selectedItem: null,
+      meal
+    };
+
+    document.getElementById("log-modal-title").textContent = "Log Food";
+    document.getElementById("btn-submit-log").textContent = "Add to Diary";
+    document.getElementById("log-meal").value = meal;
+    document.getElementById("log-search-input").value = "";
+    document.querySelector(".log-modal-body").classList.remove("edit-mode");
+
+    document.querySelectorAll("#log-filter-pills .pill").forEach(p => {
+      p.classList.toggle("active", p.dataset.filter === "all");
+    });
+
+    renderLogSearchResults();
+
+    if (preselectFoodId) {
+      const item = findCatalogItemById(preselectFoodId);
+      if (item) selectFoodForWeighing(item);
+    } else {
+      document.getElementById("log-empty-selection").classList.remove("hidden");
+      document.getElementById("log-entry-form").classList.add("hidden");
+    }
+
+    openModal("modal-log-food");
+    setTimeout(() => {
+      if (preselectFoodId) {
+        const amt = document.getElementById("log-amount");
+        amt.focus();
+        amt.select();
+      } else {
+        document.getElementById("log-search-input").focus();
+      }
+    }, 30);
+  }
+
+  function openEditEntryModal(entryId) {
+    const entries = getDayEntries(currentDate);
+    const entry = entries.find(e => e.id === entryId);
+    if (!entry) return;
+
+    if (entry.isQuick) {
+      // Edit quick entry via Quick Add modal
+      openQuickAddModal(entry);
+      return;
+    }
+
+    // Reconstruct per-100g item from catalog or from entry snapshot
+    let item = findCatalogItemById(entry.foodId);
+    if (!item) {
+      const factor = entry.grams > 0 ? 100 / entry.grams : 1;
+      item = {
+        id: entry.foodId,
+        name: entry.name,
+        category: entry.isRecipe ? "Recipe" : "Archived",
+        isRecipe: !!entry.isRecipe,
+        cal: entry.cal * factor,
+        pro: entry.pro * factor,
+        carb: entry.carb * factor,
+        fat: entry.fat * factor,
+        fiber: entry.fiber * factor,
+        sodium: entry.sodium * factor,
+        sugar: entry.sugar * factor,
+        servings: []
+      };
+    }
+
+    logModalState = {
+      mode: "edit",
+      editEntryId: entry.id,
+      filter: "all",
+      selectedItem: item,
+      meal: entry.meal
+    };
+
+    document.getElementById("log-modal-title").textContent = "Edit Logged Food";
+    document.getElementById("btn-submit-log").textContent = "Update Entry";
+    document.querySelector(".log-modal-body").classList.add("edit-mode");
+
+    selectFoodForWeighing(item, entry.amount, entry.unitLabel, entry.grams);
+    document.getElementById("log-meal").value = entry.meal;
+
+    openModal("modal-log-food");
+    setTimeout(() => {
+      const amt = document.getElementById("log-amount");
+      amt.focus();
+      amt.select();
+    }, 30);
+  }
+
+  function renderLogSearchResults() {
+    const query = document.getElementById("log-search-input").value;
+    const filter = logModalState.filter;
+    let items = getAllCatalogItems();
+
+    if (filter === "favorites") {
+      items = items.filter(i => state.favorites.includes(i.id));
+    } else if (filter === "recent") {
+      const map = new Map(items.map(i => [i.id, i]));
+      items = state.recentIds.map(id => map.get(id)).filter(Boolean);
+    } else if (filter === "recipes") {
+      items = items.filter(i => i.isRecipe);
+    } else if (filter === "custom") {
+      items = items.filter(i => i.custom);
+    }
+
+    if (query.trim()) {
+      items = items.filter(i => matchesQuery(`${i.name} ${i.category}`, query));
+    }
+
+    // Sort: favorites & recent boosted slightly when no filter
+    if (filter === "all" && !query.trim()) {
+      const favSet = new Set(state.favorites);
+      const recRank = new Map(state.recentIds.map((id, idx) => [id, idx]));
+      items.sort((a, b) => {
+        const aFav = favSet.has(a.id) ? 0 : 1;
+        const bFav = favSet.has(b.id) ? 0 : 1;
+        if (aFav !== bFav) return aFav - bFav;
+        const aRec = recRank.has(a.id) ? recRank.get(a.id) : 999;
+        const bRec = recRank.has(b.id) ? recRank.get(b.id) : 999;
+        if (aRec !== bRec) return aRec - bRec;
+        return a.name.localeCompare(b.name);
+      });
+    }
+
+    const container = document.getElementById("log-search-results");
+    if (!items.length) {
+      container.innerHTML = `<div class="empty-selection"><p class="text-sm">No matching foods found.</p></div>`;
+      return;
+    }
+
+    const limited = items.slice(0, 60);
+    container.innerHTML = limited.map(item => {
+      const isSelected = logModalState.selectedItem && logModalState.selectedItem.id === item.id;
+      const isStar = state.favorites.includes(item.id);
+      const badge = item.isRecipe ? "Recipe · " : (item.custom ? "Custom · " : "");
+      return `
+        <button type="button" class="search-item ${isSelected ? "selected" : ""}" data-select-food="${esc(item.id)}">
+          <div>
+            <div class="search-item-title">${isStar ? "★ " : ""}${esc(item.name)}</div>
+            <div class="search-item-sub">${badge}${esc(item.category)} · ${fmt1(item.pro)}p / ${fmt1(item.carb)}c / ${fmt1(item.fat)}f per 100g</div>
+          </div>
+          <div class="search-item-cal">${r0(item.cal)} kcal</div>
+        </button>`;
+    }).join("");
+  }
+
+  function selectFoodForWeighing(item, initialAmount = null, initialUnitLabel = null, fallbackGrams = null) {
+    logModalState.selectedItem = item;
+    document.getElementById("log-empty-selection").classList.add("hidden");
+    document.getElementById("log-entry-form").classList.remove("hidden");
+
+    document.getElementById("sel-food-name").textContent = item.name;
+    document.getElementById("sel-food-meta").textContent =
+      `${item.isRecipe ? "Recipe" : item.category} · ${r0(item.cal)} kcal, ${fmt1(item.pro)}g P, ${fmt1(item.carb)}g C, ${fmt1(item.fat)}g F per 100g`;
+
+    const starBtn = document.getElementById("btn-sel-star");
+    const isStar = state.favorites.includes(item.id);
+    starBtn.textContent = isStar ? "★" : "☆";
+    starBtn.classList.toggle("starred", isStar);
+
+    const units = getUnitsForItem(item);
+    const unitSelect = document.getElementById("log-unit");
+    unitSelect.innerHTML = units.map(u => `<option value="${esc(u.key)}" data-grams="${u.grams}" data-short="${esc(u.shortLabel || u.key)}">${esc(u.label)}</option>`).join("");
+
+    const amountInput = document.getElementById("log-amount");
+    if (initialAmount != null) {
+      const matched = units.find(u => (u.shortLabel || u.key) === initialUnitLabel || u.key === initialUnitLabel);
+      if (matched) {
+        unitSelect.value = matched.key;
+        amountInput.value = fmt1(initialAmount);
+      } else {
+        unitSelect.value = "g";
+        amountInput.value = fmt1(fallbackGrams || initialAmount);
+      }
+    } else {
+      unitSelect.value = "g";
+      amountInput.value = "100";
+    }
+
+    updateLiveNutritionPreview();
+    renderLogSearchResults();
+  }
+
+  function getCurrentWeighGrams() {
+    const amount = Math.max(parseFloat(document.getElementById("log-amount").value) || 0, 0);
+    const unitSelect = document.getElementById("log-unit");
+    const opt = unitSelect.options[unitSelect.selectedIndex];
+    const gramsPerUnit = opt ? parseFloat(opt.dataset.grams) || 1 : 1;
+    const shortLabel = opt ? opt.dataset.short || "g" : "g";
+    return { amount, grams: amount * gramsPerUnit, shortLabel, unitKey: unitSelect.value };
+  }
+
+  function updateLiveNutritionPreview() {
+    const item = logModalState.selectedItem;
+    if (!item) return;
+    const { grams } = getCurrentWeighGrams();
+    const n = computeNutrition(item, grams);
+
+    document.getElementById("live-cal").textContent = fmtInt(n.cal);
+    document.getElementById("live-grams-equiv").textContent = `${fmt1(grams)} g total`;
+    document.getElementById("live-pro").textContent = `${fmt1(n.pro)}g`;
+    document.getElementById("live-carb").textContent = `${fmt1(n.carb)}g`;
+    document.getElementById("live-fat").textContent = `${fmt1(n.fat)}g`;
+    document.getElementById("live-fiber").textContent = `${fmt1(n.fiber)}g`;
+    document.getElementById("live-sodium").textContent = `${fmtInt(n.sodium)}mg`;
+    document.getElementById("live-sugar").textContent = `${fmt1(n.sugar)}g`;
+  }
+
+  function submitLogEntry(e) {
+    e.preventDefault();
+    const item = logModalState.selectedItem;
+    if (!item) return;
+    const { amount, grams, shortLabel } = getCurrentWeighGrams();
+    if (grams <= 0) {
+      showToast("Enter a weight greater than 0.");
+      return;
+    }
+
+    const meal = document.getElementById("log-meal").value;
+    const n = computeNutrition(item, grams);
+
+    if (!state.diary[currentDate]) state.diary[currentDate] = [];
+
+    if (logModalState.mode === "edit" && logModalState.editEntryId) {
+      const idx = state.diary[currentDate].findIndex(x => x.id === logModalState.editEntryId);
+      if (idx >= 0) {
+        state.diary[currentDate][idx] = {
+          ...state.diary[currentDate][idx],
+          meal,
+          amount,
+          unitLabel: shortLabel,
+          grams,
+          ...n
+        };
+      }
+      showToast(`Updated ${item.name}`);
+    } else {
+      state.diary[currentDate].push({
+        id: uid("ent"),
+        meal,
+        foodId: item.id,
+        name: item.name,
+        isRecipe: !!item.isRecipe,
+        isQuick: false,
+        amount,
+        unitLabel: shortLabel,
+        grams,
+        ...n
+      });
+      pushRecent(item.id);
+      showToast(`Logged ${fmt1(grams)}g ${item.name}`);
+    }
+
+    saveState();
+    closeModal("modal-log-food");
+    if (activeTab !== "diary") switchTab("diary");
+    else renderDiary();
+  }
+
+  // ==================== QUICK ADD MODAL ====================
+  let editingQuickEntryId = null;
+
+  function openQuickAddModal(existingEntry = null) {
+    editingQuickEntryId = existingEntry ? existingEntry.id : null;
+    document.getElementById("quick-add-title").textContent = existingEntry ? "Edit Quick Entry" : "Quick Entry";
+    document.getElementById("qa-name").value = existingEntry ? existingEntry.name : "";
+    document.getElementById("qa-meal").value = existingEntry ? existingEntry.meal : "lunch";
+    document.getElementById("qa-cal").value = existingEntry ? r0(existingEntry.cal) : "";
+    document.getElementById("qa-pro").value = existingEntry ? fmt1(existingEntry.pro) : "0";
+    document.getElementById("qa-carb").value = existingEntry ? fmt1(existingEntry.carb) : "0";
+    document.getElementById("qa-fat").value = existingEntry ? fmt1(existingEntry.fat) : "0";
+    document.getElementById("qa-fiber").value = existingEntry ? fmt1(existingEntry.fiber) : "0";
+    document.getElementById("qa-sodium").value = existingEntry ? r0(existingEntry.sodium) : "0";
+    document.getElementById("qa-sugar").value = existingEntry ? fmt1(existingEntry.sugar) : "0";
+    openModal("modal-quick-add");
+    setTimeout(() => document.getElementById("qa-name").focus(), 30);
+  }
+
+  function submitQuickAdd(e) {
+    e.preventDefault();
+    const name = document.getElementById("qa-name").value.trim();
+    if (!name) return;
+    const meal = document.getElementById("qa-meal").value;
+    const entryData = {
+      meal,
+      name,
+      isQuick: true,
+      isRecipe: false,
+      foodId: null,
+      amount: 1,
+      unitLabel: "entry",
+      grams: 0,
+      cal: parseFloat(document.getElementById("qa-cal").value) || 0,
+      pro: parseFloat(document.getElementById("qa-pro").value) || 0,
+      carb: parseFloat(document.getElementById("qa-carb").value) || 0,
+      fat: parseFloat(document.getElementById("qa-fat").value) || 0,
+      fiber: parseFloat(document.getElementById("qa-fiber").value) || 0,
+      sodium: parseFloat(document.getElementById("qa-sodium").value) || 0,
+      sugar: parseFloat(document.getElementById("qa-sugar").value) || 0
+    };
+
+    if (!state.diary[currentDate]) state.diary[currentDate] = [];
+    if (editingQuickEntryId) {
+      const idx = state.diary[currentDate].findIndex(x => x.id === editingQuickEntryId);
+      if (idx >= 0) state.diary[currentDate][idx] = { id: editingQuickEntryId, ...entryData };
+      showToast("Quick entry updated");
+    } else {
+      state.diary[currentDate].push({ id: uid("qa"), ...entryData });
+      showToast(`Added ${name}`);
+    }
+    saveState();
+    closeModal("modal-quick-add");
+    renderDiary();
+  }
+
+  // ==================== FOODS LIBRARY & CUSTOM FOOD ====================
+  function populateFoodCategoryFilter() {
+    const sel = document.getElementById("foods-category-filter");
+    const cats = [...new Set(getAllBaseFoods().map(f => f.category))].sort();
+    const prev = sel.value;
+    sel.innerHTML = `<option value="all">All Categories</option>` + cats.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join("");
+    if (cats.includes(prev)) sel.value = prev;
+  }
+
+  function renderFoodsTable() {
+    populateFoodCategoryFilter();
+    const q = document.getElementById("foods-search").value;
+    const cat = document.getElementById("foods-category-filter").value;
+    const src = document.getElementById("foods-source-filter").value;
+
+    let foods = getAllBaseFoods();
+    if (cat !== "all") foods = foods.filter(f => f.category === cat);
+    if (src === "favorites") foods = foods.filter(f => state.favorites.includes(f.id));
+    if (src === "custom") foods = foods.filter(f => f.custom);
+    if (src === "builtin") foods = foods.filter(f => !f.custom);
+    if (q.trim()) foods = foods.filter(f => matchesQuery(`${f.name} ${f.category}`, q));
+
+    foods.sort((a, b) => a.name.localeCompare(b.name));
+
+    const tbody = document.getElementById("foods-table-body");
+    if (!foods.length) {
+      tbody.innerHTML = `<tr><td colspan="10" class="muted" style="text-align:center;padding:24px">No foods match your filter.</td></tr>`;
+      return;
+    }
+
+    tbody.innerHTML = foods.map(f => {
+      const isStar = state.favorites.includes(f.id);
+      const customBtns = f.custom
+        ? `<button class="btn btn-ghost btn-xs" data-food-edit="${esc(f.id)}" title="Edit">✎</button>
+           <button class="btn btn-danger-ghost btn-xs" data-food-del="${esc(f.id)}" title="Delete">✕</button>`
+        : "";
+      return `
+        <tr>
+          <td><button class="star-btn ${isStar ? "starred" : ""}" data-food-star="${esc(f.id)}" title="Toggle favorite">${isStar ? "★" : "☆"}</button></td>
+          <td>
+            <strong>${esc(f.name)}</strong>
+            ${f.custom ? `<span class="entry-tag">Custom</span>` : ""}
+          </td>
+          <td class="muted">${esc(f.category)}</td>
+          <td class="num"><strong>${r0(f.cal)}</strong></td>
+          <td class="num" style="color:var(--pro)">${fmt1(f.pro)}g</td>
+          <td class="num" style="color:var(--carb)">${fmt1(f.carb)}g</td>
+          <td class="num" style="color:var(--fat)">${fmt1(f.fat)}g</td>
+          <td class="num">${fmt1(f.fiber)}g</td>
+          <td class="num">${r0(f.sodium)}mg</td>
+          <td style="text-align:right;white-space:nowrap">
+            <button class="btn btn-outline btn-xs" data-food-log="${esc(f.id)}">+ Log</button>
+            ${customBtns}
+          </td>
+        </tr>`;
+    }).join("");
+  }
+
+  function openCustomFoodModal(foodId = null) {
+    const existing = foodId ? state.customFoods.find(f => f.id === foodId) : null;
+    document.getElementById("custom-food-title").textContent = existing ? "Edit Custom Food" : "Create Custom Food";
+    document.getElementById("cf-id").value = existing ? existing.id : "";
+    document.getElementById("cf-name").value = existing ? existing.name : "";
+    document.getElementById("cf-category").value = existing ? existing.category : "Packaged & Custom";
+
+    // When editing, show per-100g cleanly (preserving any saved serving)
+    const firstSrv = existing && existing.servings && existing.servings[0];
+    if (existing && firstSrv && firstSrv.grams > 0) {
+      const m = firstSrv.grams / 100;
+      document.getElementById("cf-serving-grams").value = fmt1(firstSrv.grams);
+      document.getElementById("cf-serving-label").value = firstSrv.label;
+      document.getElementById("cf-cal").value = fmt1(existing.cal * m);
+      document.getElementById("cf-pro").value = fmt1(existing.pro * m);
+      document.getElementById("cf-carb").value = fmt1(existing.carb * m);
+      document.getElementById("cf-fat").value = fmt1(existing.fat * m);
+      document.getElementById("cf-fiber").value = fmt1(existing.fiber * m);
+      document.getElementById("cf-sodium").value = r0(existing.sodium * m);
+      document.getElementById("cf-sugar").value = fmt1(existing.sugar * m);
+    } else if (existing) {
+      document.getElementById("cf-serving-grams").value = "100";
+      document.getElementById("cf-serving-label").value = "";
+      document.getElementById("cf-cal").value = fmt1(existing.cal);
+      document.getElementById("cf-pro").value = fmt1(existing.pro);
+      document.getElementById("cf-carb").value = fmt1(existing.carb);
+      document.getElementById("cf-fat").value = fmt1(existing.fat);
+      document.getElementById("cf-fiber").value = fmt1(existing.fiber);
+      document.getElementById("cf-sodium").value = r0(existing.sodium);
+      document.getElementById("cf-sugar").value = fmt1(existing.sugar);
+    } else {
+      document.getElementById("cf-serving-grams").value = "100";
+      document.getElementById("cf-serving-label").value = "";
+      document.getElementById("cf-cal").value = "";
+      document.getElementById("cf-pro").value = "0";
+      document.getElementById("cf-carb").value = "0";
+      document.getElementById("cf-fat").value = "0";
+      document.getElementById("cf-fiber").value = "0";
+      document.getElementById("cf-sodium").value = "0";
+      document.getElementById("cf-sugar").value = "0";
+    }
+
+    updateCustomFoodPreview();
+    openModal("modal-custom-food");
+    setTimeout(() => document.getElementById("cf-name").focus(), 30);
+  }
+
+  function updateCustomFoodPreview() {
+    const sg = Math.max(parseFloat(document.getElementById("cf-serving-grams").value) || 100, 0.1);
+    const f = 100 / sg;
+    const cal = (parseFloat(document.getElementById("cf-cal").value) || 0) * f;
+    const pro = (parseFloat(document.getElementById("cf-pro").value) || 0) * f;
+    const carb = (parseFloat(document.getElementById("cf-carb").value) || 0) * f;
+    const fat = (parseFloat(document.getElementById("cf-fat").value) || 0) * f;
+    document.getElementById("cf-norm-preview-text").textContent =
+      `Per 100g: ${r0(cal)} kcal · ${fmt1(pro)}g P · ${fmt1(carb)}g C · ${fmt1(fat)}g F`;
+  }
+
+  function submitCustomFood(e) {
+    e.preventDefault();
+    const id = document.getElementById("cf-id").value || uid("cf");
+    const name = document.getElementById("cf-name").value.trim();
+    const category = document.getElementById("cf-category").value;
+    const sg = Math.max(parseFloat(document.getElementById("cf-serving-grams").value) || 100, 0.1);
+    const sLabel = document.getElementById("cf-serving-label").value.trim();
+    const f = 100 / sg;
+
+    const food = {
+      id,
+      name,
+      category,
+      custom: true,
+      cal: (parseFloat(document.getElementById("cf-cal").value) || 0) * f,
+      pro: (parseFloat(document.getElementById("cf-pro").value) || 0) * f,
+      carb: (parseFloat(document.getElementById("cf-carb").value) || 0) * f,
+      fat: (parseFloat(document.getElementById("cf-fat").value) || 0) * f,
+      fiber: (parseFloat(document.getElementById("cf-fiber").value) || 0) * f,
+      sodium: (parseFloat(document.getElementById("cf-sodium").value) || 0) * f,
+      sugar: (parseFloat(document.getElementById("cf-sugar").value) || 0) * f,
+      servings: sLabel ? [{ label: sLabel, grams: sg }] : (sg !== 100 ? [{ label: "1 label serving", grams: sg }] : [])
+    };
+
+    const idx = state.customFoods.findIndex(x => x.id === id);
+    if (idx >= 0) state.customFoods[idx] = food;
+    else state.customFoods.push(food);
+
+    saveState();
+    closeModal("modal-custom-food");
+    renderFoodsTable();
+    showToast(`Saved "${name}" to Food Library`);
+  }
+
+  // ==================== RECIPES ====================
+  function renderRecipes() {
+    const grid = document.getElementById("recipes-grid");
+    if (!state.recipes.length) {
+      grid.innerHTML = `
+        <div class="card" style="grid-column:1/-1;text-align:center;padding:36px 20px">
+          <div style="font-size:28px;margin-bottom:8px">🍳</div>
+          <h2>No custom recipes yet</h2>
+          <p class="muted text-sm" style="max-width:460px;margin:6px auto 16px">
+            Build meal-prep dishes by weighing raw ingredients once, then weigh your finished pot so you can scoop and log any exact gram portion on your kitchen scale.
+          </p>
+          <button class="btn btn-primary" id="btn-empty-new-recipe">+ Create Your First Recipe</button>
+        </div>`;
+      const btn = document.getElementById("btn-empty-new-recipe");
+      if (btn) btn.addEventListener("click", () => openRecipeModal());
+      return;
+    }
+
+    grid.innerHTML = state.recipes.map(rec => {
+      const asFood = recipeToFoodItem(rec);
+      const m = asFood._recipeMeta;
+      const srvCal = m.totals.cal / m.servingsCount;
+      const srvPro = m.totals.pro / m.servingsCount;
+      const srvCarb = m.totals.carb / m.servingsCount;
+      const srvFat = m.totals.fat / m.servingsCount;
+      const weightLabel = rec.cookedWeightGrams > 0
+        ? `Cooked: ${fmtInt(rec.cookedWeightGrams)}g`
+        : `Raw sum: ${fmtInt(m.rawWeight)}g`;
+
+      return `
+        <div class="card recipe-card">
+          <div class="card-header-row" style="margin-bottom:0">
+            <h2>${esc(rec.name)}</h2>
+            <span class="badge badge-neutral">${rec.ingredients.length} items</span>
+          </div>
+          <div class="recipe-meta-pills">
+            <span class="badge badge-neutral">${fmt1(m.servingsCount)} servings</span>
+            <span class="badge badge-neutral">${weightLabel}</span>
+            <span class="badge badge-neutral">${r0(m.gramsPerServing)}g / serving</span>
+          </div>
+          <div>
+            <div class="muted text-xs mb-sm">Per Serving (${r0(m.gramsPerServing)}g)</div>
+            <div class="recipe-macro-strip">
+              <div><span>Calories</span><strong>${r0(srvCal)}</strong></div>
+              <div><span>Protein</span><strong style="color:var(--pro)">${fmt1(srvPro)}g</strong></div>
+              <div><span>Carbs</span><strong style="color:var(--carb)">${fmt1(srvCarb)}g</strong></div>
+              <div><span>Fat</span><strong style="color:var(--fat)">${fmt1(srvFat)}g</strong></div>
+            </div>
+          </div>
+          <div class="muted text-xs">
+            Per 100g: <strong>${r0(asFood.cal)} kcal</strong> · ${fmt1(asFood.pro)}p / ${fmt1(asFood.carb)}c / ${fmt1(asFood.fat)}f
+          </div>
+          <div style="display:flex;gap:8px;margin-top:auto;padding-top:4px">
+            <button class="btn btn-primary btn-sm" style="flex:1" data-rec-log="${esc(rec.id)}">+ Log Portion</button>
+            <button class="btn btn-outline btn-sm" data-rec-edit="${esc(rec.id)}">Edit</button>
+            <button class="btn btn-danger-ghost btn-sm" data-rec-del="${esc(rec.id)}">✕</button>
+          </div>
+        </div>`;
+    }).join("");
+  }
+
+  function openRecipeModal(recipeId = null) {
+    const existing = recipeId ? state.recipes.find(r => r.id === recipeId) : null;
+    document.getElementById("recipe-modal-title").textContent = existing ? "Edit Recipe" : "Create Recipe";
+    document.getElementById("rec-id").value = existing ? existing.id : "";
+    document.getElementById("rec-name").value = existing ? existing.name : "";
+    document.getElementById("rec-servings").value = existing ? existing.servingsCount : 4;
+    document.getElementById("rec-cooked-weight").value = existing && existing.cookedWeightGrams ? existing.cookedWeightGrams : "";
+    document.getElementById("rec-ing-search").value = "";
+    document.getElementById("rec-ing-grams").value = "100";
+    document.getElementById("rec-ing-suggestions").classList.add("hidden");
+
+    recipeDraftIngredients = existing ? existing.ingredients.map(i => ({ ...i })) : [];
+    pendingRecipeIngredientFood = null;
+
+    renderRecipeDraft();
+    openModal("modal-recipe");
+    setTimeout(() => document.getElementById("rec-name").focus(), 30);
+  }
+
+  function renderRecipeDraft() {
+    const list = document.getElementById("rec-ingredients-list");
+    if (!recipeDraftIngredients.length) {
+      list.innerHTML = `<div class="muted text-sm" style="padding:18px;text-align:center">Search and add ingredients above to build your recipe.</div>`;
+    } else {
+      list.innerHTML = recipeDraftIngredients.map((ing, idx) => `
+        <div class="rec-ing-row">
+          <div style="flex:1;min-width:0">
+            <div class="font-medium">${esc(ing.name)}</div>
+            <div class="muted text-xs">${r0(ing.cal)} kcal · ${fmt1(ing.pro)}p / ${fmt1(ing.carb)}c / ${fmt1(ing.fat)}f</div>
+          </div>
+          <div style="display:flex;align-items:center;gap:6px">
+            <input type="number" class="input rec-ing-grams-input" min="1" step="any" value="${fmt1(ing.grams)}" data-rec-ing-idx="${idx}" aria-label="Ingredient grams" />
+            <span class="muted text-xs">g</span>
+            <button type="button" class="btn btn-danger-ghost btn-xs" data-rec-ing-rm="${idx}">✕</button>
+          </div>
+        </div>`).join("");
+    }
+
+    // Update totals bar
+    const rawW = recipeDraftIngredients.reduce((s, i) => s + (Number(i.grams) || 0), 0);
+    const cookedW = parseFloat(document.getElementById("rec-cooked-weight").value) || 0;
+    const effW = cookedW > 0 ? cookedW : Math.max(rawW, 1);
+    const srvs = Math.max(parseFloat(document.getElementById("rec-servings").value) || 1, 0.01);
+    const sum = sumEntries(recipeDraftIngredients);
+
+    const per100 = 100 / effW;
+    document.getElementById("rec-totals-bar").innerHTML = `
+      <div><strong>Total:</strong> ${r0(sum.cal)} kcal (${fmtInt(rawW)}g raw${cookedW > 0 ? ` → ${fmtInt(cookedW)}g cooked` : ""})</div>
+      <div><strong>Per Serving:</strong> ${r0(sum.cal / srvs)} kcal · ${fmt1(sum.pro / srvs)}p / ${fmt1(sum.carb / srvs)}c / ${fmt1(sum.fat / srvs)}f</div>
+      <div><strong>Per 100g:</strong> ${r0(sum.cal * per100)} kcal · ${fmt1(sum.pro * per100)}p</div>`;
+  }
+
+  function addIngredientToDraft() {
+    const q = document.getElementById("rec-ing-search").value.trim();
+    const grams = parseFloat(document.getElementById("rec-ing-grams").value) || 0;
+    if (grams <= 0) {
+      showToast("Enter ingredient weight in grams.");
+      return;
+    }
+    let food = pendingRecipeIngredientFood;
+    if (!food && q) {
+      food = getAllBaseFoods().find(f => matchesQuery(f.name, q));
+    }
+    if (!food) {
+      showToast("Select a food from the search suggestions.");
+      return;
+    }
+
+    const n = computeNutrition(food, grams);
+    recipeDraftIngredients.push({
+      foodId: food.id,
+      name: food.name,
+      grams,
+      ...n
+    });
+    pendingRecipeIngredientFood = null;
+    document.getElementById("rec-ing-search").value = "";
+    document.getElementById("rec-ing-grams").value = "100";
+    document.getElementById("rec-ing-suggestions").classList.add("hidden");
+    renderRecipeDraft();
+    document.getElementById("rec-ing-search").focus();
+  }
+
+  function submitRecipe(e) {
+    e.preventDefault();
+    const name = document.getElementById("rec-name").value.trim();
+    if (!name) return;
+    if (!recipeDraftIngredients.length) {
+      showToast("Add at least one ingredient to save this recipe.");
+      return;
+    }
+    const id = document.getElementById("rec-id").value || uid("rec");
+    const servingsCount = Math.max(parseFloat(document.getElementById("rec-servings").value) || 1, 0.25);
+    const cookedWeightGrams = parseFloat(document.getElementById("rec-cooked-weight").value) || 0;
+
+    const recipe = {
+      id,
+      name,
+      servingsCount,
+      cookedWeightGrams,
+      ingredients: recipeDraftIngredients
+    };
+
+    const idx = state.recipes.findIndex(r => r.id === id);
+    if (idx >= 0) state.recipes[idx] = recipe;
+    else state.recipes.push(recipe);
+
+    saveState();
+    closeModal("modal-recipe");
+    renderRecipes();
+    showToast(`Saved recipe "${name}"`);
+  }
+
+  // ==================== TRENDS & SVG CHARTS ====================
+  function renderTrends() {
+    const days = [];
+    const endKey = currentDate;
+    for (let i = trendsRange - 1; i >= 0; i--) {
+      const key = shiftDateKey(endKey, -i);
+      const entries = getDayEntries(key);
+      const totals = sumEntries(entries);
+      const dt = parseDateKey(key);
+      const label = dt.toLocaleDateString(undefined, { month: "numeric", day: "numeric" });
+      days.push({
+        key,
+        label,
+        logged: entries.length > 0,
+        ...totals,
+        weightKg: state.weights[key] ?? null
+      });
+    }
+
+    const loggedDays = days.filter(d => d.logged);
+    const avgCal = loggedDays.length ? loggedDays.reduce((s, d) => s + d.cal, 0) / loggedDays.length : 0;
+    const avgPro = loggedDays.length ? loggedDays.reduce((s, d) => s + d.pro, 0) / loggedDays.length : 0;
+    const avgFiber = loggedDays.length ? loggedDays.reduce((s, d) => s + d.fiber, 0) / loggedDays.length : 0;
+
+    const onTargetCount = loggedDays.filter(d => Math.abs(d.cal - state.targets.cal) <= state.targets.cal * 0.1).length;
+
+    const isImp = state.profile.unitSystem === "imperial";
+    const unit = isImp ? "lb" : "kg";
+    const weighIns = days.filter(d => d.weightKg != null);
+    let weightDeltaText = "—";
+    let weightSubText = "Log daily weights in Diary";
+    if (weighIns.length >= 2) {
+      const first = isImp ? weighIns[0].weightKg * KG_TO_LB : weighIns[0].weightKg;
+      const last = isImp ? weighIns[weighIns.length - 1].weightKg * KG_TO_LB : weighIns[weighIns.length - 1].weightKg;
+      const delta = last - first;
+      weightDeltaText = `${delta >= 0 ? "+" : ""}${fmt1(delta)} ${unit}`;
+      weightSubText = `${fmt1(first)} → ${fmt1(last)} ${unit}`;
+    } else if (weighIns.length === 1) {
+      const val = isImp ? weighIns[0].weightKg * KG_TO_LB : weighIns[0].weightKg;
+      weightDeltaText = `${fmt1(val)} ${unit}`;
+      weightSubText = "1 weigh-in recorded";
+    }
+
+    document.getElementById("trends-kpis").innerHTML = `
+      <div class="kpi-card">
+        <div class="kpi-label">Avg Daily Calories</div>
+        <div class="kpi-value">${loggedDays.length ? fmtInt(avgCal) : "—"}</div>
+        <div class="kpi-sub">Target: ${fmtInt(state.targets.cal)} kcal</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Avg Daily Protein</div>
+        <div class="kpi-value" style="color:var(--pro)">${loggedDays.length ? `${fmt1(avgPro)}g` : "—"}</div>
+        <div class="kpi-sub">Target: ${fmtInt(state.targets.pro)}g · Avg Fiber: ${fmt1(avgFiber)}g</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Days Logged (${trendsRange}d)</div>
+        <div class="kpi-value">${loggedDays.length} / ${trendsRange}</div>
+        <div class="kpi-sub">${onTargetCount} within ±10% of calorie goal</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Body Weight Trend</div>
+        <div class="kpi-value">${weightDeltaText}</div>
+        <div class="kpi-sub">${weightSubText}</div>
+      </div>`;
+
+    renderBarChartSvg("chart-calories", days, "cal", state.targets.cal, "var(--accent)", "kcal");
+    renderBarChartSvg("chart-protein", days, "pro", state.targets.pro, "var(--pro)", "g");
+    renderWeightChartSvg("chart-weight", days, isImp, unit);
+  }
+
+  function renderBarChartSvg(containerId, days, field, target, barColor, unit) {
+    const box = document.getElementById(containerId);
+    const W = 520, H = 215;
+    const padL = 44, padR = 14, padT = 16, padB = 28;
+    const plotW = W - padL - padR;
+    const plotH = H - padT - padB;
+
+    const maxData = Math.max(...days.map(d => d[field]), target * 1.15, 10);
+    const yMax = Math.ceil(maxData / 50) * 50;
+    const yScale = v => padT + plotH - (v / yMax) * plotH;
+
+    const barGap = days.length > 14 ? 2 : 5;
+    const barW = Math.max(4, (plotW - barGap * (days.length - 1)) / days.length);
+    const labelEvery = days.length > 14 ? 5 : (days.length > 7 ? 2 : 1);
+
+    // Gridlines
+    const gridLines = [0, 0.25, 0.5, 0.75, 1].map(f => {
+      const val = yMax * f;
+      const y = yScale(val);
+      return `
+        <line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="var(--border)" stroke-width="1" />
+        <text x="${padL - 6}" y="${y + 4}" text-anchor="end" font-size="10" fill="var(--text-muted)">${r0(val)}</text>`;
+    }).join("");
+
+    // Target line
+    const ty = yScale(target);
+    const targetLine = `
+      <line x1="${padL}" y1="${ty}" x2="${W - padR}" y2="${ty}" stroke="var(--text-secondary)" stroke-width="1.5" stroke-dasharray="4 4" />`;
+
+    // Bars
+    const bars = days.map((d, i) => {
+      const val = d[field];
+      const x = padL + i * (barW + barGap);
+      const y = yScale(val);
+      const h = Math.max(0, padT + plotH - y);
+      const fill = field === "cal" && val > target * 1.05 ? "var(--danger)" : barColor;
+      const showLabel = i % labelEvery === 0 || i === days.length - 1;
+      return `
+        <g>
+          <rect x="${x}" y="${y}" width="${barW}" height="${h}" rx="3" fill="${val > 0 ? fill : "var(--surface-subtle)"}" opacity="${val > 0 ? 0.9 : 0.5}">
+            <title>${d.key}: ${fmt1(val)} ${unit} (Target: ${fmtInt(target)} ${unit})</title>
+          </rect>
+          ${showLabel ? `<text x="${x + barW / 2}" y="${H - 8}" text-anchor="middle" font-size="10" fill="var(--text-muted)">${d.label}</text>` : ""}
+        </g>`;
+    }).join("");
+
+    box.innerHTML = `<svg class="chart-svg" viewBox="0 0 ${W} ${H}">${gridLines}${bars}${targetLine}</svg>`;
+  }
+
+  function renderWeightChartSvg(containerId, days, isImp, unit) {
+    const box = document.getElementById(containerId);
+    const pts = days
+      .map((d, idx) => d.weightKg != null ? { idx, key: d.key, label: d.label, val: isImp ? d.weightKg * KG_TO_LB : d.weightKg } : null)
+      .filter(Boolean);
+
+    if (!pts.length) {
+      box.innerHTML = `<div class="muted text-sm" style="text-align:center;padding:30px">No body weights logged in this range yet. Enter your daily weight in the Diary top bar to plot your trend.</div>`;
+      return;
+    }
+
+    const W = 900, H = 210;
+    const padL = 50, padR = 20, padT = 18, padB = 28;
+    const plotW = W - padL - padR;
+    const plotH = H - padT - padB;
+
+    const vals = pts.map(p => p.val);
+    const minV = Math.floor(Math.min(...vals) - 2);
+    const maxV = Math.ceil(Math.max(...vals) + 2);
+    const span = Math.max(maxV - minV, 1);
+
+    const xScale = idx => days.length <= 1 ? padL + plotW / 2 : padL + (idx / (days.length - 1)) * plotW;
+    const yScale = v => padT + plotH - ((v - minV) / span) * plotH;
+
+    const gridLines = [0, 0.5, 1].map(f => {
+      const v = minV + span * f;
+      const y = yScale(v);
+      return `
+        <line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="var(--border)" stroke-width="1" />
+        <text x="${padL - 8}" y="${y + 4}" text-anchor="end" font-size="10.5" fill="var(--text-muted)">${fmt1(v)}</text>`;
+    }).join("");
+
+    const pathD = pts.map((p, i) => `${i === 0 ? "M" : "L"} ${xScale(p.idx)} ${yScale(p.val)}`).join(" ");
+    const dots = pts.map(p => `
+      <circle cx="${xScale(p.idx)}" cy="${yScale(p.val)}" r="4.5" fill="var(--accent)" stroke="var(--surface)" stroke-width="2">
+        <title>${p.key}: ${fmt1(p.val)} ${unit}</title>
+      </circle>`).join("");
+
+    const labelEvery = days.length > 14 ? 5 : (days.length > 7 ? 2 : 1);
+    const xLabels = days.map((d, i) => (i % labelEvery === 0 || i === days.length - 1)
+      ? `<text x="${xScale(i)}" y="${H - 8}" text-anchor="middle" font-size="10" fill="var(--text-muted)">${d.label}</text>`
+      : "").join("");
+
+    box.innerHTML = `
+      <svg class="chart-svg" viewBox="0 0 ${W} ${H}">
+        ${gridLines}
+        <path d="${pathD}" fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" />
+        ${dots}
+        ${xLabels}
+      </svg>`;
+  }
+
+  // ==================== TARGETS & TDEE CALCULATOR ====================
+  function renderTargetsView() {
+    const p = state.profile;
+    const isImp = p.unitSystem === "imperial";
+
+    document.querySelectorAll("#body-unit-control .seg-btn").forEach(btn => {
+      btn.classList.toggle("active", btn.dataset.unit === p.unitSystem);
+    });
+    document.getElementById("field-height-imp").classList.toggle("hidden", !isImp);
+    document.getElementById("field-height-met").classList.toggle("hidden", isImp);
+    document.getElementById("calc-weight-label").textContent = isImp ? "Weight (lbs)" : "Weight (kg)";
+
+    document.getElementById("calc-sex").value = p.sex;
+    document.getElementById("calc-age").value = p.age;
+    document.getElementById("calc-height-ft").value = p.heightFt;
+    document.getElementById("calc-height-in").value = p.heightIn;
+    document.getElementById("calc-height-cm").value = r0(p.heightCm);
+    document.getElementById("calc-weight").value = fmt1(isImp ? p.weightKg * KG_TO_LB : p.weightKg);
+    document.getElementById("calc-activity").value = String(p.activity);
+    document.getElementById("calc-goal").value = String(p.goalDelta);
+    document.getElementById("calc-split").value = p.split;
+
+    // Populate manual targets form
+    const t = state.targets;
+    document.getElementById("target-cal").value = r0(t.cal);
+    document.getElementById("target-pro").value = r0(t.pro);
+    document.getElementById("target-carb").value = r0(t.carb);
+    document.getElementById("target-fat").value = r0(t.fat);
+    document.getElementById("target-fiber").value = r0(t.fiber);
+    document.getElementById("target-sodium").value = r0(t.sodium);
+    document.getElementById("target-sugar").value = r0(t.sugar);
+
+    updateTdeePreview();
+    updateManualCalCheck();
+  }
+
+  function calculateTdeeFromForm() {
+    const isImp = state.profile.unitSystem === "imperial";
+    const sex = document.getElementById("calc-sex").value;
+    const age = Math.max(parseFloat(document.getElementById("calc-age").value) || 28, 15);
+    let heightCm;
+    if (isImp) {
+      const ft = parseFloat(document.getElementById("calc-height-ft").value) || 5;
+      const inc = parseFloat(document.getElementById("calc-height-in").value) || 0;
+      heightCm = (ft * 12 + inc) * 2.54;
+    } else {
+      heightCm = parseFloat(document.getElementById("calc-height-cm").value) || 175;
+    }
+    const rawW = parseFloat(document.getElementById("calc-weight").value) || 170;
+    const weightKg = isImp ? rawW / KG_TO_LB : rawW;
+    const weightLbs = weightKg * KG_TO_LB;
+    const activity = parseFloat(document.getElementById("calc-activity").value) || 1.55;
+    const goalDelta = parseFloat(document.getElementById("calc-goal").value) || 0;
+    const split = document.getElementById("calc-split").value;
+
+    // Mifflin-St Jeor Equation
+    const bmr = 10 * weightKg + 6.25 * heightCm - 5 * age + (sex === "male" ? 5 : -161);
+    const tdee = bmr * activity;
+    const cal = Math.max(1200, Math.round((tdee + goalDelta) / 10) * 10);
+
+    let pro, carb, fat;
+    if (split === "high-protein-bw") {
+      pro = Math.round(weightLbs * 0.9);
+      fat = Math.round((cal * 0.27) / 9);
+      carb = Math.max(20, Math.round((cal - pro * 4 - fat * 9) / 4));
+    } else {
+      const ratios = {
+        balanced: [0.30, 0.40, 0.30],
+        "high-protein": [0.35, 0.35, 0.30],
+        athletic: [0.30, 0.45, 0.25],
+        "low-carb": [0.35, 0.20, 0.45]
+      }[split] || [0.30, 0.40, 0.30];
+      pro = Math.round((cal * ratios[0]) / 4);
+      carb = Math.round((cal * ratios[1]) / 4);
+      fat = Math.round((cal * ratios[2]) / 9);
+    }
+
+    const fiber = Math.round((cal / 1000) * 14);
+    const sugar = Math.round((cal * 0.08) / 4);
+
+    return {
+      bmr: r0(bmr),
+      tdee: r0(tdee),
+      cal,
+      pro,
+      carb,
+      fat,
+      fiber,
+      sodium: 2300,
+      sugar,
+      profileSnapshot: {
+        sex,
+        age,
+        heightFt: Math.floor(heightCm / 2.54 / 12),
+        heightIn: r1((heightCm / 2.54) % 12),
+        heightCm,
+        weightKg,
+        activity,
+        goalDelta,
+        split
+      }
+    };
+  }
+
+  function updateTdeePreview() {
+    const res = calculateTdeeFromForm();
+    document.getElementById("prev-bmr").textContent = `${fmtInt(res.bmr)} kcal`;
+    document.getElementById("prev-tdee").textContent = `${fmtInt(res.tdee)} kcal`;
+    document.getElementById("prev-cal").textContent = `${fmtInt(res.cal)} kcal`;
+    document.getElementById("prev-macros").textContent =
+      `Suggested: ${res.pro}g Protein · ${res.carb}g Carbs · ${res.fat}g Fat · ${res.fiber}g Fiber`;
+  }
+
+  function updateManualCalCheck() {
+    const cal = parseFloat(document.getElementById("target-cal").value) || 0;
+    const p = parseFloat(document.getElementById("target-pro").value) || 0;
+    const c = parseFloat(document.getElementById("target-carb").value) || 0;
+    const f = parseFloat(document.getElementById("target-fat").value) || 0;
+    const macroKcal = Math.round(p * 4 + c * 4 + f * 9);
+    const diff = macroKcal - cal;
+    const el = document.getElementById("manual-cal-check");
+    el.textContent = `Macro sum: ${fmtInt(macroKcal)} kcal (${diff === 0 ? "exact match" : (diff > 0 ? `+${diff}` : diff) + " vs calorie target"})`;
+  }
+
+  // ==================== DATA MANAGEMENT ====================
+  function exportJsonBackup() {
+    const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+    downloadBlob(blob, `macroscale-backup-${toDateKey(new Date())}.json`);
+    showToast("Exported JSON backup");
+  }
+
+  function importJsonBackup(file) {
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = JSON.parse(String(reader.result));
+        if (!parsed || typeof parsed !== "object" || !parsed.targets) {
+          throw new Error("Invalid backup file");
+        }
+        const def = createDefaultState();
+        state = {
+          ...def,
+          ...parsed,
+          targets: { ...def.targets, ...parsed.targets },
+          profile: { ...def.profile, ...(parsed.profile || {}) }
+        };
+        saveState();
+        applyTheme();
+        renderDiary();
+        renderTargetsView();
+        showToast("Backup restored successfully");
+      } catch (err) {
+        showToast("Could not import file — invalid MacroScale JSON.");
+      }
+    };
+    reader.readAsText(file);
+  }
+
+  function exportDiaryCsv() {
+    const rows = [["Date", "Meal", "Food", "Amount", "Unit", "Grams", "Calories", "Protein_g", "Carbs_g", "Fat_g", "Fiber_g", "Sodium_mg", "Sugar_g"]];
+    const dates = Object.keys(state.diary).sort();
+    dates.forEach(date => {
+      (state.diary[date] || []).forEach(e => {
+        rows.push([
+          date, e.meal, e.name, fmt1(e.amount), e.unitLabel, fmt1(e.grams),
+          r0(e.cal), fmt1(e.pro), fmt1(e.carb), fmt1(e.fat), fmt1(e.fiber), r0(e.sodium), fmt1(e.sugar)
+        ]);
+      });
+    });
+    const csv = rows.map(r => r.map(cell => `"${String(cell ?? "").replace(/"/g, '""')}"`).join(",")).join("\r\n");
+    downloadBlob(new Blob([csv], { type: "text/csv;charset=utf-8" }), `macroscale-diary-${toDateKey(new Date())}.csv`);
+    showToast("Exported Diary CSV");
+  }
+
+  function downloadBlob(blob, filename) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  function loadSampleDay() {
+    const samples = [
+      { meal: "breakfast", foodId: "usda-rolled-oats-dry", grams: 60 },
+      { meal: "breakfast", foodId: "usda-whey-protein", grams: 32 },
+      { meal: "breakfast", foodId: "usda-blueberries", grams: 95 },
+      { meal: "breakfast", foodId: "usda-peanut-butter", grams: 16 },
+      { meal: "lunch", foodId: "usda-chicken-breast-cooked", grams: 175 },
+      { meal: "lunch", foodId: "usda-white-rice-cooked", grams: 210 },
+      { meal: "lunch", foodId: "usda-broccoli-cooked", grams: 130 },
+      { meal: "lunch", foodId: "usda-olive-oil", grams: 10 },
+      { meal: "dinner", foodId: "usda-salmon-cooked", grams: 165 },
+      { meal: "dinner", foodId: "usda-sweet-potato-baked", grams: 220 },
+      { meal: "dinner", foodId: "usda-asparagus", grams: 120 },
+      { meal: "snacks", foodId: "usda-greek-yogurt-0", grams: 185 },
+      { meal: "snacks", foodId: "usda-honey", grams: 12 }
+    ];
+
+    if (!state.diary[currentDate]) state.diary[currentDate] = [];
+    samples.forEach(s => {
+      const food = findCatalogItemById(s.foodId);
+      if (!food) return;
+      const n = computeNutrition(food, s.grams);
+      state.diary[currentDate].push({
+        id: uid("ent"),
+        meal: s.meal,
+        foodId: food.id,
+        name: food.name,
+        isRecipe: false,
+        isQuick: false,
+        amount: s.grams,
+        unitLabel: "g",
+        grams: s.grams,
+        ...n
+      });
+    });
+    state.welcomeDismissed = true;
+    saveState();
+    renderDiary();
+    showToast("Loaded sample weighed day!");
+  }
+
+  // ==================== MODAL HELPERS ====================
+  function openModal(id) {
+    document.getElementById(id).classList.remove("hidden");
+  }
+
+  function closeModal(id) {
+    document.getElementById(id).classList.add("hidden");
+  }
+
+  function closeAllModals() {
+    document.querySelectorAll(".modal-backdrop").forEach(m => m.classList.add("hidden"));
+  }
+
+  // ==================== EVENT LISTENERS ====================
+  function bindEvents() {
+    // Nav tabs
+    document.querySelectorAll(".nav-tab").forEach(btn => {
+      btn.addEventListener("click", () => switchTab(btn.dataset.tab));
+    });
+
+    // Theme toggle
+    document.getElementById("btn-theme-toggle").addEventListener("click", () => {
+      state.theme = state.theme === "dark" ? "light" : "dark";
+      saveState();
+      applyTheme();
+    });
+
+    // Global Add button
+    document.getElementById("btn-global-add").addEventListener("click", () => openLogFoodModal("breakfast"));
+
+    // Keyboard shortcuts
+    document.addEventListener("keydown", e => {
+      const tag = document.activeElement && document.activeElement.tagName;
+      const inInput = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
+      if (e.key === "Escape") {
+        closeAllModals();
+        return;
+      }
+      if ((e.key === "/" && !inInput) || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k")) {
+        e.preventDefault();
+        openLogFoodModal("breakfast");
+      }
+    });
+
+    // Modal close buttons & backdrop click
+    document.querySelectorAll("[data-close]").forEach(btn => {
+      btn.addEventListener("click", () => closeModal(btn.dataset.close));
+    });
+    document.querySelectorAll(".modal-backdrop").forEach(backdrop => {
+      backdrop.addEventListener("click", e => {
+        if (e.target === backdrop) backdrop.classList.add("hidden");
+      });
+    });
+
+    // Diary Date Navigation
+    document.getElementById("btn-prev-day").addEventListener("click", () => {
+      currentDate = shiftDateKey(currentDate, -1);
+      renderDiary();
+    });
+    document.getElementById("btn-next-day").addEventListener("click", () => {
+      currentDate = shiftDateKey(currentDate, 1);
+      renderDiary();
+    });
+    document.getElementById("btn-today").addEventListener("click", () => {
+      currentDate = toDateKey(new Date());
+      renderDiary();
+    });
+    document.getElementById("date-input").addEventListener("change", e => {
+      if (e.target.value) {
+        currentDate = e.target.value;
+        renderDiary();
+      }
+    });
+
+    // Daily Weight Input
+    document.getElementById("daily-weight-input").addEventListener("change", e => {
+      const raw = parseFloat(e.target.value);
+      if (!raw || raw <= 0) {
+        delete state.weights[currentDate];
+      } else {
+        const isImp = state.profile.unitSystem === "imperial";
+        state.weights[currentDate] = isImp ? raw / KG_TO_LB : raw;
+        showToast("Body weight saved");
+      }
+      saveState();
+    });
+
+    // Copy Yesterday
+    document.getElementById("btn-copy-prev").addEventListener("click", () => {
+      const prevKey = shiftDateKey(currentDate, -1);
+      const prevEntries = getDayEntries(prevKey);
+      if (!prevEntries.length) {
+        showToast("No entries found on the previous day.");
+        return;
+      }
+      if (!state.diary[currentDate]) state.diary[currentDate] = [];
+      const copies = prevEntries.map(item => ({ ...item, id: uid("ent") }));
+      state.diary[currentDate].push(...copies);
+      saveState();
+      renderDiary();
+      showToast(`Copied ${copies.length} items from previous day`);
+    });
+
+    // Quick Add
+    document.getElementById("btn-quick-add").addEventListener("click", () => openQuickAddModal());
+    document.getElementById("quick-add-form").addEventListener("submit", submitQuickAdd);
+
+    // Welcome Banner
+    document.getElementById("btn-load-sample").addEventListener("click", loadSampleDay);
+    document.getElementById("btn-dismiss-welcome").addEventListener("click", () => {
+      state.welcomeDismissed = true;
+      saveState();
+      renderDiary();
+    });
+
+    // Meal container delegated clicks
+    document.getElementById("meals-container").addEventListener("click", e => {
+      const btn = e.target.closest("[data-action]");
+      if (!btn) return;
+      const action = btn.dataset.action;
+      if (action === "add-to-meal") {
+        openLogFoodModal(btn.dataset.meal);
+      } else if (action === "edit-entry") {
+        openEditEntryModal(btn.dataset.id);
+      } else if (action === "dup-entry") {
+        const list = state.diary[currentDate] || [];
+        const orig = list.find(x => x.id === btn.dataset.id);
+        if (orig) {
+          list.push({ ...orig, id: uid("ent") });
+          saveState();
+          renderDiary();
+          showToast(`Duplicated ${orig.name}`);
+        }
+      } else if (action === "del-entry") {
+        const list = state.diary[currentDate] || [];
+        const idx = list.findIndex(x => x.id === btn.dataset.id);
+        if (idx >= 0) {
+          const [removed] = list.splice(idx, 1);
+          saveState();
+          renderDiary();
+          showToast(`Removed ${removed.name}`);
+        }
+      }
+    });
+
+    // Log Food Modal controls
+    const logSearchInput = document.getElementById("log-search-input");
+    logSearchInput.addEventListener("input", renderLogSearchResults);
+    logSearchInput.addEventListener("keydown", e => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        const firstBtn = document.querySelector("#log-search-results [data-select-food]");
+        if (firstBtn) {
+          const item = findCatalogItemById(firstBtn.dataset.selectFood);
+          if (item) {
+            selectFoodForWeighing(item);
+            const amt = document.getElementById("log-amount");
+            amt.focus();
+            amt.select();
+          }
+        }
+      }
+    });
+    document.getElementById("log-filter-pills").addEventListener("click", e => {
+      const pill = e.target.closest(".pill");
+      if (!pill) return;
+      logModalState.filter = pill.dataset.filter;
+      document.querySelectorAll("#log-filter-pills .pill").forEach(p => p.classList.toggle("active", p === pill));
+      renderLogSearchResults();
+    });
+    document.getElementById("log-search-results").addEventListener("click", e => {
+      const row = e.target.closest("[data-select-food]");
+      if (!row) return;
+      const item = findCatalogItemById(row.dataset.selectFood);
+      if (item) {
+        selectFoodForWeighing(item);
+        const amt = document.getElementById("log-amount");
+        amt.focus();
+        amt.select();
+      }
+    });
+    document.getElementById("btn-sel-star").addEventListener("click", () => {
+      if (!logModalState.selectedItem) return;
+      toggleFavorite(logModalState.selectedItem.id);
+      const isStar = state.favorites.includes(logModalState.selectedItem.id);
+      const starBtn = document.getElementById("btn-sel-star");
+      starBtn.textContent = isStar ? "★" : "☆";
+      starBtn.classList.toggle("starred", isStar);
+      renderLogSearchResults();
+    });
+    document.getElementById("log-amount").addEventListener("input", updateLiveNutritionPreview);
+    document.getElementById("log-unit").addEventListener("change", () => {
+      // When switching to a named serving (like 1 large egg), default amount to 1; when switching to g, default to 100
+      const unitVal = document.getElementById("log-unit").value;
+      const amtInput = document.getElementById("log-amount");
+      if (unitVal.startsWith("srv_")) amtInput.value = "1";
+      else if (unitVal === "oz") amtInput.value = "4";
+      else if (unitVal === "lb") amtInput.value = "0.5";
+      else if (parseFloat(amtInput.value) <= 10) amtInput.value = "100";
+      updateLiveNutritionPreview();
+    });
+    document.getElementById("scale-chips").addEventListener("click", e => {
+      const chip = e.target.closest(".chip");
+      if (!chip) return;
+      const unitSelect = document.getElementById("log-unit");
+      const amtInput = document.getElementById("log-amount");
+      if (chip.dataset.setG) {
+        unitSelect.value = "g";
+        amtInput.value = chip.dataset.setG;
+      } else if (chip.dataset.addG) {
+        if (unitSelect.value !== "g") {
+          const { grams } = getCurrentWeighGrams();
+          unitSelect.value = "g";
+          amtInput.value = fmt1(grams + parseFloat(chip.dataset.addG));
+        } else {
+          const cur = parseFloat(amtInput.value) || 0;
+          amtInput.value = fmt1(cur + parseFloat(chip.dataset.addG));
+        }
+      }
+      updateLiveNutritionPreview();
+      amtInput.focus();
+    });
+    document.getElementById("log-entry-form").addEventListener("submit", submitLogEntry);
+
+    // Foods Library controls
+    document.getElementById("foods-search").addEventListener("input", renderFoodsTable);
+    document.getElementById("foods-category-filter").addEventListener("change", renderFoodsTable);
+    document.getElementById("foods-source-filter").addEventListener("change", renderFoodsTable);
+    document.getElementById("btn-new-custom-food").addEventListener("click", () => openCustomFoodModal());
+    document.getElementById("foods-table-body").addEventListener("click", e => {
+      const star = e.target.closest("[data-food-star]");
+      if (star) {
+        toggleFavorite(star.dataset.foodStar);
+        renderFoodsTable();
+        return;
+      }
+      const logBtn = e.target.closest("[data-food-log]");
+      if (logBtn) {
+        openLogFoodModal("breakfast", logBtn.dataset.foodLog);
+        return;
+      }
+      const editBtn = e.target.closest("[data-food-edit]");
+      if (editBtn) {
+        openCustomFoodModal(editBtn.dataset.foodEdit);
+        return;
+      }
+      const delBtn = e.target.closest("[data-food-del]");
+      if (delBtn) {
+        const id = delBtn.dataset.foodDel;
+        const food = state.customFoods.find(f => f.id === id);
+        if (food && confirm(`Delete custom food "${food.name}"?`)) {
+          state.customFoods = state.customFoods.filter(f => f.id !== id);
+          saveState();
+          renderFoodsTable();
+          showToast("Custom food deleted");
+        }
+      }
+    });
+
+    // Custom Food form live preview & submit
+    ["cf-serving-grams", "cf-cal", "cf-pro", "cf-carb", "cf-fat"].forEach(id => {
+      document.getElementById(id).addEventListener("input", updateCustomFoodPreview);
+    });
+    document.getElementById("custom-food-form").addEventListener("submit", submitCustomFood);
+
+    // Recipes View & Builder controls
+    document.getElementById("btn-new-recipe").addEventListener("click", () => openRecipeModal());
+    document.getElementById("recipes-grid").addEventListener("click", e => {
+      const logBtn = e.target.closest("[data-rec-log]");
+      if (logBtn) {
+        openLogFoodModal("lunch", logBtn.dataset.recLog);
+        return;
+      }
+      const editBtn = e.target.closest("[data-rec-edit]");
+      if (editBtn) {
+        openRecipeModal(editBtn.dataset.recEdit);
+        return;
+      }
+      const delBtn = e.target.closest("[data-rec-del]");
+      if (delBtn) {
+        const id = delBtn.dataset.recDel;
+        const rec = state.recipes.find(r => r.id === id);
+        if (rec && confirm(`Delete recipe "${rec.name}"?`)) {
+          state.recipes = state.recipes.filter(r => r.id !== id);
+          saveState();
+          renderRecipes();
+          showToast("Recipe deleted");
+        }
+      }
+    });
+
+    const recSearch = document.getElementById("rec-ing-search");
+    const recSugg = document.getElementById("rec-ing-suggestions");
+    recSearch.addEventListener("input", () => {
+      pendingRecipeIngredientFood = null;
+      const q = recSearch.value.trim();
+      if (!q) {
+        recSugg.classList.add("hidden");
+        return;
+      }
+      const matches = getAllBaseFoods().filter(f => matchesQuery(f.name, q)).slice(0, 12);
+      if (!matches.length) {
+        recSugg.innerHTML = `<div class="rec-sugg-item muted">No foods found</div>`;
+      } else {
+        recSugg.innerHTML = matches.map(f =>
+          `<div class="rec-sugg-item" data-pick-ing="${esc(f.id)}">
+             <span>${esc(f.name)}</span>
+             <span class="muted text-xs">${r0(f.cal)} kcal / 100g</span>
+           </div>`
+        ).join("");
+      }
+      recSugg.classList.remove("hidden");
+    });
+    recSugg.addEventListener("click", e => {
+      const item = e.target.closest("[data-pick-ing]");
+      if (!item) return;
+      const food = getAllBaseFoods().find(f => f.id === item.dataset.pickIng);
+      if (food) {
+        pendingRecipeIngredientFood = food;
+        recSearch.value = food.name;
+        recSugg.classList.add("hidden");
+        const gInput = document.getElementById("rec-ing-grams");
+        gInput.focus();
+        gInput.select();
+      }
+    });
+    document.getElementById("btn-rec-add-ing").addEventListener("click", addIngredientToDraft);
+    document.getElementById("rec-ing-grams").addEventListener("keydown", e => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        addIngredientToDraft();
+      }
+    });
+    document.getElementById("rec-servings").addEventListener("input", renderRecipeDraft);
+    document.getElementById("rec-cooked-weight").addEventListener("input", renderRecipeDraft);
+    document.getElementById("rec-ingredients-list").addEventListener("input", e => {
+      const inp = e.target.closest("[data-rec-ing-idx]");
+      if (!inp) return;
+      const idx = parseInt(inp.dataset.recIngIdx, 10);
+      const grams = Math.max(parseFloat(inp.value) || 0, 0);
+      const ing = recipeDraftIngredients[idx];
+      if (!ing) return;
+      const food = getAllBaseFoods().find(f => f.id === ing.foodId);
+      if (food) {
+        recipeDraftIngredients[idx] = { ...ing, grams, ...computeNutrition(food, grams) };
+      } else if (ing.grams > 0) {
+        const scale = grams / ing.grams;
+        recipeDraftIngredients[idx] = {
+          ...ing, grams,
+          cal: ing.cal * scale, pro: ing.pro * scale, carb: ing.carb * scale,
+          fat: ing.fat * scale, fiber: ing.fiber * scale, sodium: ing.sodium * scale, sugar: ing.sugar * scale
+        };
+      }
+      const updated = recipeDraftIngredients[idx];
+      const subEl = inp.closest(".rec-ing-row")?.querySelector(".muted.text-xs");
+      if (subEl && updated) {
+        subEl.textContent = `${r0(updated.cal)} kcal · ${fmt1(updated.pro)}p / ${fmt1(updated.carb)}c / ${fmt1(updated.fat)}f`;
+      }
+      // Update totals bar without wiping input focus
+      const rawW = recipeDraftIngredients.reduce((s, i) => s + (Number(i.grams) || 0), 0);
+      const cookedW = parseFloat(document.getElementById("rec-cooked-weight").value) || 0;
+      const effW = cookedW > 0 ? cookedW : Math.max(rawW, 1);
+      const srvs = Math.max(parseFloat(document.getElementById("rec-servings").value) || 1, 0.01);
+      const sum = sumEntries(recipeDraftIngredients);
+      const per100 = 100 / effW;
+      document.getElementById("rec-totals-bar").innerHTML = `
+        <div><strong>Total:</strong> ${r0(sum.cal)} kcal (${fmtInt(rawW)}g raw${cookedW > 0 ? ` → ${fmtInt(cookedW)}g cooked` : ""})</div>
+        <div><strong>Per Serving:</strong> ${r0(sum.cal / srvs)} kcal · ${fmt1(sum.pro / srvs)}p / ${fmt1(sum.carb / srvs)}c / ${fmt1(sum.fat / srvs)}f</div>
+        <div><strong>Per 100g:</strong> ${r0(sum.cal * per100)} kcal · ${fmt1(sum.pro * per100)}p</div>`;
+    });
+    document.getElementById("rec-ingredients-list").addEventListener("click", e => {
+      const rm = e.target.closest("[data-rec-ing-rm]");
+      if (!rm) return;
+      recipeDraftIngredients.splice(parseInt(rm.dataset.recIngRm, 10), 1);
+      renderRecipeDraft();
+    });
+    document.getElementById("recipe-form").addEventListener("submit", submitRecipe);
+
+    // Trends range buttons
+    document.getElementById("trends-range-control").addEventListener("click", e => {
+      const btn = e.target.closest(".seg-btn");
+      if (!btn) return;
+      trendsRange = parseInt(btn.dataset.days, 10);
+      document.querySelectorAll("#trends-range-control .seg-btn").forEach(b => b.classList.toggle("active", b === btn));
+      renderTrends();
+    });
+
+    // Targets & Calculator controls
+    document.getElementById("body-unit-control").addEventListener("click", e => {
+      const btn = e.target.closest(".seg-btn");
+      if (!btn) return;
+      const newUnit = btn.dataset.unit;
+      if (newUnit === state.profile.unitSystem) return;
+      // Save current height/weight into profile before toggling display
+      const snap = calculateTdeeFromForm().profileSnapshot;
+      state.profile = { ...state.profile, ...snap, unitSystem: newUnit };
+      saveState();
+      renderTargetsView();
+    });
+
+    ["calc-sex", "calc-age", "calc-height-ft", "calc-height-in", "calc-height-cm", "calc-weight", "calc-activity", "calc-goal", "calc-split"].forEach(id => {
+      document.getElementById(id).addEventListener("input", updateTdeePreview);
+      document.getElementById(id).addEventListener("change", updateTdeePreview);
+    });
+
+    document.getElementById("tdee-form").addEventListener("submit", e => {
+      e.preventDefault();
+      const res = calculateTdeeFromForm();
+      state.profile = { ...state.profile, ...res.profileSnapshot };
+      state.targets = {
+        cal: res.cal,
+        pro: res.pro,
+        carb: res.carb,
+        fat: res.fat,
+        fiber: res.fiber,
+        sodium: res.sodium,
+        sugar: res.sugar
+      };
+      saveState();
+      renderTargetsView();
+      showToast(`Applied targets: ${fmtInt(res.cal)} kcal (${res.pro}P / ${res.carb}C / ${res.fat}F)`);
+    });
+
+    ["target-cal", "target-pro", "target-carb", "target-fat"].forEach(id => {
+      document.getElementById(id).addEventListener("input", updateManualCalCheck);
+    });
+
+    document.getElementById("manual-targets-form").addEventListener("submit", e => {
+      e.preventDefault();
+      state.targets = {
+        cal: parseFloat(document.getElementById("target-cal").value) || 2000,
+        pro: parseFloat(document.getElementById("target-pro").value) || 150,
+        carb: parseFloat(document.getElementById("target-carb").value) || 200,
+        fat: parseFloat(document.getElementById("target-fat").value) || 65,
+        fiber: parseFloat(document.getElementById("target-fiber").value) || 30,
+        sodium: parseFloat(document.getElementById("target-sodium").value) || 2300,
+        sugar: parseFloat(document.getElementById("target-sugar").value) || 50
+      };
+      saveState();
+      showToast("Daily targets saved");
+    });
+
+    // Data backup actions
+    document.getElementById("btn-export-json").addEventListener("click", exportJsonBackup);
+    document.getElementById("input-import-json").addEventListener("change", e => {
+      const file = e.target.files && e.target.files[0];
+      if (file) importJsonBackup(file);
+      e.target.value = "";
+    });
+    document.getElementById("btn-export-csv").addEventListener("click", exportDiaryCsv);
+    document.getElementById("btn-reset-data").addEventListener("click", () => {
+      if (confirm("Reset all diary logs, custom foods, recipes, and targets? This cannot be undone.")) {
+        state = createDefaultState();
+        saveState();
+        applyTheme();
+        renderTargetsView();
+        renderDiary();
+        showToast("All data reset");
+      }
+    });
+  }
+
+  // ==================== INIT ====================
+  function init() {
+    applyTheme();
+    bindEvents();
+    window.addEventListener("hashchange", () => {
+      const h = window.location.hash.replace(/^#/, "");
+      if (VALID_TABS.includes(h) && h !== activeTab) switchTab(h, false);
+    });
+    const initialTab = window.location.hash.replace(/^#/, "");
+    switchTab(VALID_TABS.includes(initialTab) ? initialTab : "diary", false);
+  }
+
+  document.addEventListener("DOMContentLoaded", init);
+})();

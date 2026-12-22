@@ -5,6 +5,8 @@ A gram-first, Cronometer-inspired calorie and macro tracker built for weighing f
 ## Features
 
 - **Gram-first logging (`#diary`)**: Search 142 built-in whole foods (including raw vs. cooked weights), custom foods, and recipes. Defaults to grams with quick scale presets (`50g`, `100g`, `150g`, `200g`, `+10g`, `+25g`), plus `oz`, `lb`, and household serving conversions.
+- **Faster repeat logging**: A food you have logged before opens at the last amount used, the meal is picked from the time of day, and search understands plurals and common alternate names ("eggs", "yoghurt").
+- **Safer edits**: Removing an item or copying the previous day can be undone, copying the same day twice asks first, and a page left open overnight moves to the new day when you return.
 - **Macros & key micros**: Tracks calories, protein, carbs (and net carbs), fat, fiber (goal), sodium (limit), and sugar (limit), alongside daily body weight weigh-ins.
 - **Custom foods (`#foods`)**: Enter values straight from a Nutrition Facts label; automatically normalized to per-100g while saving the label serving as an option.
 - **Cooked-weight recipes (`#recipes`)**: Weigh raw ingredients once, enter the total cooked dish weight (or servings), and scoop/log exact gram portions later.

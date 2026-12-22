@@ -1227,6 +1227,26 @@ kbd {
 }
 .app-footer a:hover { text-decoration: underline; color: var(--text); }
 
+.toast-undo {
+  margin: -6px -8px -6px 12px;
+  padding: 6px 10px;
+  min-height: 36px;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* Shown only on narrow screens */
+#btn-change-food, .macro-line { display: none; }
+.macro-line { font-size: 12.5px; font-variant-numeric: tabular-nums; margin-top: 4px; font-weight: 600; }
+.macro-line span { margin-right: 5px; }
+.macro-line .c-pro { color: var(--pro); }
+.macro-line .c-carb { color: var(--carb); }
+.macro-line .c-fat { color: var(--fat); }
+
 /* ==================== RESPONSIVE ==================== */
 @media (max-width: 960px) {
   .summary-grid { grid-template-columns: 1fr; }
@@ -1243,19 +1263,49 @@ kbd {
   }
   .log-search-pane { flex-shrink: 0; }
   .log-weigh-pane { flex-shrink: 0; border-left: none; border-top: 1px solid var(--border); padding-left: 0; padding-top: 14px; }
-  .search-results { flex: none; max-height: 185px; }
+  .search-results { flex: none; max-height: 48vh; }
+
+  /* One step at a time: search, then weigh */
+  .log-modal-body.has-selection .log-search-pane { display: none; }
+  .log-modal-body:not(.has-selection):not(.edit-mode) .log-weigh-pane { display: none; }
+  .log-weigh-pane { border-top: none; padding-top: 0; }
+  .log-modal-body:not(.edit-mode) #btn-change-food { display: inline-flex; margin: 0 0 8px -10px; }
+  .log-weigh-pane .modal-footer-inline {
+    position: sticky;
+    bottom: -16px;
+    margin: 12px -18px -16px;
+    padding: 10px 18px;
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+  }
 }
 
 @media (max-width: 680px) {
   .topbar-inner { flex-wrap: wrap; padding: 10px 14px; gap: 10px; }
   .main-content { padding: 14px 14px 44px; }
   .main-nav { order: 3; width: 100%; overflow-x: auto; justify-content: space-between; }
-  .nav-tab { padding: 8px 10px; min-height: 38px; flex: 1; text-align: center; }
-  .btn { min-height: 38px; }
-  .btn-xs { min-height: 32px; padding: 4px 8px; }
-  .btn-sm { min-height: 36px; }
+  .nav-tab { padding: 8px 10px; min-height: 44px; flex: 1; text-align: center; }
+  .btn { min-height: 44px; }
+  .btn-xs { min-height: 40px; min-width: 40px; padding: 4px 8px; }
+  .btn-icon, .back-hub-link, .star-btn { width: 44px; height: 44px; }
+  .date-picker-wrap { min-height: 44px; }
+  .brand-mark { display: none; }
+  .filter-bar .select-sm { flex: 1; min-width: 0; }
+  #btn-prev-day, #btn-next-day { width: 44px; font-size: 20px; }
+  .pill, .chip, .seg-btn { min-height: 40px; padding: 4px 12px; }
+  .entry-name-btn { min-height: 32px; }
+  .entry-amount-pill { margin-left: 0; min-height: 32px; padding: 3px 10px; }
+  /* 16px stops iPhones zooming in when a field is tapped */
+  .input, .weight-pill input { font-size: 16px; }
+  .modal { max-height: 90dvh; }
+  .macro-line { display: block; }
+  .foods-table thead { display: none; }
+  .foods-table td:nth-child(n+3):nth-child(-n+9) { display: none; }
+  .foods-table td { padding: 8px 6px; }
+  .foods-table td:last-child { padding-right: 12px; }
   .entry-macros-col.hide-sm { display: none; }
-  .meal-entries td { padding: 9px 12px; }
+  .meal-entries td { padding: 9px 6px; }
+  .meal-entries td:first-child { padding-left: 14px; }
   .ring-layout { flex-direction: column; align-items: stretch; gap: 14px; }
   .ring-container { margin: 0 auto; }
   .diary-toolbar { flex-direction: column; align-items: stretch; }
@@ -1264,4 +1314,5 @@ kbd {
   .form-grid { grid-template-columns: 1fr; }
   .weigh-inputs { grid-template-columns: 1fr 1fr; }
   #btn-global-add kbd { display: none; }
+  .toast { left: 14px; right: 14px; bottom: 14px; }
 }

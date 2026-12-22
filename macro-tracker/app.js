@@ -95,7 +95,7 @@
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     } catch (e) {
-      showToast("Storage full — export a JSON backup.", true);
+      showToast("Storage full — export a JSON backup.");
     }
   }
 
@@ -142,6 +142,10 @@
     return Number.isInteger(v) ? String(v) : v.toFixed(1);
   }
 
+  // Full-precision value for form fields, so opening and saving never changes a number
+  function numStr(n) { return String(Number((Number(n) || 0).toFixed(6))); }
+  function fmtAmount(n) { return String(Math.round((Number(n) || 0) * 100) / 100); }
+
   function esc(str) {
     return String(str ?? "")
       .replace(/&/g, "&amp;")
@@ -152,12 +156,26 @@
   }
 
   let toastTimer = null;
-  function showToast(msg) {
+  function showToast(msg, onUndo = null) {
     const el = document.getElementById("toast");
     el.textContent = msg;
+    if (typeof onUndo === "function") {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "toast-undo";
+      btn.textContent = "Undo";
+      btn.addEventListener("click", () => {
+        onUndo();
+        saveState();
+        if (activeTab === "diary") renderDiary();
+        if (activeTab === "trends") renderTrends();
+        showToast("Undone");
+      });
+      el.appendChild(btn);
+    }
     el.classList.remove("hidden");
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => el.classList.add("hidden"), 2600);
+    toastTimer = setTimeout(() => el.classList.add("hidden"), onUndo ? 7000 : 2600);
   }
 
   // ==================== CATALOG HELPERS ====================
@@ -257,11 +275,62 @@
     };
   }
 
+  // Other words people type for foods in the built-in list
+  const SEARCH_ALIASES = {
+    yoghurt: "yogurt", yoghurts: "yogurt", hamburger: "ground beef", mince: "ground",
+    oatmeal: "oats", porridge: "oats", prawn: "shrimp", prawns: "shrimp",
+    courgette: "zucchini", courgettes: "zucchini", garbanzos: "garbanzo",
+    noodles: "pasta", spaghetti: "pasta", mayo: "mayonnaise", catsup: "ketchup"
+  };
+
+  // Regexes a typed word may match: as typed, its singular/plural forms, or an alias
+  function tokenPatterns(token) {
+    const safe = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const pats = [new RegExp(safe(token))];
+    const whole = w => pats.push(new RegExp(`(^|[^a-z])${safe(w)}($|[^a-z])`));
+    if (token.length > 3) {
+      if (token.endsWith("ies")) whole(`${token.slice(0, -3)}y`);
+      if (token.endsWith("es")) whole(token.slice(0, -2));
+      if (token.endsWith("s") && !token.endsWith("ss")) whole(token.slice(0, -1));
+      if (token.endsWith("y")) whole(`${token.slice(0, -1)}ies`);
+    }
+    if (Object.hasOwn(SEARCH_ALIASES, token)) pats.push(new RegExp(safe(SEARCH_ALIASES[token])));
+    return pats;
+  }
+
+  function queryTokens(query) {
+    return String(query || "").toLowerCase().trim().split(/\s+/).filter(Boolean).map(tokenPatterns);
+  }
+
   function matchesQuery(text, query) {
-    if (!query) return true;
     const hay = text.toLowerCase();
-    const tokens = query.toLowerCase().trim().split(/\s+/).filter(Boolean);
-    return tokens.every(t => hay.includes(t));
+    return queryTokens(query).every(pats => pats.some(p => p.test(hay)));
+  }
+
+  // Put foods that are the thing searched for first ("milk" -> Milk before Greek Yogurt,
+  // "rice" -> White Rice), judged by the part of the name before the first comma
+  function rankByName(items, query) {
+    const first = queryTokens(query)[0];
+    if (!first) return items;
+    const score = item => {
+      const head = item.name.toLowerCase().split(",")[0];
+      const hits = first.map(p => head.match(p)).filter(Boolean);
+      if (hits.some(m => m.index === 0 || m.index + m[0].length === head.length)) return 0;
+      return hits.length ? 1 : 2;
+    };
+    return items.map(i => [score(i), i]).sort((x, y) => x[0] - y[0]).map(x => x[1]);
+  }
+
+  // The most recent diary entry for a food, used to prefill its usual amount
+  function lastEntryFor(foodId) {
+    const dates = Object.keys(state.diary).sort().reverse();
+    for (const date of dates) {
+      const list = state.diary[date] || [];
+      for (let i = list.length - 1; i >= 0; i--) {
+        if (list[i].foodId === foodId && list[i].grams > 0) return list[i];
+      }
+    }
+    return null;
   }
 
   function toggleFavorite(id) {
@@ -299,6 +368,40 @@
   function applyTheme() {
     document.documentElement.setAttribute("data-theme", state.theme);
     document.getElementById("theme-icon").textContent = state.theme === "dark" ? "☀" : "☾";
+  }
+
+  // ==================== NEW-DAY CHECK ====================
+  // A tab left open overnight would keep logging to yesterday. When the user comes
+  // back, move to the new day, but only if they were on "today" when it changed.
+  let lastToday = toDateKey(new Date());
+  let lastActive = Date.now();
+
+  function checkForNewDay() {
+    const today = toDateKey(new Date());
+    if (today === lastToday) return;
+    const wasOnToday = currentDate === lastToday;
+    lastToday = today;
+    if (wasOnToday) {
+      currentDate = today;
+      showToast(`New day: now on ${formatDateHeading(today)}`);
+    }
+    if (activeTab === "diary") renderDiary();
+    if (activeTab === "trends") renderTrends();
+  }
+
+  function noteActivity() {
+    // Covers a window that stayed visible all night, without interrupting someone
+    // who is logging a late snack right at midnight.
+    if (Date.now() - lastActive > 10 * 60 * 1000) checkForNewDay();
+    lastActive = Date.now();
+  }
+
+  function mealForNow() {
+    const h = new Date().getHours();
+    if (h >= 4 && h < 11) return "breakfast";
+    if (h >= 11 && h < 15) return "lunch";
+    if (h >= 17 && h < 21) return "dinner";
+    return "snacks";
   }
 
   // ==================== NAVIGATION ====================
@@ -409,8 +512,8 @@
             const amountText = entry.isQuick
               ? "Quick entry"
               : (entry.unitLabel === "g"
-                  ? `${fmt1(entry.grams)} g`
-                  : `${fmt1(entry.amount)} ${esc(entry.unitLabel)} (${r0(entry.grams)}g)`);
+                  ? `${fmtAmount(entry.grams)} g`
+                  : `${fmtAmount(entry.amount)} ${esc(entry.unitLabel)} (${r0(entry.grams)}g)`);
             const tag = entry.isRecipe ? `<span class="entry-tag">Recipe</span>` : "";
             return `
               <tr>
@@ -418,6 +521,7 @@
                   <button class="entry-name-btn" data-action="edit-entry" data-id="${esc(entry.id)}">${esc(entry.name)}</button>
                   ${tag}
                   <button class="entry-amount-pill" data-action="edit-entry" data-id="${esc(entry.id)}" title="Click to adjust weight">${amountText}</button>
+                  <div class="macro-line"><span class="c-pro">${fmt1(entry.pro)}p</span> <span class="c-carb">${fmt1(entry.carb)}c</span> <span class="c-fat">${fmt1(entry.fat)}f</span></div>
                 </td>
                 <td class="entry-macros-col hide-sm" title="Protein"><span style="color:var(--pro)">${fmt1(entry.pro)}p</span></td>
                 <td class="entry-macros-col hide-sm" title="Carbs"><span style="color:var(--carb)">${fmt1(entry.carb)}c</span></td>
@@ -483,7 +587,7 @@
   }
 
   // ==================== LOG FOOD MODAL ====================
-  function openLogFoodModal(meal = "breakfast", preselectFoodId = null) {
+  function openLogFoodModal(meal = mealForNow(), preselectFoodId = null) {
     logModalState = {
       mode: "add",
       editEntryId: null,
@@ -496,7 +600,7 @@
     document.getElementById("btn-submit-log").textContent = "Add to Diary";
     document.getElementById("log-meal").value = meal;
     document.getElementById("log-search-input").value = "";
-    document.querySelector(".log-modal-body").classList.remove("edit-mode");
+    document.querySelector(".log-modal-body").classList.remove("edit-mode", "has-selection");
 
     document.querySelectorAll("#log-filter-pills .pill").forEach(p => {
       p.classList.toggle("active", p.dataset.filter === "all");
@@ -560,7 +664,8 @@
       editEntryId: entry.id,
       filter: "all",
       selectedItem: item,
-      meal: entry.meal
+      meal: entry.meal,
+      date: currentDate
     };
 
     document.getElementById("log-modal-title").textContent = "Edit Logged Food";
@@ -595,7 +700,7 @@
     }
 
     if (query.trim()) {
-      items = items.filter(i => matchesQuery(`${i.name} ${i.category}`, query));
+      items = rankByName(items.filter(i => matchesQuery(`${i.name} ${i.category}`, query)), query);
     }
 
     // Sort: favorites & recent boosted slightly when no filter
@@ -637,6 +742,15 @@
 
   function selectFoodForWeighing(item, initialAmount = null, initialUnitLabel = null, fallbackGrams = null) {
     logModalState.selectedItem = item;
+    document.querySelector(".log-modal-body").classList.add("has-selection");
+    if (initialAmount == null) {
+      const last = lastEntryFor(item.id);
+      if (last) {
+        initialAmount = last.amount;
+        initialUnitLabel = last.unitLabel;
+        fallbackGrams = last.grams;
+      }
+    }
     document.getElementById("log-empty-selection").classList.add("hidden");
     document.getElementById("log-entry-form").classList.remove("hidden");
 
@@ -658,10 +772,10 @@
       const matched = units.find(u => (u.shortLabel || u.key) === initialUnitLabel || u.key === initialUnitLabel);
       if (matched) {
         unitSelect.value = matched.key;
-        amountInput.value = fmt1(initialAmount);
+        amountInput.value = numStr(initialAmount);
       } else {
         unitSelect.value = "g";
-        amountInput.value = fmt1(fallbackGrams || initialAmount);
+        amountInput.value = numStr(fallbackGrams || initialAmount);
       }
     } else {
       unitSelect.value = "g";
@@ -713,10 +827,11 @@
     if (!state.diary[currentDate]) state.diary[currentDate] = [];
 
     if (logModalState.mode === "edit" && logModalState.editEntryId) {
-      const idx = state.diary[currentDate].findIndex(x => x.id === logModalState.editEntryId);
+      const dayList = getDayEntries(logModalState.date);
+      const idx = dayList.findIndex(x => x.id === logModalState.editEntryId);
       if (idx >= 0) {
-        state.diary[currentDate][idx] = {
-          ...state.diary[currentDate][idx],
+        dayList[idx] = {
+          ...dayList[idx],
           meal,
           amount,
           unitLabel: shortLabel,
@@ -750,19 +865,21 @@
 
   // ==================== QUICK ADD MODAL ====================
   let editingQuickEntryId = null;
+  let editingQuickDate = null;
 
   function openQuickAddModal(existingEntry = null) {
     editingQuickEntryId = existingEntry ? existingEntry.id : null;
+    editingQuickDate = currentDate;
     document.getElementById("quick-add-title").textContent = existingEntry ? "Edit Quick Entry" : "Quick Entry";
     document.getElementById("qa-name").value = existingEntry ? existingEntry.name : "";
-    document.getElementById("qa-meal").value = existingEntry ? existingEntry.meal : "lunch";
-    document.getElementById("qa-cal").value = existingEntry ? r0(existingEntry.cal) : "";
-    document.getElementById("qa-pro").value = existingEntry ? fmt1(existingEntry.pro) : "0";
-    document.getElementById("qa-carb").value = existingEntry ? fmt1(existingEntry.carb) : "0";
-    document.getElementById("qa-fat").value = existingEntry ? fmt1(existingEntry.fat) : "0";
-    document.getElementById("qa-fiber").value = existingEntry ? fmt1(existingEntry.fiber) : "0";
-    document.getElementById("qa-sodium").value = existingEntry ? r0(existingEntry.sodium) : "0";
-    document.getElementById("qa-sugar").value = existingEntry ? fmt1(existingEntry.sugar) : "0";
+    document.getElementById("qa-meal").value = existingEntry ? existingEntry.meal : mealForNow();
+    document.getElementById("qa-cal").value = existingEntry ? numStr(existingEntry.cal) : "";
+    document.getElementById("qa-pro").value = existingEntry ? numStr(existingEntry.pro) : "0";
+    document.getElementById("qa-carb").value = existingEntry ? numStr(existingEntry.carb) : "0";
+    document.getElementById("qa-fat").value = existingEntry ? numStr(existingEntry.fat) : "0";
+    document.getElementById("qa-fiber").value = existingEntry ? numStr(existingEntry.fiber) : "0";
+    document.getElementById("qa-sodium").value = existingEntry ? numStr(existingEntry.sodium) : "0";
+    document.getElementById("qa-sugar").value = existingEntry ? numStr(existingEntry.sugar) : "0";
     openModal("modal-quick-add");
     setTimeout(() => document.getElementById("qa-name").focus(), 30);
   }
@@ -792,8 +909,9 @@
 
     if (!state.diary[currentDate]) state.diary[currentDate] = [];
     if (editingQuickEntryId) {
-      const idx = state.diary[currentDate].findIndex(x => x.id === editingQuickEntryId);
-      if (idx >= 0) state.diary[currentDate][idx] = { id: editingQuickEntryId, ...entryData };
+      const dayList = getDayEntries(editingQuickDate);
+      const idx = dayList.findIndex(x => x.id === editingQuickEntryId);
+      if (idx >= 0) dayList[idx] = { id: editingQuickEntryId, ...entryData };
       showToast("Quick entry updated");
     } else {
       state.diary[currentDate].push({ id: uid("qa"), ...entryData });
@@ -846,6 +964,7 @@
           <td>
             <strong>${esc(f.name)}</strong>
             ${f.custom ? `<span class="entry-tag">Custom</span>` : ""}
+            <div class="macro-line"><strong>${r0(f.cal)} kcal</strong> <span class="c-pro">${fmt1(f.pro)}p</span> <span class="c-carb">${fmt1(f.carb)}c</span> <span class="c-fat">${fmt1(f.fat)}f</span></div>
           </td>
           <td class="muted">${esc(f.category)}</td>
           <td class="num"><strong>${r0(f.cal)}</strong></td>
@@ -873,25 +992,25 @@
     const firstSrv = existing && existing.servings && existing.servings[0];
     if (existing && firstSrv && firstSrv.grams > 0) {
       const m = firstSrv.grams / 100;
-      document.getElementById("cf-serving-grams").value = fmt1(firstSrv.grams);
+      document.getElementById("cf-serving-grams").value = numStr(firstSrv.grams);
       document.getElementById("cf-serving-label").value = firstSrv.label;
-      document.getElementById("cf-cal").value = fmt1(existing.cal * m);
-      document.getElementById("cf-pro").value = fmt1(existing.pro * m);
-      document.getElementById("cf-carb").value = fmt1(existing.carb * m);
-      document.getElementById("cf-fat").value = fmt1(existing.fat * m);
-      document.getElementById("cf-fiber").value = fmt1(existing.fiber * m);
-      document.getElementById("cf-sodium").value = r0(existing.sodium * m);
-      document.getElementById("cf-sugar").value = fmt1(existing.sugar * m);
+      document.getElementById("cf-cal").value = numStr(existing.cal * m);
+      document.getElementById("cf-pro").value = numStr(existing.pro * m);
+      document.getElementById("cf-carb").value = numStr(existing.carb * m);
+      document.getElementById("cf-fat").value = numStr(existing.fat * m);
+      document.getElementById("cf-fiber").value = numStr(existing.fiber * m);
+      document.getElementById("cf-sodium").value = numStr(existing.sodium * m);
+      document.getElementById("cf-sugar").value = numStr(existing.sugar * m);
     } else if (existing) {
       document.getElementById("cf-serving-grams").value = "100";
       document.getElementById("cf-serving-label").value = "";
-      document.getElementById("cf-cal").value = fmt1(existing.cal);
-      document.getElementById("cf-pro").value = fmt1(existing.pro);
-      document.getElementById("cf-carb").value = fmt1(existing.carb);
-      document.getElementById("cf-fat").value = fmt1(existing.fat);
-      document.getElementById("cf-fiber").value = fmt1(existing.fiber);
-      document.getElementById("cf-sodium").value = r0(existing.sodium);
-      document.getElementById("cf-sugar").value = fmt1(existing.sugar);
+      document.getElementById("cf-cal").value = numStr(existing.cal);
+      document.getElementById("cf-pro").value = numStr(existing.pro);
+      document.getElementById("cf-carb").value = numStr(existing.carb);
+      document.getElementById("cf-fat").value = numStr(existing.fat);
+      document.getElementById("cf-fiber").value = numStr(existing.fiber);
+      document.getElementById("cf-sodium").value = numStr(existing.sodium);
+      document.getElementById("cf-sugar").value = numStr(existing.sugar);
     } else {
       document.getElementById("cf-serving-grams").value = "100";
       document.getElementById("cf-serving-label").value = "";
@@ -1046,7 +1165,7 @@
             <div class="muted text-xs">${r0(ing.cal)} kcal · ${fmt1(ing.pro)}p / ${fmt1(ing.carb)}c / ${fmt1(ing.fat)}f</div>
           </div>
           <div style="display:flex;align-items:center;gap:6px">
-            <input type="number" class="input rec-ing-grams-input" min="1" step="any" value="${fmt1(ing.grams)}" data-rec-ing-idx="${idx}" aria-label="Ingredient grams" />
+            <input type="number" class="input rec-ing-grams-input" min="1" step="any" value="${numStr(ing.grams)}" data-rec-ing-idx="${idx}" aria-label="Ingredient grams" />
             <span class="muted text-xs">g</span>
             <button type="button" class="btn btn-danger-ghost btn-xs" data-rec-ing-rm="${idx}">✕</button>
           </div>
@@ -1076,7 +1195,7 @@
     }
     let food = pendingRecipeIngredientFood;
     if (!food && q) {
-      food = getAllBaseFoods().find(f => matchesQuery(f.name, q));
+      food = rankByName(getAllBaseFoods().filter(f => matchesQuery(f.name, q)), q)[0];
     }
     if (!food) {
       showToast("Select a food from the search suggestions.");
@@ -1200,7 +1319,7 @@
 
   function renderBarChartSvg(containerId, days, field, target, barColor, unit) {
     const box = document.getElementById(containerId);
-    const W = 520, H = 215;
+    const W = Math.max(260, box.clientWidth || 520), H = 220;
     const padL = 44, padR = 14, padT = 16, padB = 28;
     const plotW = W - padL - padR;
     const plotH = H - padT - padB;
@@ -1219,7 +1338,7 @@
       const y = yScale(val);
       return `
         <line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="var(--border)" stroke-width="1" />
-        <text x="${padL - 6}" y="${y + 4}" text-anchor="end" font-size="10" fill="var(--text-muted)">${r0(val)}</text>`;
+        <text x="${padL - 6}" y="${y + 4}" text-anchor="end" font-size="11" fill="var(--text-muted)">${r0(val)}</text>`;
     }).join("");
 
     // Target line
@@ -1234,13 +1353,13 @@
       const y = yScale(val);
       const h = Math.max(0, padT + plotH - y);
       const fill = field === "cal" && val > target * 1.05 ? "var(--danger)" : barColor;
-      const showLabel = i % labelEvery === 0 || i === days.length - 1;
+      const showLabel = (days.length - 1 - i) % labelEvery === 0;
       return `
         <g>
           <rect x="${x}" y="${y}" width="${barW}" height="${h}" rx="3" fill="${val > 0 ? fill : "var(--surface-subtle)"}" opacity="${val > 0 ? 0.9 : 0.5}">
             <title>${d.key}: ${fmt1(val)} ${unit} (Target: ${fmtInt(target)} ${unit})</title>
           </rect>
-          ${showLabel ? `<text x="${x + barW / 2}" y="${H - 8}" text-anchor="middle" font-size="10" fill="var(--text-muted)">${d.label}</text>` : ""}
+          ${showLabel ? `<text x="${x + barW / 2}" y="${H - 8}" text-anchor="middle" font-size="11" fill="var(--text-muted)">${d.label}</text>` : ""}
         </g>`;
     }).join("");
 
@@ -1258,7 +1377,7 @@
       return;
     }
 
-    const W = 900, H = 210;
+    const W = Math.max(260, box.clientWidth || 900), H = 220;
     const padL = 50, padR = 20, padT = 18, padB = 28;
     const plotW = W - padL - padR;
     const plotH = H - padT - padB;
@@ -1276,7 +1395,7 @@
       const y = yScale(v);
       return `
         <line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="var(--border)" stroke-width="1" />
-        <text x="${padL - 8}" y="${y + 4}" text-anchor="end" font-size="10.5" fill="var(--text-muted)">${fmt1(v)}</text>`;
+        <text x="${padL - 8}" y="${y + 4}" text-anchor="end" font-size="11" fill="var(--text-muted)">${fmt1(v)}</text>`;
     }).join("");
 
     const pathD = pts.map((p, i) => `${i === 0 ? "M" : "L"} ${xScale(p.idx)} ${yScale(p.val)}`).join(" ");
@@ -1286,8 +1405,8 @@
       </circle>`).join("");
 
     const labelEvery = days.length > 14 ? 5 : (days.length > 7 ? 2 : 1);
-    const xLabels = days.map((d, i) => (i % labelEvery === 0 || i === days.length - 1)
-      ? `<text x="${xScale(i)}" y="${H - 8}" text-anchor="middle" font-size="10" fill="var(--text-muted)">${d.label}</text>`
+    const xLabels = days.map((d, i) => ((days.length - 1 - i) % labelEvery === 0)
+      ? `<text x="${xScale(i)}" y="${H - 8}" text-anchor="middle" font-size="11" fill="var(--text-muted)">${d.label}</text>`
       : "").join("");
 
     box.innerHTML = `
@@ -1463,7 +1582,7 @@
     dates.forEach(date => {
       (state.diary[date] || []).forEach(e => {
         rows.push([
-          date, e.meal, e.name, fmt1(e.amount), e.unitLabel, fmt1(e.grams),
+          date, e.meal, e.name, fmtAmount(e.amount), e.unitLabel, fmt1(e.grams),
           r0(e.cal), fmt1(e.pro), fmt1(e.carb), fmt1(e.fat), fmt1(e.fiber), r0(e.sodium), fmt1(e.sugar)
         ]);
       });
@@ -1553,7 +1672,16 @@
     });
 
     // Global Add button
-    document.getElementById("btn-global-add").addEventListener("click", () => openLogFoodModal("breakfast"));
+    document.getElementById("btn-global-add").addEventListener("click", () => openLogFoodModal());
+
+    // Moving to the new day after the page sat open
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden) checkForNewDay();
+    });
+    window.addEventListener("focus", checkForNewDay);
+    window.addEventListener("pageshow", checkForNewDay);
+    document.addEventListener("pointerdown", noteActivity, true);
+    document.addEventListener("keydown", noteActivity, true);
 
     // Keyboard shortcuts
     document.addEventListener("keydown", e => {
@@ -1565,7 +1693,7 @@
       }
       if ((e.key === "/" && !inInput) || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k")) {
         e.preventDefault();
-        openLogFoodModal("breakfast");
+        openLogFoodModal();
       }
     });
 
@@ -1620,12 +1748,21 @@
         showToast("No entries found on the previous day.");
         return;
       }
+      // Guard against a double tap: is every one of those items already here?
+      const sig = x => [x.meal, x.name, x.grams, x.cal].join("|");
+      const here = new Set(getDayEntries(currentDate).map(sig));
+      if (prevEntries.every(x => here.has(sig(x))) &&
+          !confirm("The previous day's items are already in this day. Copy them again?")) return;
+      const dateKey = currentDate;
       if (!state.diary[currentDate]) state.diary[currentDate] = [];
       const copies = prevEntries.map(item => ({ ...item, id: uid("ent") }));
       state.diary[currentDate].push(...copies);
       saveState();
       renderDiary();
-      showToast(`Copied ${copies.length} items from previous day`);
+      const ids = new Set(copies.map(x => x.id));
+      showToast(`Copied ${copies.length} ${copies.length === 1 ? "item" : "items"} from previous day`, () => {
+        state.diary[dateKey] = getDayEntries(dateKey).filter(x => !ids.has(x.id));
+      });
     });
 
     // Quick Add
@@ -1662,10 +1799,14 @@
         const list = state.diary[currentDate] || [];
         const idx = list.findIndex(x => x.id === btn.dataset.id);
         if (idx >= 0) {
+          const dateKey = currentDate;
           const [removed] = list.splice(idx, 1);
           saveState();
           renderDiary();
-          showToast(`Removed ${removed.name}`);
+          showToast(`Removed ${removed.name}`, () => {
+            if (!state.diary[dateKey]) state.diary[dateKey] = [];
+            state.diary[dateKey].splice(idx, 0, removed);
+          });
         }
       }
     });
@@ -1706,6 +1847,15 @@
         amt.select();
       }
     });
+    document.getElementById("btn-change-food").addEventListener("click", () => {
+      logModalState.selectedItem = null;
+      document.querySelector(".log-modal-body").classList.remove("has-selection");
+      document.getElementById("log-empty-selection").classList.remove("hidden");
+      document.getElementById("log-entry-form").classList.add("hidden");
+      renderLogSearchResults();
+      logSearchInput.focus();
+      logSearchInput.select();
+    });
     document.getElementById("btn-sel-star").addEventListener("click", () => {
       if (!logModalState.selectedItem) return;
       toggleFavorite(logModalState.selectedItem.id);
@@ -1738,10 +1888,10 @@
         if (unitSelect.value !== "g") {
           const { grams } = getCurrentWeighGrams();
           unitSelect.value = "g";
-          amtInput.value = fmt1(grams + parseFloat(chip.dataset.addG));
+          amtInput.value = numStr(grams + parseFloat(chip.dataset.addG));
         } else {
           const cur = parseFloat(amtInput.value) || 0;
-          amtInput.value = fmt1(cur + parseFloat(chip.dataset.addG));
+          amtInput.value = numStr(cur + parseFloat(chip.dataset.addG));
         }
       }
       updateLiveNutritionPreview();
@@ -1763,7 +1913,7 @@
       }
       const logBtn = e.target.closest("[data-food-log]");
       if (logBtn) {
-        openLogFoodModal("breakfast", logBtn.dataset.foodLog);
+        openLogFoodModal(undefined, logBtn.dataset.foodLog);
         return;
       }
       const editBtn = e.target.closest("[data-food-edit]");
@@ -1795,7 +1945,7 @@
     document.getElementById("recipes-grid").addEventListener("click", e => {
       const logBtn = e.target.closest("[data-rec-log]");
       if (logBtn) {
-        openLogFoodModal("lunch", logBtn.dataset.recLog);
+        openLogFoodModal(undefined, logBtn.dataset.recLog);
         return;
       }
       const editBtn = e.target.closest("[data-rec-edit]");
@@ -1825,7 +1975,7 @@
         recSugg.classList.add("hidden");
         return;
       }
-      const matches = getAllBaseFoods().filter(f => matchesQuery(f.name, q)).slice(0, 12);
+      const matches = rankByName(getAllBaseFoods().filter(f => matchesQuery(f.name, q)), q).slice(0, 12);
       if (!matches.length) {
         recSugg.innerHTML = `<div class="rec-sugg-item muted">No foods found</div>`;
       } else {
@@ -1910,6 +2060,14 @@
       trendsRange = parseInt(btn.dataset.days, 10);
       document.querySelectorAll("#trends-range-control .seg-btn").forEach(b => b.classList.toggle("active", b === btn));
       renderTrends();
+    });
+
+    // Charts are drawn to fit, so redraw them when the width changes
+    let chartWidth = window.innerWidth;
+    window.addEventListener("resize", () => {
+      if (window.innerWidth === chartWidth) return;
+      chartWidth = window.innerWidth;
+      if (activeTab === "trends") renderTrends();
     });
 
     // Targets & Calculator controls

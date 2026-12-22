@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content" />
   <meta name="robots" content="noindex, nofollow" />
   <title>MacroScale — Precision Calorie &amp; Macro Tracker</title>
   <link rel="stylesheet" href="styles.css" />
@@ -65,7 +65,7 @@
           <div class="diary-toolbar-right">
             <label class="weight-pill" title="Log today's body weight">
               <span class="weight-pill-label">Weight</span>
-              <input type="number" id="daily-weight-input" step="0.1" min="0" placeholder="—" aria-label="Daily body weight" />
+              <input type="number" id="daily-weight-input" inputmode="decimal" step="0.1" min="0" placeholder="—" aria-label="Daily body weight" />
               <span id="daily-weight-unit" class="weight-pill-unit">lb</span>
             </label>
             <button class="btn btn-outline btn-sm" id="btn-quick-add" title="Quick add calories & macros without creating a food">Quick Entry</button>
@@ -222,7 +222,7 @@
 
         <div class="card table-card">
           <div class="table-wrap">
-            <table class="data-table">
+            <table class="data-table foods-table">
               <thead>
                 <tr>
                   <th style="width:36px"></th>
@@ -510,6 +510,7 @@
           </div>
 
           <form id="log-entry-form" class="hidden">
+            <button type="button" class="btn btn-ghost btn-sm" id="btn-change-food">‹ Change food</button>
             <div class="selected-food-header">
               <div>
                 <div class="selected-food-name" id="sel-food-name"></div>
@@ -521,7 +522,7 @@
             <div class="weigh-inputs">
               <div class="field">
                 <label for="log-amount">Amount</label>
-                <input type="number" id="log-amount" class="input input-lg" step="any" min="0.01" required />
+                <input type="number" id="log-amount" class="input input-lg" inputmode="decimal" step="any" min="0.01" required />
               </div>
               <div class="field">
                 <label for="log-unit">Unit</label>
@@ -606,31 +607,31 @@
           </div>
           <div class="field">
             <label for="qa-cal">Calories (kcal)</label>
-            <input type="number" id="qa-cal" class="input" min="0" step="1" value="0" required />
+            <input type="number" id="qa-cal" class="input" min="0" inputmode="decimal" step="any" value="0" required />
           </div>
           <div class="field">
             <label for="qa-pro">Protein (g)</label>
-            <input type="number" id="qa-pro" class="input" min="0" step="0.1" value="0" />
+            <input type="number" id="qa-pro" class="input" min="0" inputmode="decimal" step="any" value="0" />
           </div>
           <div class="field">
             <label for="qa-carb">Carbs (g)</label>
-            <input type="number" id="qa-carb" class="input" min="0" step="0.1" value="0" />
+            <input type="number" id="qa-carb" class="input" min="0" inputmode="decimal" step="any" value="0" />
           </div>
           <div class="field">
             <label for="qa-fat">Fat (g)</label>
-            <input type="number" id="qa-fat" class="input" min="0" step="0.1" value="0" />
+            <input type="number" id="qa-fat" class="input" min="0" inputmode="decimal" step="any" value="0" />
           </div>
           <div class="field">
             <label for="qa-fiber">Fiber (g)</label>
-            <input type="number" id="qa-fiber" class="input" min="0" step="0.1" value="0" />
+            <input type="number" id="qa-fiber" class="input" min="0" inputmode="decimal" step="any" value="0" />
           </div>
           <div class="field">
             <label for="qa-sodium">Sodium (mg)</label>
-            <input type="number" id="qa-sodium" class="input" min="0" step="1" value="0" />
+            <input type="number" id="qa-sodium" class="input" min="0" inputmode="decimal" step="any" value="0" />
           </div>
           <div class="field">
             <label for="qa-sugar">Sugar (g)</label>
-            <input type="number" id="qa-sugar" class="input" min="0" step="0.1" value="0" />
+            <input type="number" id="qa-sugar" class="input" min="0" inputmode="decimal" step="any" value="0" />
           </div>
         </div>
         <div class="modal-footer-inline">
@@ -672,7 +673,7 @@
           </div>
           <div class="field">
             <label for="cf-serving-grams">Label Serving Weight (g)</label>
-            <input type="number" id="cf-serving-grams" class="input" min="1" step="0.1" value="100" required />
+            <input type="number" id="cf-serving-grams" class="input" min="1" inputmode="decimal" step="any" value="100" required />
           </div>
           <div class="field field-full">
             <label for="cf-serving-label">Optional Serving Label (e.g., "1 scoop", "1 bar", "2 slices")</label>
@@ -681,31 +682,31 @@
 
           <div class="field">
             <label for="cf-cal">Calories (per serving)</label>
-            <input type="number" id="cf-cal" class="input" min="0" step="0.1" required />
+            <input type="number" id="cf-cal" class="input" min="0" inputmode="decimal" step="any" required />
           </div>
           <div class="field">
             <label for="cf-pro">Protein (g)</label>
-            <input type="number" id="cf-pro" class="input" min="0" step="0.1" value="0" required />
+            <input type="number" id="cf-pro" class="input" min="0" inputmode="decimal" step="any" value="0" required />
           </div>
           <div class="field">
             <label for="cf-carb">Total Carbs (g)</label>
-            <input type="number" id="cf-carb" class="input" min="0" step="0.1" value="0" required />
+            <input type="number" id="cf-carb" class="input" min="0" inputmode="decimal" step="any" value="0" required />
           </div>
           <div class="field">
             <label for="cf-fat">Total Fat (g)</label>
-            <input type="number" id="cf-fat" class="input" min="0" step="0.1" value="0" required />
+            <input type="number" id="cf-fat" class="input" min="0" inputmode="decimal" step="any" value="0" required />
           </div>
           <div class="field">
             <label for="cf-fiber">Dietary Fiber (g)</label>
-            <input type="number" id="cf-fiber" class="input" min="0" step="0.1" value="0" />
+            <input type="number" id="cf-fiber" class="input" min="0" inputmode="decimal" step="any" value="0" />
           </div>
           <div class="field">
             <label for="cf-sodium">Sodium (mg)</label>
-            <input type="number" id="cf-sodium" class="input" min="0" step="1" value="0" />
+            <input type="number" id="cf-sodium" class="input" min="0" inputmode="decimal" step="any" value="0" />
           </div>
           <div class="field">
             <label for="cf-sugar">Total Sugars (g)</label>
-            <input type="number" id="cf-sugar" class="input" min="0" step="0.1" value="0" />
+            <input type="number" id="cf-sugar" class="input" min="0" inputmode="decimal" step="any" value="0" />
           </div>
           <div class="field cf-norm-preview">
             <span class="muted text-xs" id="cf-norm-preview-text">Per 100g: —</span>
@@ -749,7 +750,7 @@
           <label class="text-sm font-medium">Add Ingredient (weighed in grams)</label>
           <div class="recipe-adder-row">
             <input type="search" id="rec-ing-search" class="input" placeholder="Search food to add..." autocomplete="off" />
-            <input type="number" id="rec-ing-grams" class="input" min="1" step="any" value="100" placeholder="grams" style="max-width:110px" />
+            <input type="number" id="rec-ing-grams" class="input" inputmode="decimal" min="1" step="any" value="100" placeholder="grams" style="max-width:110px" />
             <button type="button" class="btn btn-outline" id="btn-rec-add-ing">Add</button>
           </div>
           <div id="rec-ing-suggestions" class="rec-suggestions hidden"></div>

@@ -1234,13 +1234,16 @@ kbd {
   .kpi-grid { grid-template-columns: repeat(2, 1fr); }
   .trends-charts-grid { grid-template-columns: 1fr; }
   .log-modal-body {
-    grid-template-columns: 1fr;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
     min-height: 0;
+    flex: 1;
     overflow-y: auto;
-    align-content: start;
   }
-  .log-weigh-pane { border-left: none; border-top: 1px solid var(--border); padding-left: 0; padding-top: 14px; }
-  .search-results { flex: none; min-height: 150px; max-height: 200px; }
+  .log-search-pane { flex-shrink: 0; }
+  .log-weigh-pane { flex-shrink: 0; border-left: none; border-top: 1px solid var(--border); padding-left: 0; padding-top: 14px; }
+  .search-results { flex: none; max-height: 185px; }
 }
 
 @media (max-width: 680px) {

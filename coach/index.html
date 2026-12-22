@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Coach</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header>
+    <div class="wrap">
+      <a class="hub" href="../" aria-label="Back to Zach Personal">←</a>
+      <h1>Coach</h1>
+      <nav>
+        <a href="../macro-tracker/">MacroScale</a>
+        <button type="button" id="btn-theme" aria-label="Switch between light and dark">Dark</button>
+      </nav>
+    </div>
+    <p class="wrap lede">Slow fat loss while keeping muscle, from your scale, your Garmin and what you log in MacroScale.</p>
+  </header>
+
+  <main class="wrap">
+    <div id="report" class="hidden">
+      <div class="two">
+        <section class="panel focus">
+          <h2>This week</h2>
+          <ol id="tips"></ol>
+        </section>
+        <section class="panel">
+          <h2>Suggested daily target</h2>
+          <div id="plan"></div>
+        </section>
+      </div>
+
+      <section id="stats" aria-label="Current numbers"></section>
+
+      <div class="controls">
+        <div id="range" role="group" aria-label="Chart range">
+          <button type="button" data-days="28" aria-pressed="false">4 weeks</button>
+          <button type="button" data-days="90" aria-pressed="true">3 months</button>
+          <button type="button" data-days="365" aria-pressed="false">1 year</button>
+        </div>
+        <label>Step goal <input type="number" id="step-goal" inputmode="numeric" min="1000" max="60000" step="500" /></label>
+      </div>
+
+      <div class="two">
+        <section class="panel">
+          <h2>Weight</h2>
+          <p class="muted small">Dots are weigh-ins. The line is the 7-day average.</p>
+          <div id="chart-weight"></div>
+        </section>
+        <section class="panel">
+          <h2>Steps</h2>
+          <p class="muted small" id="steps-note"></p>
+          <div id="chart-steps"></div>
+        </section>
+      </div>
+    </div>
+
+    <section class="panel" id="data">
+      <h2>Your data</h2>
+      <p id="data-status"></p>
+      <p id="food-status" class="muted small"></p>
+      <div class="actions">
+        <label class="btn primary">Add scale or Garmin file
+          <input type="file" id="files" accept=".csv,.json,.zip" multiple class="visually-hidden" />
+        </label>
+        <button type="button" class="btn" id="btn-paste">Paste from Shortcut</button>
+      </div>
+      <div id="paste-box" class="hidden">
+        <label for="paste-text" class="small">Paste the text here</label>
+        <textarea id="paste-text" rows="4" placeholder="Date,Steps,Weight (lb)"></textarea>
+        <button type="button" class="btn primary" id="btn-paste-add">Add</button>
+      </div>
+      <div id="import-note" class="note hidden" role="status"></div>
+
+      <details>
+        <summary>Where do I get the files?</summary>
+        <ul>
+          <li><strong>Scale:</strong> export your measurements from the scale's app as a CSV file.</li>
+          <li><strong>Garmin:</strong> request a copy of your data from your Garmin account, then choose the whole zip file here. You don't need to unzip it.</li>
+          <li><strong>Anything else:</strong> a CSV with a Date column and a Steps or Weight (lb) column also works.</li>
+        </ul>
+      </details>
+
+      <details>
+        <summary>Set up a daily iPhone Shortcut</summary>
+        <p class="small">This works if your Garmin and scale apps save to Apple Health. In the Shortcuts app, make a new shortcut with these steps:</p>
+        <ol>
+          <li><strong>Find Health Samples:</strong> Steps, where Start Date is yesterday and Source is Garmin Connect. Then <strong>Calculate Statistics:</strong> Sum. The Source filter stops your phone and watch being counted twice.</li>
+          <li><strong>Find Health Samples:</strong> Weight, where Start Date is today, sorted oldest first, limit 1.</li>
+          <li><strong>Text:</strong> use the template below. Replace each word in capitals with the matching result, and format both dates as yyyy-MM-dd.</li>
+          <li><strong>Copy to Clipboard</strong>, then <strong>Open URL</strong> with this page's address.</li>
+        </ol>
+        <pre id="template">Date,Steps,Weight (lb)
+YESTERDAY,STEPS,
+TODAY,,WEIGHT</pre>
+        <button type="button" class="btn" id="btn-copy-template">Copy template</button>
+        <p class="small">Run it each morning, then tap Paste from Shortcut. Use one browser for Coach and MacroScale, such as Safari. Icons on an iPhone home screen can keep their data separate.</p>
+      </details>
+
+      <details>
+        <summary>Back up or remove</summary>
+        <p class="small">Everything stays in this browser and is never uploaded. To restore a backup, choose it with the Add button above.</p>
+        <div class="actions">
+          <button type="button" class="btn" id="btn-export">Download backup</button>
+          <button type="button" class="btn danger hidden" id="btn-remove">Remove scale and Garmin data</button>
+        </div>
+      </details>
+    </section>
+
+    <p class="muted small">These are estimates, not medical advice. Home scales estimate body fat and muscle, so watch the direction over months, not single readings.</p>
+  </main>
+
+  <div id="toast" class="hidden" role="status"></div>
+  <script src="health.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

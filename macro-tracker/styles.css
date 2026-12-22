@@ -199,6 +199,7 @@ kbd {
   transition: background 0.15s, color 0.15s;
 }
 .nav-tab:hover { color: var(--text); }
+a.nav-tab { text-decoration: none; white-space: nowrap; }
 .nav-tab.active {
   background: var(--surface);
   color: var(--text);
@@ -1337,7 +1338,8 @@ kbd {
   .topbar-inner { flex-wrap: wrap; padding: 10px 14px; gap: 10px; }
   .main-content { padding: 14px 14px 44px; }
   .main-nav { order: 3; width: 100%; overflow-x: auto; justify-content: space-between; }
-  .nav-tab { padding: 8px 10px; min-height: 44px; flex: 1; text-align: center; }
+  a.nav-tab { display: grid; place-items: center; }
+  .nav-tab { padding: 8px 4px; min-height: 44px; flex: 1; text-align: center; }
   .btn { min-height: 44px; }
   .btn-xs { min-height: 40px; min-width: 40px; padding: 4px 8px; }
   .btn-icon, .back-hub-link, .star-btn { width: 44px; height: 44px; }

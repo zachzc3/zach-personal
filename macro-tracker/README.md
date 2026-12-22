@@ -13,6 +13,7 @@ A gram-first, Cronometer-inspired calorie and macro tracker built for weighing f
 - **Checks on scanned numbers**: Anything missing stays blank, doubtful readings are highlighted, and the app warns when protein, carbs, and fat don't add up to the calories. Always compare with the package.
 - **Backup reminder**: The diary shows a reminder after 3 logged days with no backup, then when the last one is 7 days old and something has changed.
 - **Cooked-weight recipes (`#recipes`)**: Weigh raw ingredients once, enter the total cooked dish weight (or servings), and scoop/log exact gram portions later.
+- **Linked to [Coach](../coach/)**: Scale weights imported there fill in empty days here, and targets sent from there are applied with an Undo. Coach reads the diary to compare calories eaten and burned. Weights typed here always win.
 - **Trends (`#trends`)**: 7-, 14-, and 30-day calorie, protein, and body weight charts rendered as offline SVGs.
 - **TDEE & macro calculator (`#targets`)**: Mifflin-St Jeor BMR/TDEE calculator with imperial/metric toggle, manual target overrides, JSON backup/restore, and diary CSV export.
 

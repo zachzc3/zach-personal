@@ -41,6 +41,8 @@
       },
       diary: {},        // { "YYYY-MM-DD": [ Entry ] }
       weights: {},      // { "YYYY-MM-DD": weightInKg }
+      coachWeights: {}, // the weights above that were filled in from the Coach site
+      coachTargetsAt: 0, // when the last targets taken from the Coach site were sent
       customFoods: [],  // [ Food ]
       recipes: [],      // [ Recipe ]
       favorites: [],    // [ foodOrRecipeId ]
@@ -83,6 +85,7 @@
         profile: { ...def.profile, ...(parsed.profile || {}) },
         diary: parsed.diary || {},
         weights: parsed.weights || {},
+        coachWeights: parsed.coachWeights || {},
         customFoods: Array.isArray(parsed.customFoods) ? parsed.customFoods : [],
         recipes: Array.isArray(parsed.recipes) ? parsed.recipes : [],
         favorites: Array.isArray(parsed.favorites) ? parsed.favorites : [],
@@ -405,6 +408,44 @@
     if (h >= 11 && h < 15) return "lunch";
     if (h >= 17 && h < 21) return "dinner";
     return "snacks";
+  }
+
+  // ==================== COACH SITE ====================
+  // The Coach site (../coach/) keeps its own data under "coach_v1". Each site only writes
+  // its own key: this one picks up scale weights and targets, and Coach reads the diary.
+  function syncFromCoach() {
+    let coach = null;
+    try { coach = JSON.parse(localStorage.getItem("coach_v1")); } catch { return; }
+    if (!coach) return;
+    const body = coach.body || {};
+    let changed = false;
+    for (const key of new Set([...Object.keys(body), ...Object.keys(state.coachWeights)])) {
+      const kg = body[key]?.kg ?? null, filled = state.coachWeights[key] ?? null, now = state.weights[key] ?? null;
+      // Typed and deliberately cleared weights are left alone
+      if (kg === filled || now !== filled) continue;
+      if (kg == null) { delete state.weights[key]; delete state.coachWeights[key]; }
+      else { state.weights[key] = kg; state.coachWeights[key] = kg; }
+      changed = true;
+    }
+    const sent = coach.sentTargets;
+    let before = null;
+    if (sent?.values && sent.at > (state.coachTargetsAt || 0)) {
+      before = state.targets;
+      state.targets = { ...before, ...sent.values };
+      state.coachTargetsAt = sent.at;
+      changed = true;
+    }
+    if (!changed) return;
+    saveState();
+    if (activeTab === "diary") renderDiary();
+    if (activeTab === "trends") renderTrends();
+    if (activeTab === "targets" && before) renderTargetsView();
+    if (before) {
+      showToast(`New targets from Coach: ${fmtInt(state.targets.cal)} kcal, ${fmtInt(state.targets.pro)}g protein`, () => {
+        state.targets = before;
+        if (activeTab === "targets") renderTargetsView();
+      });
+    }
   }
 
   // ==================== NAVIGATION ====================
@@ -1783,9 +1824,11 @@
           ...def,
           ...parsed,
           targets: { ...def.targets, ...parsed.targets },
-          profile: { ...def.profile, ...(parsed.profile || {}) }
+          profile: { ...def.profile, ...(parsed.profile || {}) },
+          coachTargetsAt: Date.now() // keep the restored targets
         };
         saveState();
+        syncFromCoach();
         applyTheme();
         renderDiary();
         renderTargetsView();
@@ -1906,7 +1949,8 @@
       if (!document.hidden) checkForNewDay();
     });
     window.addEventListener("focus", checkForNewDay);
-    window.addEventListener("pageshow", checkForNewDay);
+    window.addEventListener("storage", e => { if (e.key === "coach_v1") syncFromCoach(); });
+    window.addEventListener("pageshow", () => { checkForNewDay(); syncFromCoach(); });
     document.addEventListener("pointerdown", noteActivity, true);
     document.addEventListener("keydown", noteActivity, true);
 
@@ -2384,6 +2428,7 @@
     document.getElementById("btn-reset-data").addEventListener("click", () => {
       if (confirm("Reset all diary logs, custom foods, recipes, and targets? This cannot be undone.")) {
         state = createDefaultState();
+        state.coachTargetsAt = Date.now();
         saveState();
         applyTheme();
         renderTargetsView();

@@ -2727,7 +2727,43 @@ button {
  .pill-nav .nav-tab{padding:9px 1.45vw;font-size:min(2.94vw,12px)}
 }
 </style>
-<style>@media(max-width:900px){#addBtn{display:none}#activeTreeLabel{max-width:calc(100vw - 240px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#searchTriggerBtn{width:34px;padding:0;justify-content:center}#searchTriggerBtn span,#searchTriggerBtn kbd{display:none}}</style></head>
+<style>@media(max-width:900px){#addBtn{display:none}#activeTreeLabel{max-width:calc(100vw - 240px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#searchTriggerBtn{width:34px;padding:0;justify-content:center}#searchTriggerBtn span,#searchTriggerBtn kbd{display:none}}</style><style>
+.date-note{background:#fbf1df;border:1px solid #dcc294;border-radius:10px;padding:10px 12px;margin:0 0 14px;font:13px/1.5 Inter;color:#5b4322}
+.date-note p{margin:4px 0 0}
+.counts{grid-template-columns:repeat(5,1fr)}
+@media(max-width:740px){
+ .floating-top-left{max-width:calc(100vw - 172px)}
+ #activeTreeLabel{max-width:none;font-size:17px;white-space:normal;line-height:1.05;text-align:left}
+ .pill-brand{height:auto;min-height:44px;padding:4px 12px}
+ .floating-top-right .pill{min-height:44px;min-width:44px}
+ #searchTriggerBtn{width:44px;height:44px}
+ .unlock-extra{display:none}
+ .pill-nav{padding:3px;width:calc(100vw - 16px);display:flex}
+ .pill-nav .nav-tab{flex:1 1 auto;min-height:44px;padding:0 2px;font-size:12px}
+ .floating-bottom-left{bottom:max(10px,env(safe-area-inset-bottom))}
+ .floating-bottom-right{bottom:72px}
+ .floating-bottom-right .zoom-pill,.floating-bottom-right .pill-icon,.floating-bottom-right .control-select-pill{min-height:44px}
+ .floating-bottom-right .zoom-pill button{min-width:44px;min-height:44px}
+ .floating-bottom-right .pill-icon{width:44px}
+ .floating-bottom-right .zoom-pill:has(#artZoomIn){display:none}
+ #sourcesBtn{width:44px;height:44px;padding:0;justify-content:center}
+ #sourcesBtn span,#sourcesBtn .chevron{display:none}
+ .seg-pill{max-width:calc(100vw - 16px);overflow-x:auto}
+ .seg-btn{min-height:40px;padding:0 9px;font-size:12px;white-space:nowrap}
+ .chip-btn{min-height:40px}
+ .maptools{min-height:44px;padding:0 14px}
+ .maptools select,.maptools label,#placesEraSelect{min-height:44px}
+ .maptools label{display:flex;align-items:center;gap:6px}
+ #newScan{min-height:44px}
+ .person-drawer,.place-card{left:8px;right:8px;width:auto;max-width:none;top:auto;bottom:72px;max-height:min(66dvh,560px)}
+ .floating-bottom-right:has(~ *){z-index:1}
+ .drawer-close{min-width:44px;min-height:44px;display:grid;place-items:center}
+ .drawer-tab,.btn-pill{min-height:40px}
+ .proof{padding:9px 12px;font-size:12px}
+ .desk article button{min-height:40px}
+ .counts{grid-template-columns:1fr 1fr}
+}
+</style></head>
 <body>
   <div id="app" class="app-shell">
     <!-- Top Floating Chrome -->
@@ -2767,7 +2803,7 @@ button {
         <span class="search-placeholder">Search</span>
         <kbd class="kbd-hint">⌘K</kbd>
       </button>
-      <a class="pill" style="height:38px;background:#214d42;color:white;font:500 12px var(--font-sans);text-decoration:none;padding:0 14px;white-space:nowrap" href="private.html">Unlock full tree</a><button id="addBtn" class="pill pill-icon" title="Import Ancestry GEDCOM or add record" aria-label="Add or import">
+      <a class="pill" style="height:38px;background:#214d42;color:white;font:500 12px var(--font-sans);text-decoration:none;padding:0 14px;white-space:nowrap" href="private.html">Unlock<span class="unlock-extra">&nbsp;full tree</span></a><button id="addBtn" class="pill pill-icon" title="Import Ancestry GEDCOM or add record" aria-label="Add or import">
         <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
           <path d="M8 3.2v9.6M3.2 8h9.6" stroke="currentColor" stroke-width="1.45" stroke-linecap="round"/>
         </svg>
@@ -3263,6 +3299,24 @@ const PLACE_COORDS = {
   "athens": [37.98, 23.73], "greece": [39.07, 21.82], "moscow": [55.76, 37.62], "russia": [61.52, 105.32]
 };
 
+// Rough bounds stop a town, county or state name from matching the wrong region.
+const REGION_BOUNDS = [
+  [/\b(ohio|oh)\b/,38.3,42,-85,-80.4],[/\b(arizona|az)\b/,31.2,37.1,-115,-109],[/\b(texas|tx)\b/,25.7,36.6,-107,-93.4],
+  [/\billinois\b/,36.9,42.6,-91.6,-87],[/\bmissouri\b/,35.9,40.7,-95.8,-89],[/\b(pennsylvania|pa)\b/,39.6,42.4,-80.6,-74.6],
+  [/\bmichigan\b/,41.6,48.4,-90.5,-82],[/\bnew york\b/,40.4,45.1,-79.8,-71.8],[/\bcalifornia\b/,32.4,42.1,-124.5,-114],
+  [/\b(germany|deutschland|allemagne|prussia)\b/,47.2,55.1,5.8,23],[/\bfrance\b/,41,51.2,-5.3,9.7],
+  [/m[eé]xico\b/,14.4,32.8,-118,-86],[/\bvietnam\b/,8,23.5,102,110]
+];
+// Places whose names collide with a state, a country or a larger city.
+const PLACE_RULES = [
+  [/^oregon\b.*\b(ohio|lucas)/,[41.64,-83.49]],[/^port clinton\b/,[41.51,-82.94]],[/^williston\b.*ohio/,[41.60,-83.34]],
+  [/^ell+iston\b/,[41.52,-83.24]],[/\bottawa\b.*\bohio\b/,[41.53,-83.02]],[/^bowling green\b.*\b(oh|ohio)\b/,[41.37,-83.65]],
+  [/^lima\b.*\b(oh|ohio)\b/,[40.74,-84.11]],[/^toledo\b.*\bohio\b/,[41.65,-83.54]],
+  [/\bindiana\b.*\bpennsylvania\b/,[40.62,-79.15]],[/^sellnow\b/,[53.17,15.42]],[/^prussia$/,[52.8,14.5]],
+  [/^sarnen\b/,[46.90,8.24]],[/^markgr[oö]ningen\b/,[48.90,9.08]],[/^charlesbourg\b/,[46.86,-71.27]],
+  [/^assumption.*(sandwich|windsor)/,[42.31,-83.06]],[/st-denis-le-thib/,[49.57,1.43]],[/^kaskaskia\b/,[37.92,-89.91]]
+];
+
 function geocodePlace(placeStr) {
   if (!placeStr) return null;
   const lower = placeStr.trim().toLowerCase();
@@ -3271,16 +3325,20 @@ function geocodePlace(placeStr) {
   if (/^vinh long/.test(lower)) return PLACE_COORDS["vĩnh long"];
   if (/^florence/.test(lower) && !/pinal|arizona|, az/.test(lower)) return null;
   if (/^miami.*gila/.test(lower)) return [33.4,-110.87];
+  const rule = PLACE_RULES.find(([rx]) => rx.test(lower));
+  if (rule) return rule[1];
+  const bounds = REGION_BOUNDS.filter(([rx]) => rx.test(lower));
+  const fits = ([lat, lon]) => !bounds.length || bounds.some(([, s, n, w, e]) => lat >= s && lat <= n && lon >= w && lon <= e);
   const parts = lower.split(",").map((s) => s.trim()).filter(Boolean);
   // Try exact parts from most specific (city) to least specific (country)
   for (const part of parts) {
     const cleaned = part.replace(/\b(county|co\.|township|twp|parish|city|usa|united states)\b/g, "").trim();
-    if (PLACE_COORDS[part]) return PLACE_COORDS[part];
-    if (cleaned && PLACE_COORDS[cleaned]) return PLACE_COORDS[cleaned];
+    if (PLACE_COORDS[part] && fits(PLACE_COORDS[part])) return PLACE_COORDS[part];
+    if (cleaned && PLACE_COORDS[cleaned] && fits(PLACE_COORDS[cleaned])) return PLACE_COORDS[cleaned];
   }
   // Substring fallback
   for (const [key, coords] of Object.entries(PLACE_COORDS)) {
-    if (key.length > 4 && lower.includes(key)) return coords;
+    if (key.length > 4 && fits(coords) && (" " + lower.replace(/[^\p{L}\p{N}]+/gu, " ") + " ").includes(" " + key + " ")) return coords;
   }
   return null;
 }
@@ -3948,6 +4006,27 @@ function ancestorGaps(people){
  }
  return rows;
 }
+// Flag recorded dates that are impossible or very unlikely. Nothing here edits the tree.
+function dateIssues(people){
+ const byId=new Map(people.map(p=>[p.id,p])),rows=[];
+ for(const p of people){
+   if(!p.birthYear)continue;
+   const died=p.deathYear?' and dies in '+p.deathYear:'';
+   for(const id of p.children){
+     const kid=byId.get(id);if(!kid?.birthYear)continue;
+     const age=kid.birthYear-p.birthYear,woman=p.sex==='F';
+     if(age<15||(woman&&age>50)||(woman&&p.deathYear&&kid.birthYear>p.deathYear))rows.push({ids:[p.id,kid.id],title:p.name+' and '+kid.name,
+       body:p.name+' is entered as born in '+p.birthYear+died+'. '+kid.name+' is entered as born in '+kid.birthYear+', which makes the recorded parent about '+age+'. A date, an identity or the parent link needs checking.'});
+   }
+   for(const e of p.events)if(e.type==='marriage'&&e.year&&e.year-p.birthYear<14)rows.push({ids:[p.id],title:p.name+' · marriage date',
+     body:p.name+' is entered as born in '+p.birthYear+' and married in '+e.year+', at about '+(e.year-p.birthYear)+'. The birth year or the marriage entry is wrong, or two people have been merged.'});
+ }
+ return rows;
+}
+function issueNotice(p){
+ const rows=dateIssues(getTree().people).filter(r=>r.ids.includes(p.id));
+ return rows.length?'<div class="date-note"><b>Dates to check</b>'+rows.map(r=>'<p>'+esc(r.body)+'</p>').join('')+'</div>':'';
+}
 let researchGroup=0;
 function renderResearch(){
  const tree=getTree(), panel=$('#view-research');
@@ -3955,6 +4034,7 @@ function renderResearch(){
  const groups=[
    ['Reviewed records',cards.filter(a=>['Scan','Obituary'].includes(a.kind)),'Read the original sheets and published notices. Each supports specific claims.'],
    ['Possible duplicates',cards.filter(a=>a.kind==='Duplicate'),'These pairs merit comparison. All profiles and their citations remain separate.'],
+   ['Date conflicts',dateIssues(tree.people).map(r=>({title:r.title,kind:'Dates',personIds:r.ids,body:r.body})),'Recorded dates that are impossible or very unlikely. Check these before following the line further back.'],
    ['Missing parents',ancestorGaps(tree.people),'Following recorded links from '+(tree.people[0]?.name||'the first profile')+', within this redacted selection. Each row is a person missing one or both parents.'],
    ['Open questions',cards.filter(a=>['Review','Lead'].includes(a.kind)),'These are historical research leads. Open a file for repository links and evidence.']
  ];
@@ -4090,8 +4170,25 @@ function loadState() {
   } catch (e) {
     // fallback to default
   }
+  state.trees.forEach(tidyTree);
   if (!state.activeTreeId) state.activeTreeId = state.trees[0].id;
   state.selectedPersonId=getTree().people[0]?.id;state.treeScope="full";
+}
+
+// Tidy capitals for display. The GEDCOM keeps the original spelling.
+function tidyCaps(s,place){
+  if(!s)return s;
+  const cap=w=>w.charAt(0)+w.slice(1).toLowerCase();
+  return s.replace(/\\/g,' / ').replace(/\bST\.\s*(?=[A-Z])/g,'St. ').replace(/\bLEHAVRE\b/g,'Le Havre')
+   .replace(/\p{Lu}{2,}/gu,w=>/^(I{2,3}|IV|VI{0,3}|IX)$/.test(w)?w:w==='DIT'||w==='DE'?w.toLowerCase():w.length>(place?3:2)?cap(w):w);
+}
+function tidyTree(t){
+  for(const p of t.people){
+    for(const k of ['name','firstName','lastName'])p[k]=tidyCaps(p[k]);
+    for(const k of ['birthPlace','deathPlace'])p[k]=tidyCaps(p[k],true);
+    p.bio=tidyCaps(p.bio,true);
+    for(const e of p.events){e.place=tidyCaps(e.place,true);e.title=tidyCaps(e.title,true)}
+  }
 }
 
 // ---------------- VIEW SWITCHING ----------------
@@ -4242,7 +4339,7 @@ function renderBottomRightControls() {
     $("#mapResetBtn").onclick=()=>{$("#destination").value="";resetMap()};
   } else if (state.activeView === "summary") {
     slot.innerHTML = `
-      <button class="pill control-select-pill" id="sourcesBtn" aria-expanded="${state.sourcesOpen}">
+      <button class="pill control-select-pill" id="sourcesBtn" aria-label="Sources" aria-expanded="${state.sourcesOpen}">
         <svg width="13" height="13" viewBox="0 0 16 16" fill="none"><path d="M3 2.5h8.5a1.5 1.5 0 011.5 1.5v9.5H4.5A1.5 1.5 0 013 12V2.5z" stroke="currentColor" stroke-width="1.3"/><path d="M6 6h4M6 9h3" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
         <span>Sources</span>
         <svg class="chevron" width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M3 4.5L6 7.5L9 4.5" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/></svg>
@@ -4496,7 +4593,7 @@ function renderPersonDrawer(id) {
       : "";
 
     bodyHtml = `
-      <p class="drawer-bio">${esc(p.bio)}</p>
+      ${issueNotice(p)}<p class="drawer-bio">${esc(p.bio)}</p>
       ${p.occupation ? `<div style="font-size:12.5px; color:var(--accent); font-weight:500; margin-top:-10px; margin-bottom:12px;">${esc(p.occupation)}</div>` : ""}
       ${artStrip}
       ${eventsHtml}

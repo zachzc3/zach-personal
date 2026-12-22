@@ -526,6 +526,20 @@ CURATED_SERIES = [
 ]
 
 
+GENRE_NORMALIZE = {
+    "Science Fiction": "Sci-Fi",
+}
+
+
+def clean_genres(genres):
+    out = []
+    for g in genres or []:
+        g = GENRE_NORMALIZE.get(g.strip(), g.strip())
+        if g and g not in out:
+            out.append(g)
+    return out
+
+
 def excel_round(val, digits=0):
     q = Decimal("1") if digits == 0 else Decimal("1." + "0" * digits)
     res = Decimal(str(val)).quantize(q, rounding=ROUND_HALF_UP)
@@ -697,7 +711,7 @@ def build(xlsm_path, lb_data, community_map, imdb_map, out_path):
         if not m.get("runtime") and comm.get("runtime"):
             m["runtime"] = int(comm["runtime"])
         if not m.get("genres") and comm.get("genres"):
-            m["genres"] = list(comm["genres"])
+            m["genres"] = clean_genres(comm["genres"])
         if not m.get("directors") and comm.get("directors"):
             m["directors"] = list(comm["directors"])
 
@@ -754,7 +768,7 @@ def build(xlsm_path, lb_data, community_map, imdb_map, out_path):
             "lbComm10": None,
             "lbVotes": None,
             "runtime": to_int(r.get("F")),
-            "genres": [g.strip() for g in (r.get("H") or "").split(",") if g.strip()],
+            "genres": clean_genres((r.get("H") or "").split(",")),
             "directors": [d.strip() for d in (r.get("J") or "").split(",") if d.strip()],
             "lbSlug": lb["slug"] if lb else None,
             "lbRating": lb.get("lbRating") if lb else None,

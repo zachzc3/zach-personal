@@ -4,7 +4,7 @@
   const STORAGE_KEY = 'zach_movies_edits_v1';
   const THEME_KEY = 'zach_movies_theme_v1';
   const GH_TOKEN_KEY = 'zach_movies_gh_token_v1';
-  const VALID_TABS = new Set(['library', 'missing', 'series', 'crowd', 'matrix', 'tiers', 'top100', 'stats']);
+  const VALID_TABS = new Set(['library', 'missing', 'genres', 'series', 'crowd', 'matrix', 'tiers', 'top100', 'stats']);
 
   const state = {
     raw: null,
@@ -16,9 +16,11 @@
     tab: 'library',
     selectedMatrixId: null,
     selectedSeriesId: 'star-wars',
+    selectedGenre: 'Comedy',
     selectedCrowdId: null,
     lib: { q: '', tier: 'all', genre: 'all', decade: 'all', sort: 'rank', mode: 'ledger', limit: 100 },
     miss: { q: '', bucket: 'all', sort: 'year-desc', limit: 60 },
+    gen: { q: '', cardSort: 'count', filmQ: '', filmStatus: 'rated', filmSort: 'rank', mode: 'ledger', limit: 60 },
     ser: { q: '', sort: 'count', showR: true, showQ: true, showImdb: false, showLb: true },
     crowd: { target: 'lb', genre: 'all' },
     mat: { q: '', genre: 'all', decade: 'all' },
@@ -270,6 +272,7 @@
 
     $('#pillLibrary').textContent = rated.length;
     $('#pillMissing').textContent = missing.length;
+    $('#pillGenres').textContent = getGenres().length;
     $('#pillSeries').textContent = state.series.length;
     $('#pillTop100').textContent = `${t100Seen}/${state.top100.length}`;
 
@@ -324,6 +327,10 @@
     if (tab === 'series' && subId && state.series.some(s => s.id === subId)) {
       state.selectedSeriesId = subId;
     }
+    if (tab === 'genres' && subId) {
+      const match = getGenres().find(([g]) => slugify(g) === subId || g.toLowerCase() === subId.toLowerCase());
+      if (match) state.selectedGenre = match[0];
+    }
     document.querySelectorAll('#tabsBar .tab').forEach(el => {
       el.classList.toggle('active', el.dataset.tab === tab);
     });
@@ -339,6 +346,7 @@
     switch (state.tab) {
       case 'library': renderLibrary(); break;
       case 'missing': renderMissing(); break;
+      case 'genres': renderGenres(); break;
       case 'series': renderSeries(); break;
       case 'crowd': renderCrowd(); break;
       case 'matrix': renderMatrix(); break;
@@ -750,6 +758,369 @@
 
     const more = $('#btnMoreMiss');
     if (more) more.addEventListener('click', () => { state.miss.limit += 60; paintMissingResults(); });
+  }
+
+  // =========================================================================
+  // VIEW 2.5: GENRES / CATEGORY BREAKDOWN
+  // =========================================================================
+  function buildGenreSummaries() {
+    const allRated = state.movies.filter(m => m.avg != null);
+    const overallAvg = allRated.length ? allRated.reduce((s, m) => s + m.avg, 0) / allRated.length : 0;
+
+    const map = new Map();
+    for (const m of state.movies) {
+      for (const g of m.genres || []) {
+        if (!map.has(g)) map.set(g, { name: g, slug: slugify(g), films: [], rated: [], unrated: [] });
+        const entry = map.get(g);
+        entry.films.push(m);
+        if (m.avg != null) entry.rated.push(m);
+        else entry.unrated.push(m);
+      }
+    }
+
+    const out = [];
+    for (const g of map.values()) {
+      g.rated.sort((a, b) => (a.rank - b.rank) || a.title.localeCompare(b.title));
+      g.unrated.sort((a, b) => ((b.year || 0) - (a.year || 0)) || a.title.localeCompare(b.title));
+      const n = g.rated.length;
+      const avg = n ? g.rated.reduce((s, m) => s + m.avg, 0) / n : null;
+      const avgR = n ? g.rated.reduce((s, m) => s + m.rewatch, 0) / n : null;
+      const avgQ = n ? g.rated.reduce((s, m) => s + m.quality, 0) / n : null;
+      const withLb = g.rated.filter(m => m.deltaLb != null);
+      const withIm = g.rated.filter(m => m.deltaImdb != null);
+      const biasLb = withLb.length ? withLb.reduce((s, m) => s + m.deltaLb, 0) / withLb.length : null;
+      const biasIm = withIm.length ? withIm.reduce((s, m) => s + m.deltaImdb, 0) / withIm.length : null;
+      out.push({
+        ...g,
+        avg,
+        avgR,
+        avgQ,
+        deltaOverall: avg != null ? round2(avg - overallAvg) : null,
+        deltaAxis: avgR != null && avgQ != null ? round2(avgR - avgQ) : null,
+        biasLb,
+        biasIm,
+        best: g.rated[0] || null,
+        worst: g.rated[g.rated.length - 1] || null,
+        top3: g.rated.slice(0, 3),
+      });
+    }
+    return { list: out, overallAvg };
+  }
+
+  function renderGenres() {
+    const { list, overallAvg } = buildGenreSummaries();
+    if (!list.some(g => g.name === state.selectedGenre) && list.length) {
+      state.selectedGenre = [...list].sort((a, b) => b.rated.length - a.rated.length)[0].name;
+    }
+
+    const byCount = [...list].sort((a, b) => b.rated.length - a.rated.length);
+    $('#app').innerHTML = `
+      <div class="filter-pills" id="genreQuickPills">
+        ${byCount.map(g => `<button type="button" class="pill-btn${g.name === state.selectedGenre ? ' active' : ''}" data-gpick="${esc(g.name)}">${esc(g.name)} (${g.rated.length})</button>`).join('')}
+      </div>
+
+      <div id="genreSpotlightWrap"></div>
+
+      <div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px;margin-bottom:10px">
+        <h2 style="margin:0;font:700 22px/1.2 var(--font-display)">All ${list.length} Categories Compared</h2>
+        <span style="font-size:12.5px;color:var(--mute)">Multi-genre movies appear in each matching category &middot; Overall mean ${overallAvg.toFixed(2)}</span>
+      </div>
+      <div class="toolbar">
+        <input id="genCardSearch" class="search-input" type="search" placeholder="Filter categories…" value="${esc(state.gen.q)}" autocomplete="off">
+        <select id="genCardSort" class="select-input" aria-label="Sort categories">
+          <option value="count"${state.gen.cardSort === 'count' ? ' selected' : ''}>Sort: Most Rated Films</option>
+          <option value="avg-desc"${state.gen.cardSort === 'avg-desc' ? ' selected' : ''}>Sort: Highest Average</option>
+          <option value="avg-asc"${state.gen.cardSort === 'avg-asc' ? ' selected' : ''}>Sort: Lowest Average</option>
+          <option value="rewatch"${state.gen.cardSort === 'rewatch' ? ' selected' : ''}>Sort: Highest Rewatchability</option>
+          <option value="quality"${state.gen.cardSort === 'quality' ? ' selected' : ''}>Sort: Highest Quality</option>
+          <option value="comfort"${state.gen.cardSort === 'comfort' ? ' selected' : ''}>Sort: Comfort Genres (R &gt; Q)</option>
+          <option value="prestige"${state.gen.cardSort === 'prestige' ? ' selected' : ''}>Sort: Prestige Genres (Q &gt; R)</option>
+          <option value="name"${state.gen.cardSort === 'name' ? ' selected' : ''}>Sort: Category A–Z</option>
+        </select>
+      </div>
+      <div class="genre-cards-grid" id="genreCardsGrid"></div>
+    `;
+
+    $('#genreQuickPills').querySelectorAll('[data-gpick]').forEach(btn => {
+      btn.addEventListener('click', () => selectGenre(btn.dataset.gpick, list, false));
+    });
+    $('#genCardSearch').addEventListener('input', e => { state.gen.q = e.target.value; paintGenreCards(list); });
+    $('#genCardSort').addEventListener('change', e => { state.gen.cardSort = e.target.value; paintGenreCards(list); });
+
+    const active = list.find(g => g.name === state.selectedGenre);
+    if (active) paintGenreSpotlight(active);
+    paintGenreCards(list);
+  }
+
+  function selectGenre(name, list, scrollUp = true) {
+    state.selectedGenre = name;
+    state.gen.filmQ = '';
+    state.gen.limit = 60;
+    const g = list.find(x => x.name === name);
+    if (!g) return;
+    history.replaceState(null, '', `#genres/${encodeURIComponent(g.slug)}`);
+    document.querySelectorAll('#genreQuickPills [data-gpick]').forEach(b => b.classList.toggle('active', b.dataset.gpick === name));
+    document.querySelectorAll('#genreCardsGrid [data-gpick]').forEach(b => b.classList.toggle('active', b.dataset.gpick === name));
+    paintGenreSpotlight(g);
+    if (scrollUp) $('#genreSpotlightWrap').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  function paintGenreSpotlight(g) {
+    const tierDist = Array(11).fill(0);
+    g.rated.forEach(m => { tierDist[m.tier] = (tierDist[m.tier] || 0) + 1; });
+    const maxTier = Math.max(1, ...tierDist);
+
+    const deltaCls = g.deltaOverall == null ? '' : g.deltaOverall >= 0.25 ? 'delta-pos' : g.deltaOverall <= -0.25 ? 'delta-neg' : '';
+    const { filmQ, filmStatus, filmSort, mode } = state.gen;
+
+    $('#genreSpotlightWrap').innerHTML = `
+      <section class="genre-spotlight">
+        <div class="series-hero-head">
+          <div>
+            <div style="font:700 12px/1 var(--font-mono);color:var(--mute);margin-bottom:4px">CATEGORY BREAKDOWN &middot; ${g.rated.length} RATED${g.unrated.length ? ` · ${g.unrated.length} UNRATED` : ''}</div>
+            <h2>${esc(g.name)}</h2>
+          </div>
+          <div class="seg-group" role="group" aria-label="Genre movie view mode">
+            <button type="button" class="seg-btn${mode === 'ledger' ? ' active' : ''}" data-gmode="ledger">Ledger</button>
+            <button type="button" class="seg-btn${mode === 'grid' ? ' active' : ''}" data-gmode="grid">Posters</button>
+          </div>
+        </div>
+
+        <div class="series-kpi-row">
+          <div class="stat-chip">
+            <span class="k">Category Average</span>
+            <span class="v">${g.avg != null ? g.avg.toFixed(2) : '—'}</span>
+            <span class="sub"><span class="${deltaCls}">${g.deltaOverall != null ? fmtDelta(g.deltaOverall) : '—'}</span> vs your overall mean</span>
+          </div>
+          <div class="stat-chip">
+            <span class="k">Rewatch vs Quality</span>
+            <span class="v"><span style="color:var(--rewatch)">${g.avgR != null ? g.avgR.toFixed(2) : '—'}</span> / <span style="color:var(--quality)">${g.avgQ != null ? g.avgQ.toFixed(2) : '—'}</span></span>
+            <span class="sub">${g.deltaAxis != null ? (g.deltaAxis > 0.2 ? 'Comfort-leaning (+' + g.deltaAxis.toFixed(2) + ' R)' : g.deltaAxis < -0.2 ? 'Quality-leaning (+' + Math.abs(g.deltaAxis).toFixed(2) + ' Q)' : 'Balanced R & Q') : '—'}</span>
+          </div>
+          <div class="stat-chip">
+            <span class="k">vs. Letterboxd / IMDb</span>
+            <span class="v">${g.biasLb != null ? fmtDelta1(g.biasLb) : '—'} / ${g.biasIm != null ? fmtDelta1(g.biasIm) : '—'}</span>
+            <span class="sub">Mean gap in ${esc(g.name)}</span>
+          </div>
+          <div class="stat-chip" style="cursor:pointer" id="gBestChip">
+            <span class="k">#1 in ${esc(g.name)}</span>
+            <span class="v" style="color:var(--pos)">${g.best ? fmtExact2(g.best.avg) : '—'}</span>
+            <span class="sub">${g.best ? `${esc(shortTitle(g.best.title, 22))} (${g.best.year || ''})` : '—'}</span>
+          </div>
+          <div class="stat-chip" style="cursor:pointer" id="gWorstChip">
+            <span class="k">Lowest in ${esc(g.name)}</span>
+            <span class="v" style="color:var(--neg)">${g.worst ? fmtExact2(g.worst.avg) : '—'}</span>
+            <span class="sub">${g.worst ? `${esc(shortTitle(g.worst.title, 22))} (${g.worst.year || ''})` : '—'}</span>
+          </div>
+        </div>
+
+        <div class="genre-hist" aria-label="1 to 10 tier distribution for ${esc(g.name)}">
+          ${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(t => {
+            const cnt = tierDist[t] || 0;
+            const hPct = cnt ? Math.max(10, Math.round((cnt / maxTier) * 100)) : 0;
+            return `<div class="gh-col" title="Tier ${t}: ${cnt} film${cnt === 1 ? '' : 's'}"><div class="gh-bar${cnt === 0 ? ' zero' : ''}" style="height:${hPct}%"></div><span class="gh-lbl">${t}</span></div>`;
+          }).join('')}
+        </div>
+
+        <div class="toolbar">
+          <input id="genFilmSearch" class="search-input" type="search" placeholder="Search within ${esc(g.name)}…" value="${esc(filmQ)}" autocomplete="off">
+          <div class="seg-group">
+            <button type="button" class="seg-btn${filmStatus === 'rated' ? ' active' : ''}" data-gstat="rated">Rated (${g.rated.length})</button>
+            <button type="button" class="seg-btn${filmStatus === 'unrated' ? ' active' : ''}" data-gstat="unrated">Unrated (${g.unrated.length})</button>
+            <button type="button" class="seg-btn${filmStatus === 'all' ? ' active' : ''}" data-gstat="all">All (${g.films.length})</button>
+          </div>
+          <select id="genFilmSort" class="select-input" aria-label="Sort films in category">
+            <option value="rank"${filmSort === 'rank' ? ' selected' : ''}>Sort: Best in ${esc(g.name)}</option>
+            <option value="rewatch"${filmSort === 'rewatch' ? ' selected' : ''}>Sort: Rewatchability</option>
+            <option value="quality"${filmSort === 'quality' ? ' selected' : ''}>Sort: Movie Quality</option>
+            <option value="lb-pos"${filmSort === 'lb-pos' ? ' selected' : ''}>Sort: Higher than Letterboxd</option>
+            <option value="imdb-pos"${filmSort === 'imdb-pos' ? ' selected' : ''}>Sort: Higher than IMDb</option>
+            <option value="year-desc"${filmSort === 'year-desc' ? ' selected' : ''}>Sort: Newest First</option>
+            <option value="year-asc"${filmSort === 'year-asc' ? ' selected' : ''}>Sort: Oldest First</option>
+          </select>
+        </div>
+
+        <div id="genreFilmsList"></div>
+      </section>
+    `;
+
+    if (g.best) $('#gBestChip').addEventListener('click', () => openFilmModal(g.best.id, true));
+    if (g.worst) $('#gWorstChip').addEventListener('click', () => openFilmModal(g.worst.id, true));
+    $('#genFilmSearch').addEventListener('input', e => { state.gen.filmQ = e.target.value; state.gen.limit = 60; paintGenreFilms(g); });
+    $('#genFilmSort').addEventListener('change', e => { state.gen.filmSort = e.target.value; paintGenreFilms(g); });
+    document.querySelectorAll('[data-gstat]').forEach(b => b.addEventListener('click', () => {
+      state.gen.filmStatus = b.dataset.gstat;
+      state.gen.limit = 60;
+      document.querySelectorAll('[data-gstat]').forEach(x => x.classList.toggle('active', x.dataset.gstat === state.gen.filmStatus));
+      paintGenreFilms(g);
+    }));
+    document.querySelectorAll('[data-gmode]').forEach(b => b.addEventListener('click', () => {
+      state.gen.mode = b.dataset.gmode;
+      document.querySelectorAll('[data-gmode]').forEach(x => x.classList.toggle('active', x.dataset.gmode === state.gen.mode));
+      paintGenreFilms(g);
+    }));
+
+    paintGenreFilms(g);
+  }
+
+  function paintGenreFilms(g) {
+    const { filmQ, filmStatus, filmSort, mode, limit } = state.gen;
+    const term = filmQ.trim().toLowerCase();
+    let list = filmStatus === 'rated' ? [...g.rated] : filmStatus === 'unrated' ? [...g.unrated] : [...g.films];
+    if (term) {
+      list = list.filter(m =>
+        m.title.toLowerCase().includes(term) ||
+        (m.directors || []).some(d => d.toLowerCase().includes(term)) ||
+        String(m.year || '').includes(term)
+      );
+    }
+
+    const sorters = {
+      rank: (a, b) => ((a.rank ?? 999999) - (b.rank ?? 999999)) || ((b.year || 0) - (a.year || 0)),
+      rewatch: (a, b) => ((b.rewatch ?? -1) - (a.rewatch ?? -1)) || ((b.avg ?? -1) - (a.avg ?? -1)),
+      quality: (a, b) => ((b.quality ?? -1) - (a.quality ?? -1)) || ((b.avg ?? -1) - (a.avg ?? -1)),
+      'lb-pos': (a, b) => ((b.deltaLb ?? -99) - (a.deltaLb ?? -99)),
+      'imdb-pos': (a, b) => ((b.deltaImdb ?? -99) - (a.deltaImdb ?? -99)),
+      'year-desc': (a, b) => ((b.year || 0) - (a.year || 0)) || ((b.avg ?? -1) - (a.avg ?? -1)),
+      'year-asc': (a, b) => ((a.year || 9999) - (b.year || 9999)) || ((b.avg ?? -1) - (a.avg ?? -1)),
+    };
+    list.sort(sorters[filmSort] || sorters.rank);
+
+    // Precompute within-genre rank for rated movies
+    const gRankMap = new Map();
+    g.rated.forEach((m, i) => gRankMap.set(m.id, i + 1));
+
+    const box = $('#genreFilmsList');
+    if (!list.length) {
+      box.innerHTML = `<div class="empty-box">No ${filmStatus === 'unrated' ? 'unrated' : ''} movies match in ${esc(g.name)}.</div>`;
+      return;
+    }
+
+    const slice = list.slice(0, limit);
+    if (mode === 'grid') {
+      box.innerHTML = `
+        <div class="poster-grid">
+          ${slice.map(m => `
+            <button type="button" class="grid-card" data-open="${esc(m.id)}">
+              ${posterHtml(m, { hiRes: true, showFav: true, scoreTag: m.avg != null ? fmtExact2(m.avg) : 'Unrated' })}
+              <div class="grid-card-body">
+                <span class="grid-card-title">${esc(m.title)}</span>
+                <span class="grid-card-sub"><span>${gRankMap.has(m.id) ? `#${gRankMap.get(m.id)} in ${esc(g.name)}` : 'Unrated'} &middot; ${m.year || ''}</span></span>
+                ${m.avg != null ? `<span class="grid-card-axes"><span style="color:var(--rewatch)">R ${fmt1(m.rewatch)}</span><span style="color:var(--quality)">Q ${fmt1(m.quality)}</span></span>` : `<span style="font-size:11.5px;color:var(--gold);font-weight:600">Tap to rate</span>`}
+              </div>
+            </button>
+          `).join('')}
+        </div>
+        ${list.length > limit ? `<div class="load-more-wrap"><button type="button" class="btn" id="btnMoreGen">Show more (${list.length - limit} remaining)</button></div>` : ''}
+      `;
+    } else {
+      box.innerHTML = `
+        <div class="ledger-list">
+          ${slice.map(m => {
+            const gr = gRankMap.get(m.id);
+            const metaParts = [];
+            if (m.directors?.length) metaParts.push(m.directors.join(', '));
+            const otherGenres = (m.genres || []).filter(x => x !== g.name);
+            if (otherGenres.length) metaParts.push(otherGenres.slice(0, 2).join(' · '));
+            if (m.runtime) metaParts.push(`${m.runtime}m`);
+            const deltaClass = m.deltaImdb == null ? '' : m.deltaImdb >= 0.5 ? 'delta-pos' : m.deltaImdb <= -0.5 ? 'delta-neg' : '';
+            return `
+              <button type="button" class="ledger-row" data-open="${esc(m.id)}">
+                <span class="rank-num${gr && gr <= 3 ? ' top10' : ''}">${gr ? `#${gr}` : '—'}</span>
+                ${posterHtml(m, { showFav: true })}
+                <div class="film-info">
+                  <div class="film-title-row">
+                    <span class="film-title">${esc(m.title)}</span>
+                    <span class="film-year">${m.year || ''}</span>
+                    ${m.rank ? `<span class="overall-rank-tag">#${m.rank} overall</span>` : '<span class="badge-inline">Unrated</span>'}
+                  </div>
+                  <div class="film-meta">${esc(metaParts.join(' · ') || 'Tap to view or rate')}</div>
+                </div>
+                ${m.avg != null ? `
+                  <div class="scores-cluster">
+                    <div class="axis-bars">
+                      <div class="axis-line"><span class="axis-tag-r">R</span><span class="bar-track"><span class="bar-fill-r" style="width:${m.rewatch * 10}%"></span></span><span class="axis-val">${fmt1(m.rewatch)}</span></div>
+                      <div class="axis-line"><span class="axis-tag-q">Q</span><span class="bar-track"><span class="bar-fill-q" style="width:${m.quality * 10}%"></span></span><span class="axis-val">${fmt1(m.quality)}</span></div>
+                    </div>
+                    <div class="avg-pill${m.tier === 10 ? ' tier-10' : ''}">${fmtExact2(m.avg)}</div>
+                    <div class="imdb-col">
+                      <div>${m.imdb != null ? `IMDb ${fmt1(m.imdb)}` : '—'}</div>
+                      <div class="${deltaClass}">${m.deltaImdb != null ? fmtDelta1(m.deltaImdb) : ''}</div>
+                    </div>
+                  </div>
+                ` : `
+                  <div class="scores-cluster">
+                    <span style="font:600 12.5px var(--font-mono);color:var(--gold)">${m.lbRating != null ? `My LB ${starsText(m.lbRating)}` : 'Tap to rate'}</span>
+                  </div>
+                `}
+              </button>
+            `;
+          }).join('')}
+        </div>
+        ${list.length > limit ? `<div class="load-more-wrap"><button type="button" class="btn" id="btnMoreGen">Show more (${list.length - limit} remaining)</button></div>` : ''}
+      `;
+    }
+
+    box.querySelectorAll('[data-open]').forEach(el => el.addEventListener('click', () => openFilmModal(el.dataset.open, true)));
+    const more = $('#btnMoreGen');
+    if (more) more.addEventListener('click', () => { state.gen.limit += 80; paintGenreFilms(g); });
+  }
+
+  function paintGenreCards(allList) {
+    const term = state.gen.q.trim().toLowerCase();
+    let list = [...allList];
+    if (term) list = list.filter(g => g.name.toLowerCase().includes(term));
+
+    const sorters = {
+      count: (a, b) => (b.rated.length - a.rated.length) || ((b.avg ?? 0) - (a.avg ?? 0)),
+      'avg-desc': (a, b) => ((b.avg ?? -1) - (a.avg ?? -1)) || (b.rated.length - a.rated.length),
+      'avg-asc': (a, b) => ((a.avg ?? 99) - (b.avg ?? 99)) || (b.rated.length - a.rated.length),
+      rewatch: (a, b) => ((b.avgR ?? -1) - (a.avgR ?? -1)),
+      quality: (a, b) => ((b.avgQ ?? -1) - (a.avgQ ?? -1)),
+      comfort: (a, b) => ((b.deltaAxis ?? -99) - (a.deltaAxis ?? -99)),
+      prestige: (a, b) => ((a.deltaAxis ?? 99) - (b.deltaAxis ?? 99)),
+      name: (a, b) => a.name.localeCompare(b.name),
+    };
+    list.sort(sorters[state.gen.cardSort] || sorters.count);
+
+    const grid = $('#genreCardsGrid');
+    if (!list.length) {
+      grid.innerHTML = `<div class="empty-box">No categories match that search.</div>`;
+      return;
+    }
+
+    grid.innerHTML = list.map(g => {
+      const dCls = g.deltaOverall == null ? '' : g.deltaOverall >= 0.25 ? 'delta-pos' : g.deltaOverall <= -0.25 ? 'delta-neg' : '';
+      return `
+        <button type="button" class="genre-card${g.name === state.selectedGenre ? ' active' : ''}" data-gpick="${esc(g.name)}">
+          <div class="genre-card-top">
+            <div>
+              <div class="genre-card-title">${esc(g.name)}</div>
+              <div class="genre-card-sub">${g.rated.length} rated${g.unrated.length ? ` · ${g.unrated.length} unrated` : ''}</div>
+            </div>
+            <div class="genre-card-score">
+              <strong>${g.avg != null ? g.avg.toFixed(2) : '—'}</strong>
+              <small class="${dCls}">${g.deltaOverall != null ? `${fmtDelta1(g.deltaOverall)} vs avg` : ''}</small>
+            </div>
+          </div>
+          <div class="genre-mid-row">
+            <div class="genre-mini-posters">
+              ${g.top3.map(m => posterHtml(m)).join('')}
+            </div>
+            <div class="genre-mini-axes">
+              ${g.avgR != null ? `
+                <div class="axis-line"><span class="axis-tag-r">R</span><span class="bar-track"><span class="bar-fill-r" style="width:${g.avgR * 10}%"></span></span><span class="axis-val">${g.avgR.toFixed(1)}</span></div>
+                <div class="axis-line"><span class="axis-tag-q">Q</span><span class="bar-track"><span class="bar-fill-q" style="width:${g.avgQ * 10}%"></span></span><span class="axis-val">${g.avgQ.toFixed(1)}</span></div>
+              ` : '<span style="font-size:12px;color:var(--mute)">No rated films yet</span>'}
+            </div>
+          </div>
+        </button>
+      `;
+    }).join('');
+
+    grid.querySelectorAll('[data-gpick]').forEach(btn => {
+      btn.addEventListener('click', () => selectGenre(btn.dataset.gpick, allList, true));
+    });
   }
 
   // =========================================================================
@@ -1832,9 +2203,8 @@
       location.hash = '#library';
     }));
     $('#app').querySelectorAll('[data-genre]').forEach(b => b.addEventListener('click', () => {
-      state.lib.genre = b.dataset.genre;
-      state.lib.q = ''; state.lib.tier = 'all'; state.lib.decade = 'all';
-      location.hash = '#library';
+      state.selectedGenre = b.dataset.genre;
+      location.hash = `#genres/${encodeURIComponent(slugify(b.dataset.genre))}`;
     }));
   }
 
@@ -1891,7 +2261,7 @@
             ${[m.year, m.runtime ? `${m.runtime} mins` : null, m.directors?.length ? `Dir. ${m.directors.join(', ')}` : null].filter(Boolean).join(' · ')}
           </div>
           <div class="genre-tags">
-            ${(m.genres || []).map(g => `<span class="gtag">${esc(g)}</span>`).join('')}
+            ${(m.genres || []).map(g => `<button type="button" class="gtag" data-jump-genre="${esc(g)}">${esc(g)}</button>`).join('')}
             ${m.imdb != null ? `<span class="gtag">IMDb ${fmt1(m.imdb)}/10</span>` : ''}
             ${m.lbComm != null ? `<span class="gtag" style="color:var(--lb)">LB Avg ${m.lbComm.toFixed(2)}★ (${fmt1(m.lbComm10)}/10)</span>` : ''}
             ${m.lbRating != null ? `<span class="gtag" style="color:var(--gold)">My LB ${starsText(m.lbRating)}</span>` : ''}
@@ -1949,6 +2319,11 @@
       state.selectedSeriesId = b.dataset.jumpSeries;
       closeFilmModal(false);
       location.hash = `#series/${encodeURIComponent(state.selectedSeriesId)}`;
+    }));
+    $('#modalBody').querySelectorAll('[data-jump-genre]').forEach(b => b.addEventListener('click', () => {
+      state.selectedGenre = b.dataset.jumpGenre;
+      closeFilmModal(false);
+      location.hash = `#genres/${encodeURIComponent(slugify(state.selectedGenre))}`;
     }));
 
     $('#modSave').addEventListener('click', () => {

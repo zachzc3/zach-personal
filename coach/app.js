@@ -8,6 +8,7 @@
   let state = load();
   let food = loadFood();
   let range = 90;
+  let part = "waist"; // which measurement the tape chart shows
 
   // ==================== STORAGE ====================
   function clean(saved) {
@@ -15,6 +16,8 @@
       app: "coach",
       body: saved?.body || {},          // { "YYYY-MM-DD": { kg, fat, muscleKg, bmi } }
       activity: saved?.activity || {},  // { "YYYY-MM-DD": { steps, kcal, active, rhr } }
+      tape: saved?.tape || {},          // { "YYYY-MM-DD": { waist, hips, chest, arm, thigh, neck } } in cm
+      bp: Array.isArray(saved?.bp) ? saved.bp : [], // [ { date, minutes, sys, dia, pulse } ]
       stepGoal: saved?.stepGoal || 12000,
       sentTargets: saved?.sentTargets || null, // { at, values } picked up by MacroScale
       theme: saved?.theme || null
@@ -107,17 +110,24 @@
     const unit = isImp ? "lb" : "kg";
     const conv = kg => (isImp ? kg * KG_TO_LB : kg);
     const signed = v => `${v >= 0 ? "+" : "−"}${fmt1(Math.abs(v))}`;
-    const hasData = Boolean(a.weightEnd || a.activityEnd);
+    const size = cm => (isImp ? cm / H.CM_PER_IN : cm);
+    const sizeUnit = isImp ? "in" : "cm";
+    const tapeEnd = Object.keys(state.tape).filter(k => k <= todayKey()).sort().at(-1) || null;
+    const bp = H.bpSummary(state.bp, todayKey());
+    const hasData = Boolean(a.weightEnd || a.activityEnd || tapeEnd || bp);
 
     const parts = [];
     if (a.weightEnd) parts.push(`Weight through ${shortDate(a.weightEnd)} (${days(Object.keys(weights).length)})`);
     if (a.activityEnd) parts.push(`Steps through ${shortDate(a.activityEnd)} (${days(Object.keys(state.activity).length)})`);
-    $("data-status").textContent = parts.join(". ") || "Nothing here yet. Add a scale or Garmin file to start.";
+    if (tapeEnd) parts.push(`Measurements through ${shortDate(tapeEnd)} (${days(Object.keys(state.tape).length)})`);
+    if (bp) parts.push(`Blood pressure through ${shortDate(bp.last.date)} (${state.bp.length} reading${state.bp.length === 1 ? "" : "s"})`);
+    $("data-status").textContent = parts.join(". ") || "Nothing here yet. Add a file or type in a reading to start.";
     const foodDays = Object.values(food?.diary || {}).filter(d => d?.length).length;
     $("food-status").textContent = food
       ? `MacroScale is connected: ${days(foodDays)} of food logged in this browser.`
       : "MacroScale isn't connected yet. Open it once in this same browser and it will link up.";
-    $("btn-remove").classList.toggle("hidden", !Object.keys(state.body).length && !Object.keys(state.activity).length);
+    $("btn-remove").classList.toggle("hidden", !H.countOf(state));
+    renderEntry(size, sizeUnit);
     $("report").classList.toggle("hidden", !hasData);
     document.querySelector("main").classList.toggle("empty-state", !hasData);
     $("step-goal").value = state.stepGoal;
@@ -144,13 +154,28 @@
       stat("Body fat, scale estimate", a.fat != null ? `${fmt1(a.fat)}%` : "—", fatSub),
       stat("Steps a day", a.steps7 != null ? fmtInt(a.steps7) : "—", a.steps7 != null ? `4-week average ${fmtInt(a.steps28)}. As of ${shortDate(a.activityEnd)}` : "Add a Garmin file"),
       stat("Eaten minus burned", gap != null ? `${gap < 0 ? "−" : "+"}${fmtInt(Math.abs(gap))} cal` : "—",
-        `Eaten: ${a.eaten7 != null ? `${fmtInt(a.eaten7)} (${a.loggedDays} of last 7 days logged)` : "not logged this week"}. Burned: ${a.burn7 != null ? `${fmtInt(a.burn7)} (Garmin estimate, week to ${shortDate(a.activityEnd)})` : "no Garmin calories"}`)
+        `Eaten: ${a.eaten7 != null ? `${fmtInt(a.eaten7)} (${a.loggedDays} of last 7 days logged)` : "not logged this week"}. Burned: ${a.burn7 != null ? `${fmtInt(a.burn7)} (Garmin estimate, week to ${shortDate(a.activityEnd)})` : "no Garmin calories"}`),
+      waistStat(stat, size, sizeUnit, signed),
+      stat("Blood pressure, 7-day average", bp ? `${bp.sys}/${bp.dia}` : "—",
+        bp ? `${bp.category}. ${bp.count} reading${bp.count === 1 ? "" : "s"}${bp.pulse != null ? `, pulse ${fmtInt(bp.pulse)}` : ""}. As of ${shortDate(bp.last.date)}` : "No readings yet")
     ].join("");
+    $("bp-alert").classList.toggle("hidden", !bp?.severe);
+    if (bp?.severe) $("bp-alert-reading").textContent = `Your last reading was ${bp.last.sys}/${bp.last.dia} on ${shortDate(bp.last.date)}.`;
 
     renderPlan(a);
-    const end = [a.weightEnd, a.activityEnd].filter(Boolean).sort().at(-1);
+    const end = [a.weightEnd, a.activityEnd, tapeEnd, bp?.last.date].filter(Boolean).sort().at(-1);
     renderWeight(H.weightSeries(weights, end, range), end, conv, unit);
     renderSteps(H.stepSeries(state.activity, end, range));
+    renderTape(end, size, sizeUnit);
+    renderBp(end);
+  }
+
+  function waistStat(stat, size, unit, signed) {
+    const t = H.tapeTrend(state.tape, "waist", todayKey());
+    if (!t) return stat("Waist", "—", "No measurements yet");
+    const change = t.change == null ? "Measure again in 2 weeks or more to see a change"
+      : Math.abs(size(t.change)) < 0.05 ? `No change since ${shortDate(t.since)}` : `${signed(size(t.change))} ${unit} since ${shortDate(t.since)}`;
+    return stat("Waist", `${fmt1(size(t.cm))} ${unit}`, `${change}. As of ${shortDate(t.end)}`);
   }
 
   // ==================== TARGET & CHARTS ====================
@@ -257,6 +282,57 @@
     });
   }
 
+  // One or two lines over real dates, for tape measurements and blood pressure
+  function lineChart(box, { end, rows, lines, unit, fmt, name, tip, table, spread }) {
+    const first = H.shift(end, 1 - range);
+    const at = key => H.daysBetween(first, key);
+    const vals = rows.flatMap(r => lines.map(l => l.get(r)));
+    const lo = Math.floor((Math.min(...vals) - spread) / spread) * spread, hi = Math.ceil((Math.max(...vals) + spread) / spread) * spread;
+    chartFrame(box, lo, hi, fmt, ({ pad, plotW, y }) => {
+      const x = key => pad.l + (at(key) / (range - 1)) * plotW;
+      const dots = rows.length <= 45;
+      return {
+        name: `${name}${unit ? ` in ${unit}` : ""}, ${shortDate(rows[0].key)} to ${shortDate(rows.at(-1).key)}`,
+        marks: lines.map(l => {
+          const path = rows.map((r, i) => `${i ? "L" : "M"}${x(r.key)} ${y(l.get(r))}`).join("");
+          return `<path d="${path}" fill="none" stroke="${l.color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />` +
+            (dots ? rows.map(r => `<circle cx="${x(r.key)}" cy="${y(l.get(r))}" r="4" fill="${l.color}" stroke="var(--panel)" stroke-width="2" />`).join("") : "");
+        }).join(""),
+        labels: [range - 1, Math.floor(range / 2), 0].map(back => [pad.l + ((range - 1 - back) / (range - 1)) * plotW, shortDate(H.shift(end, -back))]),
+        points: rows.map(r => ({ x: x(r.key), text: tip(r) })),
+        rows: table
+      };
+    });
+  }
+
+  function renderTape(end, size, unit) {
+    const box = $("chart-tape");
+    const from = H.shift(end, 1 - range);
+    const label = H.PARTS[part][0];
+    const rows = Object.keys(state.tape).filter(k => k >= from && k <= end && state.tape[k][part] != null).sort().map(key => ({ key, v: size(state.tape[key][part]) }));
+    if (!rows.length) return chartEmpty(box, `No ${label.toLowerCase()} measurements in this range.`);
+    lineChart(box, {
+      end, rows, unit, spread: 1, fmt: fmt1, name: label, lines: [{ get: r => r.v, color: "var(--weight)" }],
+      tip: r => `${shortDate(r.key)}: ${fmt1(r.v)} ${unit}`,
+      table: [["Date", `${label} (${unit})`], ...rows.map(r => [shortDate(r.key), fmt1(r.v)])]
+    });
+  }
+
+  function renderBp(end) {
+    const box = $("chart-bp");
+    const from = H.shift(end, 1 - range), byDay = new Map();
+    for (const r of state.bp) if (r.date >= from && r.date <= end) byDay.set(r.date, [...(byDay.get(r.date) || []), r]);
+    if (!byDay.size) return chartEmpty(box, "No blood pressure readings in this range.");
+    const avg = (list, k) => list.reduce((s, r) => s + r[k], 0) / list.length;
+    const rows = [...byDay].sort(([a], [b]) => a.localeCompare(b)).map(([key, list]) => ({ key, n: list.length, sys: avg(list, "sys"), dia: avg(list, "dia") }));
+    lineChart(box, {
+      end, rows, spread: 10, fmt: fmtInt, name: "Blood pressure, daily average",
+      lines: [{ get: r => r.sys, color: "var(--steps)" }, { get: r => r.dia, color: "var(--weight)" }],
+      tip: r => `${shortDate(r.key)}: ${fmtInt(r.sys)}/${fmtInt(r.dia)}${r.n > 1 ? ` (${r.n} readings)` : ""}`,
+      table: [["Date", "Top number", "Bottom number", "Readings"], ...rows.map(r => [shortDate(r.key), fmtInt(r.sys), fmtInt(r.dia), String(r.n)])]
+    });
+  }
+
   function renderSteps(bars) {
     const box = document.getElementById("chart-steps");
     const weekly = range > 28;
@@ -283,6 +359,71 @@
     });
   }
 
+  // ==================== TYPING IT IN ====================
+  const clock = m => (m == null ? "" : new Date(2000, 0, 1, 0, m).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }));
+
+  function renderEntry(size, unit) {
+    document.querySelectorAll("[data-size-unit]").forEach(el => { el.textContent = unit; });
+    const items = [
+      ...Object.entries(state.tape).map(([key, t]) => ({
+        key, minutes: -1, attr: `data-del-tape="${key}"`,
+        text: Object.entries(H.PARTS).filter(([id]) => t[id] != null).map(([id, [label]]) => `${label} ${fmt1(size(t[id]))} ${unit}`).join(", ")
+      })),
+      ...state.bp.map((r, i) => ({
+        key: r.date, minutes: r.minutes ?? 0, attr: `data-del-bp="${i}"`,
+        text: `${r.sys}/${r.dia}${r.pulse != null ? `, pulse ${fmtInt(r.pulse)}` : ""}${r.minutes != null ? ` at ${clock(r.minutes)}` : ""}`
+      }))
+    ].sort((a, b) => b.key.localeCompare(a.key) || b.minutes - a.minutes).slice(0, 12);
+    $("recent").classList.toggle("hidden", !items.length);
+    $("recent-list").innerHTML = items.map(i => `<li><span><strong>${esc(shortDate(i.key))}</strong> ${esc(i.text)}</span>
+      <button type="button" class="btn" ${i.attr} aria-label="Delete ${esc(shortDate(i.key))} ${esc(i.text)}">Delete</button></li>`).join("");
+  }
+
+  function setEntryDates() {
+    const now = new Date();
+    for (const id of ["tape-date", "bp-date"]) { $(id).value = todayKey(); $(id).max = todayKey(); }
+    $("bp-time").value = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+  }
+
+  function change(label, edit) {
+    const before = { tape: structuredClone(state.tape), bp: structuredClone(state.bp) };
+    edit();
+    if (!save()) { Object.assign(state, before); showToast("There isn't enough storage in this browser."); return false; }
+    render();
+    showToast(label, () => Object.assign(state, before));
+    return true;
+  }
+
+  function addTape(e) {
+    e.preventDefault();
+    const err = $("tape-error"), key = $("tape-date").value;
+    const isImp = food?.profile?.unitSystem !== "metric";
+    const got = {};
+    err.textContent = "";
+    for (const input of document.querySelectorAll("[data-part]")) {
+      if (!input.value.trim()) continue;
+      const cm = Number(input.value) * (isImp ? H.CM_PER_IN : 1);
+      if (!H.validCm(cm)) { err.textContent = `Check the ${H.PARTS[input.dataset.part][0].toLowerCase()} number.`; input.focus(); return; }
+      got[input.dataset.part] = cm;
+    }
+    if (!key || key > todayKey()) { err.textContent = "Pick a date that isn't in the future."; return; }
+    if (!Object.keys(got).length) { err.textContent = "Fill in at least one measurement."; return; }
+    if (change("Measurements saved", () => { state.tape[key] = { ...state.tape[key], ...got }; })) { e.target.reset(); setEntryDates(); }
+  }
+
+  function addBp(e) {
+    e.preventDefault();
+    const err = $("bp-error"), date = $("bp-date").value, time = $("bp-time").value;
+    const sys = Math.round(Number($("bp-sys").value)), dia = Math.round(Number($("bp-dia").value));
+    const pulse = $("bp-pulse").value ? Math.round(Number($("bp-pulse").value)) : null;
+    err.textContent = "";
+    if (!date || date > todayKey()) { err.textContent = "Pick a date that isn't in the future."; return; }
+    if (!H.validBp(sys, dia)) { err.textContent = "Check both numbers. The top one should be the larger."; return; }
+    if (pulse != null && !(pulse >= 25 && pulse <= 250)) { err.textContent = "Check the pulse number."; return; }
+    const minutes = time ? Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5)) : null;
+    if (change("Reading saved", () => { state.bp = H.mergeBp(state.bp, [{ date, minutes, sys, dia, pulse }]); })) { e.target.reset(); setEntryDates(); }
+  }
+
   // ==================== ADDING DATA ====================
   function note(text, bad = false) {
     $("import-note").textContent = text;
@@ -297,7 +438,7 @@
   // sources: [{ name, read: async () => parsed }]
   async function addData(sources) {
     note("Reading…");
-    const before = { body: { ...state.body }, activity: { ...state.activity } };
+    const before = { body: { ...state.body }, activity: { ...state.activity }, tape: { ...state.tape }, bp: structuredClone(state.bp) };
     const restoreOld = () => Object.assign(state, before);
     const messages = [];
     let failed = false, changed = false;
@@ -307,18 +448,23 @@
         // Today's steps aren't finished yet, so they would drag the averages down
         for (const key of Object.keys(got.activity)) if (key >= todayKey()) { delete got.activity[key]; got.skipped++; }
         const bodyDays = Object.keys(got.body).sort(), stepDays = Object.keys(got.activity).sort();
-        if (!bodyDays.length && !stepDays.length) throw new Error("Only today's steps were found, and today isn't finished yet.");
+        const tapeDays = Object.keys(got.tape || {}).sort(), bpDays = [...new Set((got.bp || []).map(r => r.date))].sort();
+        if (!H.countOf(got)) throw new Error("Only today's steps were found, and today isn't finished yet.");
         for (const key of bodyDays) {
           const same = state.body[key]?.kg === got.body[key].kg;
           state.body[key] = same ? mergeDay(state.body[key], got.body[key]) : got.body[key];
         }
         for (const key of stepDays) state.activity[key] = mergeDay(state.activity[key], got.activity[key]);
+        for (const key of tapeDays) state.tape[key] = { ...state.tape[key], ...got.tape[key] };
+        if (bpDays.length) state.bp = H.mergeBp(state.bp, got.bp);
         changed = true;
         const span = k => (k.length === 1 ? shortDate(k[0]) : `${k.length} days, ${shortDate(k[0])} to ${shortDate(k.at(-1))}`);
         const bits = [];
         if (bodyDays.length) bits.push(`weight for ${span(bodyDays)}`);
         if (stepDays.length) bits.push(`steps for ${span(stepDays)}`);
-        messages.push(`Added ${bits.join(" and ")}.${got.skipped ? ` Skipped ${got.skipped} incomplete ${got.skipped === 1 ? "entry" : "entries"}.` : ""}`);
+        if (tapeDays.length) bits.push(`measurements for ${span(tapeDays)}`);
+        if (bpDays.length) bits.push(`blood pressure for ${span(bpDays)}`);
+        messages.push(`Added ${bits.join(", ")}.${got.skipped ? ` Skipped ${got.skipped} incomplete ${got.skipped === 1 ? "entry" : "entries"}.` : ""}`);
       } catch (err) {
         failed = true;
         const known = err instanceof Error && !(err instanceof TypeError || err instanceof SyntaxError || err instanceof RangeError || err instanceof DOMException);
@@ -354,8 +500,8 @@
   function addText(text) {
     return addData([{ name: "Pasted text", read: async () => {
       const got = H.parseHealthCsv(text);
-      if (!got || !(Object.keys(got.body).length + Object.keys(got.activity).length)) {
-        throw new Error("I couldn't find a date with steps or weight. The first line should be: Date,Steps,Weight (lb)");
+      if (!got || !H.countOf(got)) {
+        throw new Error("I couldn't find a date with any numbers I know. Copy the first line from the Shortcut template below.");
       }
       return got;
     } }]);
@@ -393,13 +539,21 @@
     setTimeout(() => URL.revokeObjectURL(link.href), 1000);
   });
   $("btn-remove").addEventListener("click", () => {
-    const before = { body: state.body, activity: state.activity };
-    state.body = {};
-    state.activity = {};
+    const before = { body: state.body, activity: state.activity, tape: state.tape, bp: state.bp };
+    Object.assign(state, { body: {}, activity: {}, tape: {}, bp: [] });
     save();
     $("import-note").classList.add("hidden");
     render();
-    showToast("Scale and Garmin data removed", () => Object.assign(state, before));
+    showToast("Health data removed", () => Object.assign(state, before));
+  });
+  $("form-tape").addEventListener("submit", addTape);
+  $("form-bp").addEventListener("submit", addBp);
+  $("part").innerHTML = Object.entries(H.PARTS).map(([id, [label]]) => `<option value="${id}">${label}</option>`).join("");
+  $("part").addEventListener("change", e => { part = e.target.value; render(); });
+  $("recent-list").addEventListener("click", e => {
+    const tape = e.target.closest("[data-del-tape]"), bp = e.target.closest("[data-del-bp]");
+    if (tape) change("Measurements deleted", () => { delete state.tape[tape.dataset.delTape]; });
+    if (bp) change("Reading deleted", () => { state.bp.splice(Number(bp.dataset.delBp), 1); });
   });
   $("step-goal").addEventListener("change", e => {
     const goal = Math.round(parseFloat(e.target.value));
@@ -428,5 +582,6 @@
   window.addEventListener("resize", () => { if (innerWidth !== lastWidth) { lastWidth = innerWidth; render(); } });
 
   applyTheme();
+  setEntryDates();
   render();
 })();

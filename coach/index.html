@@ -14,14 +14,20 @@
       <h1>Coach</h1>
       <nav>
         <a href="../macro-tracker/">MacroScale</a>
+        <a href="https://zachzc3.github.io/SETLOG/Workout_Tracker.html">SETLOG</a>
         <button type="button" id="btn-theme" aria-label="Switch between light and dark">Dark</button>
       </nav>
     </div>
-    <p class="wrap lede">Slow fat loss while keeping muscle, from your scale, your Garmin and what you log in MacroScale.</p>
+    <p class="wrap lede">Slow fat loss while keeping muscle, from your scale, Garmin, tape measure and blood pressure cuff, plus what you log in MacroScale.</p>
   </header>
 
   <main class="wrap">
     <div id="report" class="hidden">
+      <div id="bp-alert" class="panel alert hidden" role="alert">
+        <strong id="bp-alert-reading"></strong>
+        <p>That is above 180/120. Wait at least one minute and measure again. If it's still that high, call your doctor. Call 911 if you also have chest pain, shortness of breath, back pain, numbness, weakness, a change in vision or trouble speaking.</p>
+        <p class="small"><a href="https://www.heart.org/en/health-topics/high-blood-pressure/understanding-blood-pressure-readings" target="_blank" rel="noopener">American Heart Association guidance</a></p>
+      </div>
       <div class="two">
         <section class="panel focus">
           <h2>This week</h2>
@@ -55,22 +61,73 @@
           <p class="muted small" id="steps-note"></p>
           <div id="chart-steps"></div>
         </section>
+        <section class="panel">
+          <div class="panel-head">
+            <h2>Measurements</h2>
+            <label class="small">Show <select id="part"></select></label>
+          </div>
+          <div id="chart-tape"></div>
+        </section>
+        <section class="panel">
+          <h2>Blood pressure</h2>
+          <p class="muted small legend"><span><i class="key-sys"></i>Top number</span><span><i class="key-dia"></i>Bottom number</span><span>Daily average</span></p>
+          <div id="chart-bp"></div>
+          <p class="muted small">Ranges follow the <a href="https://www.heart.org/en/health-topics/high-blood-pressure/understanding-blood-pressure-readings" target="_blank" rel="noopener">American Heart Association</a>. Only a doctor can diagnose high blood pressure.</p>
+        </section>
       </div>
     </div>
+
+    <section class="panel" id="add">
+      <h2>Add a reading</h2>
+      <div class="two entry">
+        <form id="form-tape" novalidate>
+          <h3>Tape measure</h3>
+          <div class="fields">
+            <label>Date<input type="date" id="tape-date" /></label>
+            <label>Waist (<span data-size-unit>in</span>)<input type="number" step="0.01" inputmode="decimal" data-part="waist" /></label>
+            <label>Hips (<span data-size-unit>in</span>)<input type="number" step="0.01" inputmode="decimal" data-part="hips" /></label>
+            <label>Chest (<span data-size-unit>in</span>)<input type="number" step="0.01" inputmode="decimal" data-part="chest" /></label>
+            <label>Upper arm (<span data-size-unit>in</span>)<input type="number" step="0.01" inputmode="decimal" data-part="arm" /></label>
+            <label>Thigh (<span data-size-unit>in</span>)<input type="number" step="0.01" inputmode="decimal" data-part="thigh" /></label>
+            <label>Neck (<span data-size-unit>in</span>)<input type="number" step="0.01" inputmode="decimal" data-part="neck" /></label>
+          </div>
+          <p class="error" id="tape-error" role="alert"></p>
+          <button class="btn primary">Save measurements</button>
+          <p class="muted small">Fill in only what you measured. Use the same side and the same spot each time.</p>
+        </form>
+        <form id="form-bp" novalidate>
+          <h3>Blood pressure</h3>
+          <div class="fields">
+            <label>Top number<input type="number" id="bp-sys" inputmode="numeric" /></label>
+            <label>Bottom number<input type="number" id="bp-dia" inputmode="numeric" /></label>
+            <label>Pulse (optional)<input type="number" id="bp-pulse" inputmode="numeric" /></label>
+            <label>Date<input type="date" id="bp-date" /></label>
+            <label>Time<input type="time" id="bp-time" /></label>
+          </div>
+          <p class="error" id="bp-error" role="alert"></p>
+          <button class="btn primary">Save reading</button>
+          <p class="muted small">Sit quietly first, then take two readings a minute apart and save both. They are averaged.</p>
+        </form>
+      </div>
+      <details id="recent" class="hidden">
+        <summary>Recent measurements and readings</summary>
+        <ul id="recent-list"></ul>
+      </details>
+    </section>
 
     <section class="panel" id="data">
       <h2>Your data</h2>
       <p id="data-status"></p>
       <p id="food-status" class="muted small"></p>
       <div class="actions">
-        <label class="btn primary">Add scale or Garmin file
+        <label class="btn primary">Add a file
           <input type="file" id="files" accept=".csv,.json,.zip" multiple class="visually-hidden" />
         </label>
         <button type="button" class="btn" id="btn-paste">Paste from Shortcut</button>
       </div>
       <div id="paste-box" class="hidden">
         <label for="paste-text" class="small">Paste the text here</label>
-        <textarea id="paste-text" rows="4" placeholder="Date,Steps,Weight (lb)"></textarea>
+        <textarea id="paste-text" rows="4" placeholder="Date,Steps,Weight (lb),Waist (in),Systolic,Diastolic,Pulse"></textarea>
         <button type="button" class="btn primary" id="btn-paste-add">Add</button>
       </div>
       <div id="import-note" class="note hidden" role="status"></div>
@@ -78,26 +135,29 @@
       <details>
         <summary>Where do I get the files?</summary>
         <ul>
-          <li><strong>Scale:</strong> export your measurements from the scale's app as a CSV file.</li>
+          <li><strong>VeSync scale:</strong> export your measurements from the VeSync app as a CSV file.</li>
           <li><strong>Garmin:</strong> request a copy of your data from your Garmin account, then choose the whole zip file here. You don't need to unzip it.</li>
-          <li><strong>Anything else:</strong> a CSV with a Date column and a Steps or Weight (lb) column also works.</li>
+          <li><strong>iHealth blood pressure:</strong> in the iHealth app, look under Account, then Share Data. Pick Blood Pressure and CSV. Menu names can differ by version.</li>
+          <li><strong>Arboleaf tape:</strong> I haven't found a file export. Waist can come through Apple Health with the Shortcut below. Type the others in above.</li>
+          <li><strong>Anything else:</strong> a CSV works if it has a Date column and any of these: Steps, Weight (lb), Waist (in), Systolic and Diastolic.</li>
         </ul>
       </details>
 
       <details>
         <summary>Set up a daily iPhone Shortcut</summary>
-        <p class="small">This works if your Garmin and scale apps save to Apple Health. In the Shortcuts app, make a new shortcut with these steps:</p>
+        <p class="small">This works if your Garmin, VeSync, Arboleaf and iHealth apps save to Apple Health. Turn that on in each app first. In the Shortcuts app, make a new shortcut with these steps:</p>
         <ol>
           <li><strong>Find Health Samples:</strong> Steps, where Start Date is yesterday and Source is Garmin Connect. Then <strong>Calculate Statistics:</strong> Sum. The Source filter stops your phone and watch being counted twice.</li>
           <li><strong>Find Health Samples:</strong> Weight, where Start Date is today, sorted oldest first, limit 1.</li>
+          <li>Do the same for <strong>Waist Circumference</strong>, <strong>Systolic</strong> and <strong>Diastolic Blood Pressure</strong>, and <strong>Heart Rate</strong> from iHealth, where your phone offers them. Sort these newest first, limit 1. Leave out any you don't use.</li>
           <li><strong>Text:</strong> use the template below. Replace each word in capitals with the matching result, and format both dates as yyyy-MM-dd.</li>
           <li><strong>Copy to Clipboard</strong>, then <strong>Open URL</strong> with this page's address.</li>
         </ol>
-        <pre id="template">Date,Steps,Weight (lb)
-YESTERDAY,STEPS,
-TODAY,,WEIGHT</pre>
+        <pre id="template">Date,Steps,Weight (lb),Waist (in),Systolic,Diastolic,Pulse
+YESTERDAY,STEPS
+TODAY,,WEIGHT,WAIST,SYSTOLIC,DIASTOLIC,PULSE</pre>
         <button type="button" class="btn" id="btn-copy-template">Copy template</button>
-        <p class="small">Run it each morning, then tap Paste from Shortcut. Use one browser for Coach and MacroScale, such as Safari. Icons on an iPhone home screen can keep their data separate.</p>
+        <p class="small">Run it each morning, then tap Paste from Shortcut. Use one browser for Coach, MacroScale and SETLOG, such as Safari. Icons on an iPhone home screen can keep their data separate.</p>
       </details>
 
       <details>
@@ -105,7 +165,7 @@ TODAY,,WEIGHT</pre>
         <p class="small">Everything stays in this browser and is never uploaded. To restore a backup, choose it with the Add button above.</p>
         <div class="actions">
           <button type="button" class="btn" id="btn-export">Download backup</button>
-          <button type="button" class="btn danger hidden" id="btn-remove">Remove scale and Garmin data</button>
+          <button type="button" class="btn danger hidden" id="btn-remove">Remove all health data</button>
         </div>
       </details>
     </section>

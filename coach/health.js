@@ -1,4 +1,4 @@
-// Reads scale and Garmin exports, and works out the numbers behind the page.
+// Reads scale, Garmin, tape measure and blood pressure data, and works out the numbers behind the page.
 // Everything here runs on the device. Nothing is uploaded.
 window.MacroCoach = (() => {
   "use strict";
@@ -27,24 +27,28 @@ window.MacroCoach = (() => {
     return n >= min && n <= max ? n : null;
   }
 
-  // "09/16/2026, 10:28 AM", "2026-09-16 10:28:00" or "9/16/2026" (US month first)
+  const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+  // "09/16/2026, 10:28 AM", "2026-09-16 10:28:00", "Sep 16, 2026" or "9/16/2026" (US month first)
   function parseWhen(text) {
     const s = String(text ?? "").trim();
     let y, mo, d;
     let m = /^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/.exec(s);
     if (m) [y, mo, d] = [+m[1], +m[2], +m[3]];
     else if ((m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(s))) [mo, d, y] = [+m[1], +m[2], +m[3]];
-    else return null;
+    else if ((m = /^([a-z]{3})[a-z]*\.? (\d{1,2}),? (\d{4})/i.exec(s)) && MONTHS.includes(m[1].toLowerCase())) {
+      [mo, d, y] = [MONTHS.indexOf(m[1].toLowerCase()) + 1, +m[2], +m[3]];
+    } else return null;
     const dt = new Date(Date.UTC(y, mo - 1, d));
     if (dt.getUTCMonth() !== mo - 1 || dt.getUTCDate() !== d) return null;
     const t = /(\d{1,2}):(\d{2})(?::\d{2})?\s*([AP]M)?/i.exec(s.slice(m[0].length));
     let minutes = 0;
+    const timed = Boolean(t);
     if (t) {
       let h = +t[1];
       if (t[3]) h = (h % 12) + (/p/i.test(t[3]) ? 12 : 0);
       minutes = h * 60 + +t[2];
     }
-    return { key: dt.toISOString().slice(0, 10), minutes };
+    return { key: dt.toISOString().slice(0, 10), minutes, timed };
   }
 
   // ==================== CSV ====================
@@ -74,26 +78,59 @@ window.MacroCoach = (() => {
     return /kg/i.test(unit[1]) ? n : n / LB;
   }
 
+  const PARTS = {
+    waist: ["Waist", /^waist/i], hips: ["Hips", /^hips?\b/i], chest: ["Chest", /^(chest|bust)/i],
+    arm: ["Upper arm", /^(upper ?)?(arm|bicep)s?\b/i], thigh: ["Thigh", /^thighs?\b/i], neck: ["Neck", /^neck/i]
+  };
+  const CM_PER_IN = 2.54;
+  const validCm = cm => cm >= 15 && cm <= 250;
+
+  function toCm(cell, header) {
+    const n = numberIn(cell, 1, 400);
+    if (n == null) return null;
+    const re = /(cm|inch(?:es)?|in|")(?![a-z])/i;
+    const unit = re.exec(String(cell).replace(/[\d.]/g, " ")) || re.exec(header.replace(/^\w+/, ""));
+    if (!unit) return null; // never guess the unit
+    const cm = /cm/i.test(unit[1]) ? n : n * CM_PER_IN;
+    return validCm(cm) ? cm : null;
+  }
+
+  function validBp(sys, dia) { return sys >= 50 && sys <= 300 && dia >= 30 && dia <= 200 && sys > dia; }
+
   function parseHealthCsv(text) {
     const rows = parseCsv(text.replace(/^\uFEFF/, ""));
-    const head = (rows.shift() || []).map(h => h.trim());
+    // Some apps put a title or a name above the column headings
+    const isHead = r => r.some(h => /^\s*(measure\w* )?(time|date)/i.test(h)) && r.length > 1;
+    const headAt = rows.slice(0, 15).findIndex(isHead);
+    const head = (rows.splice(0, Math.max(0, headAt) + 1).pop() || []).map(h => h.trim());
     const col = re => head.findIndex(h => re.test(h));
     const c = {
-      when: col(/^(time|date)/i), kg: col(/^weight/i), fat: col(/^body fat/i),
+      when: col(/^(measure\w* )?date/i), time: col(/^(measure\w* )?time/i), kg: col(/^weight/i), fat: col(/^body fat/i),
       muscle: col(/^muscle mass/i), bmi: col(/^bmi/i), steps: col(/^(total )?steps/i),
-      kcal: col(/^total calories/i), active: col(/^active calories/i), rhr: col(/^resting (hr|heart)/i)
+      kcal: col(/^total calories/i), active: col(/^active calories/i), rhr: col(/^resting (hr|heart)/i),
+      sys: col(/systolic|^sys\b/i), dia: col(/diastolic|^dia\b/i), pulse: col(/^(pulse|heart rate)/i),
+      both: col(/^(blood pressure|bp)\b(?!.*(systolic|diastolic))/i)
     };
-    const body = {}, activity = {};
+    if (c.when < 0) { c.when = c.time; c.time = -1; }
+    const parts = Object.entries(PARTS).map(([id, [, re]]) => [id, col(re)]).filter(([, i]) => i >= 0);
+    const body = {}, activity = {}, tape = {}, bp = [];
     let skipped = 0;
-    if (c.when < 0 || (c.kg < 0 && c.steps < 0)) return null;
+    if (c.when < 0 || (c.kg < 0 && c.steps < 0 && !parts.length && (c.sys < 0 || c.dia < 0) && c.both < 0)) return null;
     const at = (r, i) => (i < 0 ? null : r[i]);
     for (const r of rows) {
+      while (r.length > head.length && !r.at(-1).trim()) r.pop();
       // A stray comma, as in 10,433 without quotes, would shift every column after it
       if (r.length > head.length) { skipped++; continue; }
-      const when = parseWhen(r[c.when]);
+      const when = parseWhen(c.time < 0 ? r[c.when] : `${String(r[c.when]).trim()} ${at(r, c.time) ?? ""}`);
       const kg = c.kg < 0 ? null : toKg(r[c.kg], head[c.kg]);
       const steps = numberIn(at(r, c.steps), 0, 200000);
-      if (!when || ((kg == null || kg < 20 || kg > 350) && steps == null)) { skipped++; continue; }
+      const sizes = parts.map(([id, i]) => [id, toCm(at(r, i), head[i])]).filter(([, cm]) => cm != null);
+      const pair = c.both < 0 ? null : /(\d{2,3})\s*\/\s*(\d{2,3})/.exec(at(r, c.both) ?? "");
+      const sys = pair ? +pair[1] : numberIn(at(r, c.sys), 1, 400), dia = pair ? +pair[2] : numberIn(at(r, c.dia), 1, 400);
+      const hasBp = sys != null && dia != null && validBp(sys, dia);
+      if (!when || ((kg == null || kg < 20 || kg > 350) && steps == null && !sizes.length && !hasBp)) { skipped++; continue; }
+      if (sizes.length) tape[when.key] = { ...tape[when.key], ...Object.fromEntries(sizes) };
+      if (hasBp) bp.push({ date: when.key, minutes: when.timed ? when.minutes : null, sys, dia, pulse: numberIn(at(r, c.pulse), 25, 250) });
       if (kg != null && kg >= 20 && kg <= 350) {
         // Keep the first weigh-in of the day, the closest to a fasted morning weight
         const old = body[when.key];
@@ -114,7 +151,11 @@ window.MacroCoach = (() => {
       }
     }
     Object.values(body).forEach(b => delete b.minutes);
-    return { body, activity, skipped };
+    return { body, activity, tape, bp, skipped };
+  }
+  // How many days or readings a file held
+  function countOf(got) {
+    return Object.keys(got.body).length + Object.keys(got.activity).length + Object.keys(got.tape || {}).length + (got.bp || []).length;
   }
 
   // ==================== GARMIN JSON & ZIP ====================
@@ -185,8 +226,8 @@ window.MacroCoach = (() => {
         result = parseGarminDays(data);
       } else result = parseHealthCsv(text);
     }
-    if (!result) throw new Error("This isn't a scale or Garmin file I recognize.");
-    if (!Object.keys(result.body).length && !Object.keys(result.activity).length) {
+    if (!result) throw new Error("I couldn't find a date with weight, steps, measurements or blood pressure in this file.");
+    if (!countOf(result)) {
       throw new Error("No usable days were found in this file.");
     }
     return result;
@@ -299,6 +340,56 @@ window.MacroCoach = (() => {
     return list.slice(0, 2);
   }
 
+  // ==================== TAPE & BLOOD PRESSURE ====================
+  function sortBp(list) { return [...list].sort((a, b) => a.date.localeCompare(b.date) || (a.minutes ?? 0) - (b.minutes ?? 0)); }
+
+  // The same reading can arrive from a file, a Shortcut and by hand
+  function mergeBp(old, fresh) {
+    const out = [...old];
+    for (const r of fresh) {
+      const twin = out.find(o => o.date === r.date && o.sys === r.sys && o.dia === r.dia &&
+        (o.minutes === r.minutes || o.minutes == null || r.minutes == null));
+      if (twin) { twin.minutes ??= r.minutes; twin.pulse ??= r.pulse; }
+      else out.push({ ...r });
+    }
+    return sortBp(out);
+  }
+
+  // Latest size, and the change from the oldest one in the 90 days before it
+  function tapeTrend(tape, part, today) {
+    const keys = Object.keys(tape).filter(k => k <= today && tape[k][part] != null).sort();
+    const end = keys.at(-1);
+    if (!end) return null;
+    const first = keys.find(k => daysBetween(k, end) <= 90);
+    return {
+      end, cm: tape[end][part],
+      ...(daysBetween(first, end) >= 14 ? { since: first, change: tape[end][part] - tape[first][part] } : {})
+    };
+  }
+
+  // American Heart Association categories
+  function bpCategory(sys, dia) {
+    if (sys > 180 || dia > 120) return "Severe range";
+    if (sys >= 140 || dia >= 90) return "Stage 2 range";
+    if (sys >= 130 || dia >= 80) return "Stage 1 range";
+    if (sys >= 120) return "Elevated range";
+    if (sys < 90 || dia < 60) return "Below 90/60";
+    return "Normal range";
+  }
+
+  function bpSummary(bp, today) {
+    const list = sortBp(bp.filter(r => r.date <= today));
+    const last = list.at(-1);
+    if (!last) return null;
+    const week = list.filter(r => daysBetween(r.date, last.date) < 7);
+    const sys = Math.round(mean(week.map(r => r.sys))), dia = Math.round(mean(week.map(r => r.dia)));
+    return {
+      last, sys, dia, count: week.length, category: bpCategory(sys, dia),
+      pulse: mean(week.map(r => r.pulse).filter(v => v != null)),
+      severe: daysBetween(last.date, today) <= 7 && (last.sys > 180 || last.dia > 120)
+    };
+  }
+
   // ==================== CHART DATA ====================
   function weightSeries(weights, end, days) {
     const pts = [];
@@ -325,5 +416,5 @@ window.MacroCoach = (() => {
     return bars;
   }
 
-  return { LB, shift, daysBetween, parseHealthCsv, parseGarminDays, readFile, analyze, weightSeries, stepSeries };
+  return { LB, CM_PER_IN, PARTS, validCm, validBp, countOf, mergeBp, tapeTrend, bpCategory, bpSummary, shift, daysBetween, parseHealthCsv, parseGarminDays, readFile, analyze, weightSeries, stepSeries };
 })();

@@ -258,7 +258,7 @@ window.MacroCoach = (() => {
 
     if (out.maintenance && out.kg) {
       const keep = out.maintenance.kcal;
-      const lose = !(out.bmi < 20);
+      const lose = out.bmi == null || out.bmi >= 20;
       const cal = Math.round((lose ? Math.min(keep, Math.max(1500, keep * 0.9)) : keep) / 50) * 50;
       const pro = Math.min(220, Math.round((out.kg * LB * 0.85) / 5) * 5);
       const fat = Math.round((cal * 0.27) / 9);
@@ -278,12 +278,12 @@ window.MacroCoach = (() => {
       const what = !freshWeight && !freshSteps ? "scale and Garmin data" : !freshWeight ? "scale data" : "Garmin data";
       list.push([`Add newer ${what}`, "Advice about your weight and steps waits until the data is less than two weeks old."]);
     }
-    if (freshWeight && a.pctPerWeek < -1) {
+    if (freshWeight && a.pctPerWeek != null && a.pctPerWeek < -1) {
       list.push(["Eat a little more", `You're losing about ${Math.abs(a.pctPerWeek).toFixed(1)}% of your weight a week. Faster than 1% makes muscle harder to keep, so try adding 150 to 200 calories a day.`]);
     }
     if (a.loggedDays < 5) {
       list.push(["Log at least 5 full days this week", `You logged ${a.loggedDays} of the last 7 in MacroScale. Without that, I can't compare what you eat with what you burn.`]);
-    } else if (freshWeight && a.pctPerWeek > -0.1 && a.plan?.lose) {
+    } else if (freshWeight && a.pctPerWeek != null && a.pctPerWeek > -0.1 && a.plan?.lose) {
       list.push([`Aim for about ${n(a.plan.cal)} calories a day`, `You averaged ${n(a.eaten7)} and your weight isn't trending down yet.`]);
     }
     if (a.loggedDays >= 5 && a.plan && a.protein7 < a.plan.pro * 0.9) {
@@ -291,6 +291,9 @@ window.MacroCoach = (() => {
     }
     if (freshSteps && a.steps7 < stepGoal) {
       list.push([`Add about ${n(Math.max(100, Math.round((stepGoal - a.steps7) / 100) * 100))} steps a day`, `You averaged ${n(a.steps7)} against your goal of ${n(stepGoal)}.`]);
+    }
+    if (freshWeight && a.pctPerWeek == null) {
+      list.push(["Weigh in most mornings", "I need at least 6 weigh-ins over two weeks to see which way your weight is going."]);
     }
     if (!list.length) list.push(["Keep doing what you're doing", "Your weight, protein and steps are all where you want them."]);
     return list.slice(0, 2);

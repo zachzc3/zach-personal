@@ -7,8 +7,18 @@ Sources:
   - Optional IMDb official title.ratings subset JSON
   - Optional movie-map data.json for base franchise series metadata
 
+Ratings made on the website are kept. Each film remembers the scores the workbook had at the last
+rebuild ("wb" in data.json), so a rebuild can tell which side changed:
+  - only the website changed  -> the website's rating is kept
+  - only the workbook changed -> the workbook's rating is used
+  - both changed differently  -> nothing is written, and the films are listed for a decision
+
+Any Letterboxd, community or IMDb input left out is taken from the current data.json.
+
 Usage:
-  python build/build.py --workbook path/to/Movie_Ratings.xlsm --letterboxd path/to/letterboxd.json
+  python build/build.py --workbook path/to/Movie_Ratings.xlsm --dry-run
+  python build/build.py --workbook path/to/Movie_Ratings.xlsm
+  python build/build.py --workbook path/to/Movie_Ratings.xlsm --prefer site
 """
 
 import argparse
@@ -17,6 +27,8 @@ import datetime
 import json
 import pathlib
 import re
+import subprocess
+import sys
 import unicodedata
 import zipfile
 from decimal import Decimal, ROUND_HALF_UP
@@ -604,6 +616,8 @@ def parse_xlsm(path):
                     val = v.text if (v is not None and v.text is not None) else ""
                     if t == "s" and val.isdigit():
                         val = ss[int(val)]
+                    elif val and not t:
+                        d.setdefault("_numeric", set()).add(col)
                     d[col] = val
                 out.append(d)
             return out
@@ -674,7 +688,143 @@ def load_letterboxd_csv_dir(folder):
     }
 
 
-def build(xlsm_path, lb_data, community_map, imdb_map, out_path):
+def same_score(a, b):
+    """Compare two (rewatch, quality) pairs."""
+    return all((x is None and y is None) or (x is not None and y is not None and abs(x - y) < 0.001) for x, y in zip(a, b))
+
+
+def scores(m):
+    return (m.get("rewatch"), m.get("quality"))
+
+
+def set_scores(m, pair):
+    m["rewatch"], m["quality"] = pair
+    if None in pair:
+        m["avg"] = m["tier"] = None
+        m["status"] = "unrated-wb" if m["inWorkbook"] else "lb-only"
+    else:
+        m["avg"] = excel_round((pair[0] + pair[1]) / 2.0, 2)
+        m["tier"] = excel_round(m["avg"], 0)
+        m["status"] = "rated"
+
+
+def workbook_baseline(r, row_num, display_title, rewatch, quality):
+    """What the workbook holds for a film: used to spot changes and to export the sheet unchanged."""
+    raw = r.get("A") or ""
+    wb = {"row": row_num, "r": rewatch, "q": quality}
+    if "A" in r.get("_numeric", ()):
+        wb["title"] = int(float(raw))
+    elif raw != display_title:
+        wb["title"] = raw
+    if r.get("I"):
+        wb["released"] = (datetime.date(1899, 12, 30) + datetime.timedelta(days=int(float(r["I"])))).isoformat()
+    if to_int(r.get("N")) is not None:
+        wb["mine"] = to_int(r.get("N"))
+    return wb
+
+
+def sources_from_site(site):
+    """Rebuild the Letterboxd, community and IMDb inputs from an existing data.json."""
+    films, community, imdb = [], {}, {}
+    by_slug = {}
+    for m in site["movies"]:
+        if not m.get("onLetterboxd") or not m.get("lbSlug"):
+            continue
+        slug = m["lbSlug"]
+        by_slug[slug] = m
+        films.append({"title": m["title"], "year": m["year"], "slug": slug, "lbRating": m.get("lbRating"),
+                      "liked": m.get("lbLiked"), "poster": m.get("poster")})
+        community[slug] = {k: m.get(k) for k in ("lbComm", "lbVotes", "imdbId", "runtime", "genres", "directors")}
+        if m.get("imdbId") and m.get("imdbVotes") is not None:
+            imdb[m["imdbId"]] = {"rating": m["imdb"], "votes": m["imdbVotes"]}
+    meta = site["meta"]
+    lb_data = {
+        "username": meta.get("letterboxdUser"), "profileUrl": meta.get("letterboxdUrl"),
+        "fetchedAt": meta.get("letterboxdFetchedAt"),
+        "favorites": [{"slug": s} for s in meta.get("favorites", [])],
+        "films": films,
+        "recentDiary": [{"slug": s, "watchedDate": m["watchedDate"]} for s, m in by_slug.items() if m.get("watchedDate")],
+    }
+    return lb_data, community, imdb
+
+
+def merge_letterboxd_csv(old, new):
+    """Add an export's new films and star ratings while keeping known slugs, posters and likes."""
+    by_key = {(canon(f["title"]), f.get("year")): f for f in old["films"]}
+    slugs = {f["slug"] for f in old["films"]}
+    for f in new["films"]:
+        known = by_key.get((canon(f["title"]), f.get("year")))
+        if known:
+            if f.get("lbRating") is not None:
+                known["lbRating"] = f["lbRating"]
+        elif f["slug"] not in slugs:
+            old["films"].append(f)
+            slugs.add(f["slug"])
+    old["fetchedAt"] = new["fetchedAt"]
+    return old
+
+
+def merge_site_ratings(movies, site, prefer):
+    """Three-way merge of ratings. Returns (report lines, unresolved conflicts)."""
+    by_id = {m["id"]: m for m in movies}
+    by_key = {(canon(m["title"]), m["year"]): m for m in movies}
+    report, conflicts = [], []
+    show = lambda p: "unrated" if None in p else f"R {p[0]:g} / Q {p[1]:g}"
+
+    for old in site["movies"]:
+        m = by_id.get(old["id"]) or by_key.get((canon(old["title"]), old["year"]))
+        name = f'{old["title"]} ({old["year"]})'
+        ours = scores(old)
+        if m is None:
+            # Added on the website, or removed from the workbook and Letterboxd: never drop it silently
+            keep = {k: v for k, v in old.items() if k not in ("rank", "wb")}
+            keep.update(series=[], inWorkbook=False)
+            if None in ours:
+                keep["status"] = "lb-only"
+            movies.append(keep)
+            report.append(f"  kept from website, not in workbook: {name}  {show(ours)}")
+            continue
+        if not m.get("watchedDate"):
+            m["watchedDate"] = old.get("watchedDate")
+        theirs = scores(m)
+        if same_score(ours, theirs):
+            continue
+        if m["inWorkbook"]:
+            # A film the workbook did not have before starts from "unrated"
+            known = "wb" in old or not old.get("inWorkbook")
+            base = (old["wb"]["r"], old["wb"]["q"]) if "wb" in old else (None, None)
+            if known and same_score(ours, base):
+                report.append(f"  workbook changed: {name}  {show(ours)} -> {show(theirs)}")
+                continue
+            if not (known and same_score(theirs, base)):
+                if prefer == "workbook":
+                    report.append(f"  disagreed, used workbook: {name}  {show(theirs)} (website had {show(ours)})")
+                    continue
+                if prefer != "site":
+                    conflicts.append(f"  {name}: website {show(ours)}, workbook {show(theirs)}")
+                    continue
+                report.append(f"  disagreed, used website: {name}  {show(ours)} (workbook had {show(theirs)})")
+                set_scores(m, ours)
+                continue
+        set_scores(m, ours)
+        report.append(f"  kept from website: {name}  {show(ours)} (workbook: {show(theirs)})")
+    return report, conflicts
+
+
+def check_up_to_date(folder):
+    """Ratings published from the website land on GitHub first, so an old copy here would lose them."""
+    def git(*a):
+        return subprocess.run(["git", "-C", str(folder), *a], capture_output=True, text=True, timeout=60)
+    if git("fetch", "--quiet").returncode:
+        sys.exit("Could not reach GitHub to check for newer ratings. Nothing was written. Use --offline to skip this check.")
+    behind = git("rev-list", "--count", "HEAD..@{u}")
+    if behind.returncode:
+        sys.exit("Could not compare this copy with GitHub. Nothing was written. Use --offline to skip this check.")
+    if behind.stdout.strip() != "0":
+        sys.exit("GitHub has newer changes, which may include ratings from the website. Run 'git pull' first. Nothing was written.")
+
+
+def build(xlsm_path, lb_data, community_map, imdb_map, out_path, site=None, prefer=None, dry_run=False):
     all_rows, top_rows = parse_xlsm(xlsm_path)
 
     lb_films = lb_data.get("films", [])
@@ -718,7 +868,7 @@ def build(xlsm_path, lb_data, community_map, imdb_map, out_path):
     movies = []
     matched_lb_slugs = set()
 
-    for r in all_rows[1:]:
+    for row_num, r in enumerate(all_rows[1:], start=2):
         raw_title = (r.get("A") or "").strip()
         if not raw_title:
             continue
@@ -780,6 +930,7 @@ def build(xlsm_path, lb_data, community_map, imdb_map, out_path):
             "watchedDate": diary_by_slug.get(lb["slug"]) if lb else None,
             "status": status,
             "series": [],
+            "wb": workbook_baseline(r, row_num, display_title, rewatch, quality),
         }
         enrich_community(m)
         movies.append(m)
@@ -817,6 +968,15 @@ def build(xlsm_path, lb_data, community_map, imdb_map, out_path):
         }
         enrich_community(m)
         movies.append(m)
+
+    if site:
+        report, conflicts = merge_site_ratings(movies, site, prefer)
+        print("Ratings merge:" if report or conflicts else "Ratings merge: website and workbook already agree.")
+        print("\n".join(report))
+        if conflicts:
+            print(f"\n{len(conflicts)} film(s) were rated differently on the website and in the workbook:")
+            print("\n".join(conflicts))
+            sys.exit("\nNothing was written. Fix those in the workbook, or rerun with --prefer site or --prefer workbook.")
 
     # Ranks
     rated_sorted = sorted(
@@ -932,6 +1092,10 @@ def build(xlsm_path, lb_data, community_map, imdb_map, out_path):
         "top100": top100,
     }
 
+    if dry_run:
+        print("Dry run: nothing was written.")
+        return payload
+
     out_path = pathlib.Path(out_path)
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(json.dumps(payload, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
@@ -949,19 +1113,38 @@ def main():
     ap.add_argument("--community", help="Path to Letterboxd community ratings cache JSON")
     ap.add_argument("--imdb-ratings", help="Path to IMDb ratings subset JSON")
     ap.add_argument("--out", default=str(pathlib.Path(__file__).resolve().parent.parent / "data.json"))
+    ap.add_argument("--prefer", choices=["site", "workbook"], help="Which rating wins when both sides changed the same film")
+    ap.add_argument("--dry-run", action="store_true", help="Show what would change without writing data.json")
+    ap.add_argument("--offline", action="store_true", help="Skip checking GitHub for newer website ratings")
     args = ap.parse_args()
+    sys.stdout.reconfigure(encoding="utf-8")
+
+    out = pathlib.Path(args.out)
+    site, site_lb, site_community, site_imdb = None, None, {}, {}
+    if out.exists():
+        if not args.offline:
+            check_up_to_date(out.resolve().parent)
+        site = json.loads(out.read_text(encoding="utf-8"))
+        site_lb, site_community, site_imdb = sources_from_site(site)
 
     if args.letterboxd:
         lb_data = json.loads(pathlib.Path(args.letterboxd).read_text(encoding="utf-8"))
     elif args.letterboxd_csv:
         lb_data = load_letterboxd_csv_dir(args.letterboxd_csv)
+        if site_lb:
+            lb_data = merge_letterboxd_csv(site_lb, lb_data)
+    elif site_lb:
+        lb_data = site_lb
     else:
         lb_data = {"username": "LiterallyZach", "profileUrl": "https://letterboxd.com/LiterallyZach/", "favorites": [], "films": [], "recentDiary": []}
 
     community_map = json.loads(pathlib.Path(args.community).read_text(encoding="utf-8")) if args.community else {}
     imdb_map = json.loads(pathlib.Path(args.imdb_ratings).read_text(encoding="utf-8")) if args.imdb_ratings else {}
 
-    build(args.workbook, lb_data, community_map, imdb_map, args.out)
+    community_map = {**site_community, **community_map}
+    imdb_map = {**site_imdb, **imdb_map}
+
+    build(args.workbook, lb_data, community_map, imdb_map, args.out, site, args.prefer, args.dry_run)
 
 
 if __name__ == "__main__":

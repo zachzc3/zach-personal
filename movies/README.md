@@ -14,7 +14,9 @@ Personal movie ranking ledger built around two 1–10 axes—**Rewatchability** 
 - **1–10 Tiers (`#tiers`)** — Mirrors the workbook's `10` through `1` sheets in 0.05-step score bands.
 - **Top 100 Classics (`#top100`)** — Progress tracker across AFI (1998), AFI (2007), The Hollywood Reporter (2014), and IMDb Top lists.
 - **Stats (`#stats`)** — Top 4 Favorites showcase, Me vs. Letterboxd vs. IMDb rating distributions, decades, top directors, genre averages, and runtime stats.
-- **Adding Movies & Updating Live** — Click **+ Rate Film** or rate any missing movie, then open **Sync / Export** to either **Publish Edits to GitHub** in one click (using an optional fine-grained personal access token kept only in your browser's `localStorage`), import fresh Letterboxd `watched.csv` / `ratings.csv` exports, or download updated `data.json` / CSV files.
+- **Adding Movies & Updating Live** — Click **+ Rate Film** or rate any missing movie, then open **Sync / Export**. **Publish Edits to GitHub** uses an optional fine-grained personal access token kept only in your browser's `localStorage`. It applies this device's edits to the newest published copy, so an old tab can't overwrite newer ratings, and asks which rating to keep if the same film was changed in both places.
+- **Excel download** — **Download Excel File** produces an `.xlsx` laid out like the workbook's **All Movies** sheet, formulas included, plus a **Changes** sheet. Paste it over **All Movies** (Paste Special → Formulas and number formats) and the workbook's tier, statistics and Top 100 sheets recalculate. Built by `xlsx.js`, with no libraries.
+- Also in **Sync / Export**: import fresh Letterboxd `watched.csv` / `ratings.csv` exports, or download `data.json` / CSV backups.
 
 ## Data Sources
 
@@ -25,11 +27,17 @@ Personal movie ranking ledger built around two 1–10 axes—**Rewatchability** 
 
 ## Rebuilding `data.json`
 
-From `zach-personal/movies/`:
+Ratings published from the website land on GitHub first, so pull before rebuilding (the script stops if you forget). From `zach-personal/movies/`:
 
 ```powershell
-python build/build.py --workbook path\to\Movie_Ratings.xlsm --letterboxd-csv path\to\letterboxd-export\
+git pull
+python build/build.py --workbook path\to\Movie_Ratings.xlsm --dry-run
+python build/build.py --workbook path\to\Movie_Ratings.xlsm
 ```
+
+`--dry-run` lists what would change without writing anything. Add `--letterboxd-csv path\to\letterboxd-export\` to bring in a new Letterboxd export. Letterboxd, poster and IMDb data that isn't supplied is carried over from the current `data.json`.
+
+**Website ratings are kept.** Each film in `data.json` stores the scores the workbook had at the last rebuild (`wb`), so the script can tell which side changed. If both changed the same film differently, it writes nothing and lists those films; fix them in the workbook, or rerun with `--prefer site` or `--prefer workbook`.
 
 Preview locally:
 

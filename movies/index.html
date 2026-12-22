@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700;9..144,800&family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=20261222">
 </head>
 <body>
 <header class="site-header">
@@ -53,7 +53,7 @@
 <footer class="site-footer">
   <div class="wrap footer-inner">
     <span id="footerMeta">Built from Zach’s Movie Ratings workbook &amp; Letterboxd profile.</span>
-    <span>Edits save in this browser &middot; use <strong>Sync / Export</strong> to download updated JSON or CSV.</span>
+    <span>Edits save in this browser &middot; use <strong>Sync / Export</strong> to publish them or update your Excel workbook.</span>
   </div>
 </footer>
 
@@ -76,6 +76,7 @@
 <!-- Toast notification -->
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
-<script src="app.js"></script>
+<script src="xlsx.js?v=20261222"></script>
+<script src="app.js?v=20261222"></script>
 </body>
 </html>

@@ -2347,9 +2347,18 @@
   // =========================================================================
   // RATING MUTATIONS & MODALS
   // =========================================================================
+  // The published scores an edit started from, so publishing can tell if another device changed the film since
+  function editBase(id) {
+    const prev = state.edits.overrides[id];
+    if (prev?.base) return prev.base;
+    const pub = state.raw.movies.find(m => m.id === id);
+    return { r: pub?.rewatch ?? null, q: pub?.quality ?? null };
+  }
+
   function applyRating(id, rewatch, quality) {
     state.edits.overrides[id] = {
       ...(state.edits.overrides[id] || {}),
+      base: editBase(id),
       rewatch: round1(rewatch),
       quality: round1(quality),
       cleared: false,
@@ -2362,7 +2371,14 @@
   }
 
   function clearRating(id) {
-    state.edits.overrides[id] = { cleared: true, updatedAt: new Date().toISOString().slice(0, 10) };
+    state.edits.overrides[id] = {
+      ...(state.edits.overrides[id] || {}),
+      base: editBase(id),
+      rewatch: null,
+      quality: null,
+      cleared: true,
+      updatedAt: new Date().toISOString().slice(0, 10),
+    };
     saveEdits();
     rebuildData();
     const m = state.byId.get(id);
@@ -2491,7 +2507,7 @@
   function openAddMovieModal(prefillTitle = '', prefillYear = '') {
     $('#modalBody').innerHTML = `
       <h2 id="modalTitle" style="margin:0 0 6px;font-family:var(--font-display)">Add &amp; Rate a Movie</h2>
-      <p style="margin:0 0 14px;font-size:13.5px;color:var(--mute)">Add a newly watched movie right here. Open <strong>Sync / Export</strong> to publish straight to GitHub or download your updated <code>data.json</code>.</p>
+      <p style="margin:0 0 14px;font-size:13.5px;color:var(--mute)">Add a newly watched movie right here. Then open <strong>Sync / Export</strong> to publish it or download it for Excel.</p>
       <form id="addForm">
         <div class="form-grid">
           <label class="field-label">Movie Title *
@@ -2656,6 +2672,148 @@
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
 
+  // --- Publishing ---
+  // Edits are applied to whatever is on GitHub right now, never to this tab's possibly old copy.
+  const hasScores = o => o != null && o.rewatch != null && o.quality != null;
+  const sameScores = (a, b) => ['r', 'q'].every(k => (a[k] == null && b[k] == null) || (a[k] != null && b[k] != null && Math.abs(a[k] - b[k]) < 0.001));
+
+  // A film added here may have been added from another device already: turn it into an edit of that film
+  function rebaseEdits(edits, remote) {
+    const out = { overrides: { ...edits.overrides }, added: [] };
+    const byId = new Map(remote.movies.map(m => [m.id, m]));
+    const byKey = new Map(remote.movies.map(m => [`${normKey(m.title)}|${m.year || ''}`, m]));
+    for (const a of edits.added) {
+      const match = byId.get(a.id) || byKey.get(`${normKey(a.title)}|${a.year || ''}`);
+      if (!match) { out.added.push(a); continue; }
+      const later = out.overrides[a.id];
+      if (match.id !== a.id) delete out.overrides[a.id];
+      const ov = { ...(later || {}) };
+      if (!hasScores(ov) && !ov.cleared && hasScores(a)) { ov.rewatch = a.rewatch; ov.quality = a.quality; }
+      if (hasScores(ov) || ov.cleared) ov.base = { r: null, q: null };
+      if (a.onLetterboxd) {
+        ov.onLetterboxd = true;
+        if (a.lbRating != null && ov.lbRating === undefined) ov.lbRating = a.lbRating;
+      }
+      if (Object.keys(ov).length) out.overrides[match.id] = { ...(out.overrides[match.id] || {}), ...ov };
+    }
+    return out;
+  }
+
+  // Films this device changed that were also changed on GitHub since, to a different score
+  function findConflicts(edits, remote) {
+    const byId = new Map(remote.movies.map(m => [m.id, m]));
+    const loaded = new Map(state.raw.movies.map(m => [m.id, m]));
+    const out = [];
+    for (const [id, ov] of Object.entries(edits.overrides)) {
+      if (!hasScores(ov) && !ov.cleared) continue;
+      const pub = byId.get(id);
+      if (!pub) continue;
+      const theirs = { r: pub.rewatch, q: pub.quality };
+      const mine = ov.cleared ? { r: null, q: null } : { r: ov.rewatch, q: ov.quality };
+      const old = loaded.get(id);
+      const base = ov.base || { r: old?.rewatch ?? null, q: old?.quality ?? null };
+      if (!sameScores(theirs, base) && !sameScores(theirs, mine)) out.push({ id, title: pub.title, year: pub.year, mine, theirs });
+    }
+    return out;
+  }
+
+  async function fetchPublished(apiUrl, headers) {
+    const res = await fetch(apiUrl, { headers, cache: 'no-store' });
+    if (!res.ok) throw new Error(res.status === 401 ? 'GitHub did not accept that token. It may have expired.' : `GitHub read failed (${res.status}). Nothing was published.`);
+    const file = await res.json();
+    let text;
+    if (file.content) {
+      text = new TextDecoder().decode(Uint8Array.from(atob(file.content.replace(/\s/g, '')), c => c.charCodeAt(0)));
+    } else { // GitHub leaves the content out of files over 1 MB
+      const raw = await fetch(`https://api.github.com/repos/${apiUrl.split('/repos/')[1].split('/contents/')[0]}/git/blobs/${file.sha}`, { headers: { ...headers, Accept: 'application/vnd.github.raw+json' } });
+      if (!raw.ok) throw new Error(`GitHub read failed (${raw.status}). Nothing was published.`);
+      text = await raw.text();
+    }
+    const data = JSON.parse(text);
+    if (!Array.isArray(data.movies) || !data.movies.length) throw new Error('The file on GitHub looks wrong, so nothing was published.');
+    return { sha: file.sha, data };
+  }
+
+  // Returns { conflicts } if the person has to choose first, otherwise { rated } after publishing.
+  // choices maps a film id to 'mine' or 'theirs', with the published scores that choice was made against.
+  async function publishEdits(token, repo, filePath, choices = {}) {
+    const apiUrl = `https://api.github.com/repos/${repo}/contents/${filePath}`;
+    const headers = { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json' };
+    for (let attempt = 1; ; attempt++) {
+      const { sha, data } = await fetchPublished(apiUrl, headers);
+      const sent = JSON.stringify(state.edits);
+      const edits = rebaseEdits(JSON.parse(sent), data);
+      const open = [];
+      for (const c of findConflicts(edits, data)) {
+        const pick = choices[c.id];
+        if (!pick || !sameScores(pick.theirs, c.theirs)) { open.push(c); continue; }
+        if (pick.use === 'theirs') {
+          const { base, rewatch, quality, cleared, updatedAt, ...rest } = edits.overrides[c.id];
+          if (Object.keys(rest).length) edits.overrides[c.id] = rest;
+          else delete edits.overrides[c.id];
+        }
+      }
+      if (open.length) return { conflicts: open };
+
+      // Build the new file from the GitHub copy plus these edits, then put this tab's state back until it is saved
+      const before = { raw: state.raw, edits: state.edits };
+      let payload;
+      state.raw = data;
+      state.edits = edits;
+      try {
+        rebuildData();
+        payload = buildExportPayload();
+      } finally {
+        state.raw = before.raw;
+        state.edits = before.edits;
+        rebuildData();
+      }
+      const res = await fetch(apiUrl, {
+        method: 'PUT',
+        headers: { ...headers, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          message: `Update movie ratings (${payload.meta.counts.rated} rated)`,
+          content: toBase64Utf8(JSON.stringify(payload)),
+          sha,
+        }),
+      });
+      if (res.status === 409 && attempt < 3) continue; // someone published in between: start over from their version
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(`${err.message || `GitHub save failed (${res.status})`}. Your edits are still saved on this device.`);
+      }
+      state.raw = payload;
+      if (JSON.stringify(state.edits) === sent) state.edits = { overrides: {}, added: [] };
+      saveEdits();
+      rebuildData();
+      renderCurrentTab();
+      return { rated: payload.meta.counts.rated };
+    }
+  }
+
+  function askConflicts(box, conflicts, onDone) {
+    const show = p => (p.r == null ? 'Unrated' : `R ${fmt1(p.r)} / Q ${fmt1(p.q)}`);
+    box.innerHTML = `
+      <div class="conflict-box">
+        <strong>${conflicts.length} film${conflicts.length === 1 ? ' was' : 's were'} also changed somewhere else</strong>
+        <p>Nothing has been published yet. Pick which rating to keep.</p>
+        ${conflicts.map((c, i) => `
+          <fieldset>
+            <legend>${esc(c.title)} ${c.year ? `(${c.year})` : ''}</legend>
+            <label><input type="radio" name="conf${i}" value="mine"> This device: ${show(c.mine)}</label>
+            <label><input type="radio" name="conf${i}" value="theirs"> Already published: ${show(c.theirs)}</label>
+          </fieldset>`).join('')}
+        <button type="button" class="btn btn-teal" id="btnConfDone" disabled>Publish with These Choices</button>
+      </div>`;
+    const picked = i => box.querySelector(`input[name="conf${i}"]:checked`)?.value;
+    box.addEventListener('change', () => { $('#btnConfDone').disabled = !conflicts.every((c, i) => picked(i)); });
+    $('#btnConfDone').addEventListener('click', () => {
+      const choices = Object.fromEntries(conflicts.map((c, i) => [c.id, { use: picked(i), theirs: c.theirs }]));
+      box.innerHTML = '';
+      onDone(choices);
+    });
+  }
+
   function openSyncModal() {
     const editsN = editCount();
     const savedToken = localStorage.getItem(GH_TOKEN_KEY) || '';
@@ -2665,7 +2823,7 @@
     $('#syncBody').innerHTML = `
       <h2 id="syncTitle" style="margin:0 0 6px;font-family:var(--font-display)">Sync, Add &amp; Publish</h2>
       <p style="margin:0 0 14px;font-size:13.5px;color:var(--mute)">
-        You have <strong>${editsN}</strong> unsaved local edit${editsN === 1 ? '' : 's'} on this device.
+        Unpublished edits on this device: <strong id="syncEditCount">${editsN}</strong>
       </p>
 
       <div class="editor-panel" style="margin-top:0;margin-bottom:14px">
@@ -2679,8 +2837,9 @@
         </div>
         <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
           <button type="button" class="btn btn-teal" id="btnPushGh">Publish Edits to GitHub</button>
-          <span id="ghStatus" style="font-size:12.5px;color:var(--mute)"></span>
+          <span id="ghStatus" role="status" style="font-size:12.5px;color:var(--mute)"></span>
         </div>
+        <div id="ghConflicts"></div>
       </div>
 
       <div class="editor-panel" style="margin-top:0;margin-bottom:14px">
@@ -2696,9 +2855,19 @@
       </div>
 
       <div class="editor-panel" style="margin-top:0">
-        <h3>3. Download Backup Files</h3>
+        <h3>3. Update Your Excel Workbook</h3>
+        <p style="margin:0 0 8px;font-size:12.5px;color:var(--ink-2)">
+          Downloads every film laid out like your <strong>All Movies</strong> sheet, formulas included, plus a <strong>Changes</strong> sheet listing what is new since the workbook was last synced. It includes edits you have not published yet.
+        </p>
+        <ol class="xl-steps">
+          <li>Open the download and its <strong>All Movies</strong> sheet. Press Ctrl+A, then Ctrl+C.</li>
+          <li>In your workbook, open <strong>All Movies</strong> and click cell A1.</li>
+          <li>Right-click, choose <strong>Paste Special</strong>, then <strong>Formulas and number formats</strong>.</li>
+        </ol>
+        <button type="button" class="btn btn-primary" id="btnDlXlsx" style="margin-bottom:14px">Download Excel File</button>
+        <h3>4. Backup Files</h3>
         <div style="display:flex;flex-wrap:wrap;gap:8px">
-          <button type="button" class="btn btn-primary" id="btnDlJson">Download data.json</button>
+          <button type="button" class="btn" id="btnDlJson">Download data.json</button>
           <button type="button" class="btn" id="btnDlCsv">Download Ratings CSV</button>
           ${editsN > 0 ? `<button type="button" class="btn" id="btnResetEdits" style="margin-left:auto;color:var(--neg)">Reset Local Edits</button>` : ''}
         </div>
@@ -2716,47 +2885,33 @@
       }
     });
 
-    $('#btnPushGh').addEventListener('click', async () => {
+    const publish = async (choices = {}) => {
       const token = $('#ghToken').value.trim() || localStorage.getItem(GH_TOKEN_KEY) || '';
-      const status = $('#ghStatus');
-      if (!token) { status.textContent = 'Paste a GitHub token first.'; status.style.color = 'var(--neg)'; return; }
+      const status = $('#ghStatus'), btn = $('#btnPushGh');
+      const say = (text, color) => { status.textContent = text; status.style.color = `var(${color})`; };
+      if (!editCount()) { say('Nothing to publish: no edits on this device.', '--mute'); return; }
+      if (!token) { say('Paste a GitHub token first.', '--neg'); return; }
       localStorage.setItem(GH_TOKEN_KEY, token);
-      status.textContent = 'Publishing to GitHub…';
-      status.style.color = 'var(--mute)';
+      $('#ghConflicts').innerHTML = '';
+      btn.disabled = true;
+      say('Checking GitHub and publishing…', '--mute');
       try {
-        const apiUrl = `https://api.github.com/repos/${repo}/contents/${filePath}`;
-        const headers = { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json' };
-        const getRes = await fetch(apiUrl, { headers });
-        if (!getRes.ok) throw new Error(`GitHub read failed (${getRes.status})`);
-        const current = await getRes.json();
-        const payload = buildExportPayload();
-        const jsonStr = JSON.stringify(payload);
-        const putRes = await fetch(apiUrl, {
-          method: 'PUT',
-          headers: { ...headers, 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            message: `Update movie ratings (${payload.meta.counts.rated} rated)`,
-            content: toBase64Utf8(jsonStr),
-            sha: current.sha,
-          }),
-        });
-        if (!putRes.ok) {
-          const errBody = await putRes.json().catch(() => ({}));
-          throw new Error(errBody.message || `GitHub save failed (${putRes.status})`);
+        const result = await publishEdits(token, repo, filePath, choices);
+        if (result.conflicts) {
+          say('Waiting for your choice below.', '--gold');
+          askConflicts($('#ghConflicts'), result.conflicts, publish);
+        } else {
+          say('Published! The live site updates in about a minute.', '--pos');
+          $('#syncEditCount').textContent = editCount();
+          toast('Published updated ratings to GitHub!');
         }
-        state.raw = payload;
-        state.edits = { overrides: {}, added: [] };
-        saveEdits();
-        rebuildData();
-        status.textContent = 'Published! Live site refreshes in ~30s.';
-        status.style.color = 'var(--pos)';
-        toast('Published updated ratings to GitHub!');
-        renderCurrentTab();
       } catch (err) {
-        status.textContent = err.message;
-        status.style.color = 'var(--neg)';
+        say(err.message, '--neg');
+      } finally {
+        btn.disabled = false;
       }
-    });
+    };
+    $('#btnPushGh').addEventListener('click', () => publish());
 
     $('#lbCsvInput').addEventListener('change', async e => {
       const files = [...(e.target.files || [])];
@@ -2814,6 +2969,12 @@
       rebuildData();
       $('#csvStatus').textContent = `Imported! ${addedNew} new missing film(s) added, ${updatedStars} film(s) updated.`;
       renderCurrentTab();
+    });
+
+    $('#btnDlXlsx').addEventListener('click', () => {
+      const n = MovieXlsx.changes(MovieXlsx.sheetFilms(state.movies)).length;
+      downloadFile('Movie Ratings - from website.xlsx', MovieXlsx.build(state.movies), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+      toast(n ? `Downloaded. ${n} film${n === 1 ? '' : 's'} differ from your workbook` : 'Downloaded. Your workbook already matches');
     });
 
     $('#btnDlJson').addEventListener('click', () => {
@@ -2874,6 +3035,14 @@
     });
 
     window.addEventListener('hashchange', handleRoute);
+
+    // Another tab of this browser saved an edit: pick it up here so neither tab overwrites the other
+    window.addEventListener('storage', e => {
+      if (e.key !== STORAGE_KEY || !state.raw) return;
+      state.edits = loadEdits();
+      rebuildData();
+      if ($('#filmModal').hidden && $('#syncModal').hidden) renderCurrentTab();
+    });
   }
 
   async function boot() {

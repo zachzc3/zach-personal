@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>Zach Personal</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%235b4a9e'/><text x='16' y='22.5' font-family='Arial,sans-serif' font-size='18' font-weight='800' text-anchor='middle' fill='%23fff'>Zp</text></svg>">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
@@ -13,17 +14,25 @@
 :root{color-scheme:light dark;--bg:light-dark(#ffffff,#101216);--ink:light-dark(#121418,#eef0f4);--mute:light-dark(#5a6070,#a3a9b6);--line:light-dark(#e3e5ea,#262a33);--card:light-dark(#f6f7f9,#181b21);
 --rambles:light-dark(#5b4a9e,#a593f0);--family:light-dark(#86602c,#dfb77c);--travel:light-dark(#2f5d9a,#7fa8dc);--money:light-dark(#a3215c,#f08ab4);--fitness:light-dark(#0f7a6c,#3cc7b2);--youtube:light-dark(#c4262e,#f05a5f)}
 *{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:24px}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
 a{color:inherit}
-a:focus-visible{outline:3px solid var(--rambles);outline-offset:2px}
+#q:focus-visible,a:focus-visible{outline:3px solid var(--rambles);outline-offset:2px}
 .band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
 .wrap{max-width:1240px;margin:0 auto}
+.top{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:16px 32px}
 h1{font:800 clamp(34px,5vw,52px)/1.05 Archivo,system-ui,sans-serif;letter-spacing:-.02em;margin:0}
 .lede{margin:10px 0 0;color:var(--mute);max-width:60ch}
+.tools{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center}
+.quick{display:flex;gap:14px;font-size:14px;color:var(--mute)}
+.quick a{text-decoration:none;white-space:nowrap;min-height:36px;display:inline-flex;align-items:center}
+.quick a:hover{color:var(--ink);text-decoration:underline}
+#q{font:15px Inter,system-ui,sans-serif;padding:9px 14px;min-height:42px;width:min(240px,80vw);border:1.5px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
 .table{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:28px}
 .el{display:flex;flex-direction:column;justify-content:space-between;aspect-ratio:1/1;min-height:140px;padding:12px 14px;border-radius:12px;background:var(--c);color:#fff;text-decoration:none;transition:transform .15s ease,box-shadow .15s ease}
 .el:hover{transform:translateY(-3px);box-shadow:0 10px 20px -12px var(--c)}
-.el .n{font:600 13px Inter,sans-serif;opacity:.85}
+.el .n{font:600 12px Inter,sans-serif;opacity:.88;display:flex;justify-content:space-between;align-items:center;gap:6px}
+.el .badge{font-size:11px;font-weight:600;letter-spacing:.01em;opacity:.92;white-space:nowrap}
 .el .sym{font:800 clamp(40px,5vw,56px)/1 Archivo,sans-serif;letter-spacing:-.03em}
 .el .nm{font:600 14px/1.25 Inter,sans-serif}
 @media(prefers-color-scheme:dark){.el{color:#0c0e12}}
@@ -31,42 +40,64 @@ h1{font:800 clamp(34px,5vw,52px)/1.05 Archivo,system-ui,sans-serif;letter-spacin
 .legend a{display:inline-flex;align-items:center;gap:8px;text-decoration:none;min-height:32px}
 .legend a:hover{color:var(--ink)}
 .legend i{width:14px;height:14px;border-radius:4px;background:var(--c)}
+.legend .cnt{opacity:.75;font-size:13px}
 section.cat{border-top:1px solid var(--line)}
 .cat .wrap{display:grid;grid-template-columns:minmax(0,260px) minmax(0,1fr);gap:24px 48px}
 .cat h2{font:800 clamp(26px,3vw,34px)/1.05 Archivo,sans-serif;letter-spacing:-.02em;margin:0;color:var(--c)}
 .cat .count{margin:8px 0 0;color:var(--mute);font-size:15px}
+.top-link{display:inline-flex;align-items:center;margin-top:14px;font-size:13px;color:var(--mute);text-decoration:none}
+.top-link:hover{color:var(--ink)}
 .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px}
 .card{display:flex;flex-direction:column;gap:8px;padding:18px 18px 14px;border-radius:12px;background:var(--card);border:1px solid var(--line)}
-.card h3{margin:0;font:700 19px/1.2 Archivo,sans-serif;display:flex;align-items:center;gap:10px}
+.card h3{margin:0;font:700 19px/1.2 Archivo,sans-serif}
+.card h3 a{display:flex;align-items:center;gap:10px;text-decoration:none}
+.card h3 a:hover{text-decoration:underline}
 .card h3 b{display:inline-grid;place-items:center;width:34px;height:34px;border-radius:8px;background:var(--c);color:var(--bg);font:800 15px Archivo,sans-serif;flex:none}
 .card p{margin:0;color:var(--mute);font-size:15px;flex:1}
-.links{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;font-size:14px;margin-top:4px}
+.links{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;font-size:14px;margin-top:4px}
 .go{font-weight:600;color:var(--c);text-decoration:none;min-height:36px;display:inline-flex;align-items:center}
 .go:hover{text-decoration:underline}
 .src{color:var(--mute);text-decoration:none}
-.src:hover{color:var(--ink)}
+.src:hover{color:var(--ink);text-decoration:underline}
 .tag{margin-left:auto;color:var(--mute);font-size:13px;white-space:nowrap}
+.empty{display:none;color:var(--mute)}
+.hide{display:none!important}
 footer{border-top:1px solid var(--line);color:var(--mute);font-size:14px}
 footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px}
-@media(max-width:720px){.cat .wrap{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:600px){.table{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.el{min-height:0;padding:10px}.el .nm{font-size:13px}.el .sym{font-size:34px}}
+footer a{text-decoration:none}
+footer a:hover{color:var(--ink);text-decoration:underline}
+@media(max-width:720px){.cat .wrap{grid-template-columns:minmax(0,1fr)}.top-link{margin-top:10px}}
+@media(max-width:600px){.table{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.el{min-height:0;padding:10px}.el .nm{font-size:13px}.el .sym{font-size:34px}.top{display:block}.tools{margin-top:14px}#q{width:100%}}
 @media(max-width:380px){.table{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(prefers-reduced-motion:reduce){.el{transition:none}.el:hover{transform:none}}
 </style>
 </head>
-<body>
+<body id="top">
 <header class="band">
+  <div class="wrap top">
+    <div>
+      <h1>Zach Personal</h1>
+      <p class="lede">My own corner: family history, travels, rambles, money, training and the YouTube channel. Tap a tile to open it.</p>
+    </div>
+    <div class="tools">
+      <nav class="quick" aria-label="Quick links">
+        <a href="https://zachzc3.github.io/" target="_blank" rel="noopener">Public hub ↗</a>
+        <a href="https://github.com/zachzc3" target="_blank" rel="noopener">GitHub ↗</a>
+      </nav>
+      <input id="q" type="search" placeholder="Filter links" aria-label="Filter links" autocomplete="off">
+    </div>
+  </div>
   <div class="wrap">
-    <h1>Zach Personal</h1>
-    <p class="lede">My own corner: family history, travels, rambles, money, training and the YouTube channel. Tap a tile to open it.</p>
     <nav class="table" id="table" aria-label="All personal sites"></nav>
     <div class="legend" id="legend"></div>
   </div>
 </header>
 <main id="cats"></main>
+<p class="band empty" id="empty"><span class="wrap" style="display:block">No links match that filter.</span></p>
 <footer class="band">
   <div class="wrap">
-    <span>Personal page. The public projects are at <a href="https://zachzc3.github.io/" target="_blank" rel="noopener">zachzc3.github.io</a>.</span>
+    <span>Personal page. The public projects are at <a href="https://zachzc3.github.io/" target="_blank" rel="noopener">zachzc3.github.io ↗</a>.</span>
+    <a href="#top">↑ Back to top</a>
   </div>
 </footer>
 <script>
@@ -81,30 +112,50 @@ const CATS=[
  {id:'youtube',name:'YouTube',blurb:'Tools for making and checking videos.'}
 ];
 const SITES=[
- {cat:'family',sym:'Ft',name:'Family Archive',href:'./family-tree/',tag:'Family tree',d:'Explore generations, places, timelines and original records. Historical edition covering people born before 1870 with recorded deaths before 1940.'},
+ {cat:'family',sym:'Ft',name:'Family Archive',href:'./family-tree/',local:true,tag:'Family tree',d:'Explore generations, places, timelines and original records. Historical edition covering people born before 1870 with recorded deaths before 1940.'},
  {cat:'travel',sym:'Ta',name:'Travel Atlas',repo:'travel-atlas',d:'Everywhere I’ve been since 2002 on world, region and county maps. Press play to replay every trip day by day on the map and a travel calendar, plus a bucket list and road-trip ideas.'},
- {cat:'rambles',sym:'Rf',name:'Rambles folder',href:'https://drive.google.com/drive/folders/1LY0iEJE8wD9a9mN6hVE5jX4C7AqRdSAj',tag:'Google Drive',d:'Everything in one place: the raw transcripts plus the summaries and ideas built from them.'},
- {cat:'rambles',sym:'Rs',name:'Ramble summaries',href:'https://docs.google.com/document/d/15gwAW2fxojzkEbecP-rIa8o6DpjryonBJXxFqq49IAU/edit',tag:'Google Doc',d:'A summary of each ramble.'},
- {cat:'rambles',sym:'Ra',name:'Ramble ideas & actions',href:'https://docs.google.com/spreadsheets/d/1_NkhrrcGrlAS3M5OFvWn_Pljr4MvmA17Xd0Ml-LvRkQ/edit',tag:'Google Sheet',d:'The ideas and to-dos pulled out of the rambles, in one sheet.'},
- {cat:'rambles',sym:'Ri',name:'Ramble Idea Board',href:'https://claude.ai/artifact/77WzuSDVAX3SumjbMhebZd',tag:'Private Claude page',d:'My rambles turned into an idea board.'},
- {cat:'rambles',sym:'Rr',name:'Ramble Register',href:'https://claude.ai/artifact/R67MowCj966zciJZ3DWkuh',tag:'Private Claude page',d:'The running register of rambles.'},
- {cat:'money',sym:'Mt',name:'Money on the Table',repo:'zach-personal',path:'money/',src:'zach-personal/tree/main/money',d:'Find missed savings interest, 401(k) match, HSA and Roth IRA room, then see what closing the gaps could do for retirement. Numbers stay in the browser and can be loaded from a file.'},
+ {cat:'rambles',sym:'Rf',name:'Rambles folder',href:'https://drive.google.com/drive/folders/1LY0iEJE8wD9a9mN6hVE5jX4C7AqRdSAj',badge:'Drive',tag:'Google Drive',d:'Everything in one place: the raw transcripts plus the summaries and ideas built from them.'},
+ {cat:'rambles',sym:'Rs',name:'Ramble summaries',href:'https://docs.google.com/document/d/15gwAW2fxojzkEbecP-rIa8o6DpjryonBJXxFqq49IAU/edit',badge:'Doc',tag:'Google Doc',d:'A summary of each ramble.'},
+ {cat:'rambles',sym:'Ra',name:'Ramble ideas & actions',href:'https://docs.google.com/spreadsheets/d/1_NkhrrcGrlAS3M5OFvWn_Pljr4MvmA17Xd0Ml-LvRkQ/edit',badge:'Sheet',tag:'Google Sheet',d:'The ideas and to-dos pulled out of the rambles, in one sheet.'},
+ {cat:'rambles',sym:'Ri',name:'Ramble Idea Board',href:'https://claude.ai/artifact/77WzuSDVAX3SumjbMhebZd',badge:'Claude',tag:'Private Claude page',d:'My rambles turned into an idea board.'},
+ {cat:'rambles',sym:'Rr',name:'Ramble Register',href:'https://claude.ai/artifact/R67MowCj966zciJZ3DWkuh',badge:'Claude',tag:'Private Claude page',d:'The running register of rambles.'},
+ {cat:'money',sym:'Mt',name:'Money on the Table',repo:'zach-personal',path:'money/',local:true,src:'zach-personal/tree/main/money',d:'Find missed savings interest, 401(k) match, HSA and Roth IRA room, then see what closing the gaps could do for retirement. Numbers stay in the browser and can be loaded from a file.'},
  {cat:'fitness',sym:'Sl',name:'SETLOG',repo:'SETLOG',path:'Workout_Tracker.html',d:'Phone-friendly workout logger built around one gym: exercise drawings, a muscle map, a rest timer, last-time numbers, PR badges and weekly progress charts.'},
- {cat:'youtube',sym:'Op',name:'Opponent Puzzle',repo:'zach-personal',path:'opponent-puzzle/',src:'zach-personal/tree/main/opponent-puzzle',d:'Name the college football team from the opponents it has played, beaten or lost to the most. Reveals one clue at a time in a 9:16 view made to screen-record.'},
- {cat:'youtube',sym:'Sg',name:'Shorts Graphics',repo:'zach-personal',path:'post-formats/#shorts',src:'zach-personal/tree/main/post-formats',d:'On-screen graphics for 9:16 hint Shorts: most-played opponents, most wins, most losses, clue builds, hook and answer frames. A tab on the Post Formats page: step through each frame, check the Shorts safe zones, and switch to a labelled template view.'},
- {cat:'youtube',sym:'Cs',name:'Channel Stats',repo:'channel-stats',src:'zachzc3.github.io/tree/main/channel-stats',d:'Drop in a YouTube Studio export and compare video formats against hook, retention and subscriber benchmarks.'},
- {cat:'youtube',sym:'Tr',name:'Trivia Research',repo:'zach-personal',path:'research/',src:'zach-personal/tree/main/research',d:'Turns my sim sites\' data into trivia questions (champions, coaches, Hall of Famers, stadiums, #1 picks, MVPs, Heisman, title counts, name changes, venues, Monday night and Thanksgiving records, streaks) and exports them as CSV for my Post Queue.'},
- {cat:'youtube',sym:'Pf',name:'Post Formats',repo:'zach-personal',path:'post-formats/',src:'zach-personal/tree/main/post-formats',d:'220 trivia post layouts (55 designs in 4 colour themes). Star the ones I like and copy the list to turn them into templates.'},
- {cat:'youtube',sym:'Sh',name:'Shorts Mode',repo:'shorts',src:'zachzc3.github.io/tree/main/shorts',d:'A vertical 9:16 view of the NFL, college football, NBA and MLB cross-era sims, made to screen-record into a YouTube Short.'}
+ {cat:'youtube',sym:'Op',name:'Opponent Puzzle',repo:'zach-personal',path:'opponent-puzzle/',local:true,src:'zach-personal/tree/main/opponent-puzzle',d:'Name the college football team from the opponents it has played, beaten or lost to the most. Reveals one clue at a time in a 9:16 view made to screen-record.'},
+ {cat:'youtube',sym:'Sg',name:'Shorts Graphics',repo:'zach-personal',path:'post-formats/#shorts',local:true,src:'zach-personal/tree/main/post-formats',extra:[{label:'All layouts',href:'post-formats/',local:true}],d:'On-screen graphics for 9:16 hint Shorts: most-played opponents, most wins, most losses, clue builds, hook and answer frames. A tab on the Post Formats page: step through each frame, check the Shorts safe zones, and switch to a labelled template view.'},
+ {cat:'youtube',sym:'Cs',name:'Channel Stats',repo:'channel-stats',src:'zachzc3.github.io/tree/main/channel-stats',extra:[{label:'YouTube Studio',href:'https://studio.youtube.com/'}],d:'Drop in a YouTube Studio export and compare video formats against hook, retention and subscriber benchmarks.'},
+ {cat:'youtube',sym:'Tr',name:'Trivia Research',repo:'zach-personal',path:'research/',local:true,src:'zach-personal/tree/main/research',extra:[{label:'Post Formats',href:'post-formats/',local:true},{label:'Sports sims',href:U+'#sports'}],d:'Turns my sim sites\' data into trivia questions (champions, coaches, Hall of Famers, stadiums, #1 picks, MVPs, Heisman, title counts, name changes, venues, Monday night and Thanksgiving records, streaks) and exports them as CSV for my Post Queue.'},
+ {cat:'youtube',sym:'Pf',name:'Post Formats',repo:'zach-personal',path:'post-formats/',local:true,src:'zach-personal/tree/main/post-formats',extra:[{label:'Shorts tab',href:'post-formats/#shorts',local:true}],d:'648 trivia post layouts (162 designs in 4 colour themes). Star the ones I like and copy the list to turn them into templates.'},
+ {cat:'youtube',sym:'Sh',name:'Shorts Mode',repo:'shorts',src:'zachzc3.github.io/tree/main/shorts',extra:[{label:'NFL',href:U+'nfl-cross-era-sim/'},{label:'CFB',href:U+'cfb-cross-era-sim/'},{label:'NBA',href:U+'nba-cross-era-sim/'},{label:'MLB',href:U+'mlb-cross-era-sim/'}],d:'A vertical 9:16 view of the NFL, college football, NBA and MLB cross-era sims, made to screen-record into a YouTube Short.'}
 ];
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const url=s=>s.href||U+s.repo+'/'+(s.path||'');
+const url=s=>s.href||(s.local?s.path||'./':U+s.repo+'/'+(s.path||''));
+const targetAttr=local=>local?'':' target="_blank" rel="noopener"';
+const arrow=local=>local?'→':'↗';
 const col=c=>`--c:var(--${c})`;
 let n=0;
 const ordered=CATS.flatMap(c=>SITES.filter(s=>s.cat===c.id));
-document.getElementById('table').innerHTML=ordered.map(s=>`<a class="el" target="_blank" rel="noopener" style="${col(s.cat)}" href="${esc(url(s))}"><span class="n">${++n}</span><span class="sym">${esc(s.sym)}</span><span class="nm">${esc(s.name)}</span></a>`).join('');
-document.getElementById('legend').innerHTML=CATS.map(c=>`<a href="#${c.id}" style="${col(c.id)}"><i></i>${esc(c.name)}</a>`).join('');
-document.getElementById('cats').innerHTML=CATS.map(c=>{const ss=SITES.filter(s=>s.cat===c.id);return `<section class="cat band" id="${c.id}" style="${col(c.id)}"><div class="wrap"><div><h2>${esc(c.name)}</h2><p class="count">${esc(c.blurb)}</p></div><div class="cards">${ss.map(s=>`<article class="card"><h3><b>${esc(s.sym)}</b>${esc(s.name)}</h3><p>${esc(s.d)}</p><div class="links"><a class="go" target="_blank" rel="noopener" href="${esc(url(s))}">Open →</a>${s.repo?`<a class="src" target="_blank" rel="noopener" href="${esc(G+(s.src||s.repo))}">Source</a>`:''}${s.tag?`<span class="tag">${esc(s.tag)}</span>`:''}</div></article>`).join('')}</div></div></section>`}).join('');
+const keyOf=s=>[s.name,s.sym,s.cat,s.tag||'',s.d].join(' ').toLowerCase();
+document.getElementById('table').innerHTML=ordered.map(s=>`<a class="el" data-q="${esc(keyOf(s))}"${targetAttr(s.local)} style="${col(s.cat)}" href="${esc(url(s))}"><span class="n"><span>${++n}</span><span class="badge">${esc(s.badge||'')} ${arrow(s.local)}</span></span><span class="sym">${esc(s.sym)}</span><span class="nm">${esc(s.name)}</span></a>`).join('');
+document.getElementById('legend').innerHTML=CATS.map(c=>{const count=SITES.filter(s=>s.cat===c.id).length;return `<a href="#${c.id}" style="${col(c.id)}"><i></i>${esc(c.name)} <span class="cnt">(${count})</span></a>`}).join('');
+document.getElementById('cats').innerHTML=CATS.map(c=>{const ss=SITES.filter(s=>s.cat===c.id);return `<section class="cat band" id="${c.id}" style="${col(c.id)}"><div class="wrap"><div><h2>${esc(c.name)}</h2><p class="count">${esc(c.blurb)}</p><a class="top-link" href="#top">↑ Back to top</a></div><div class="cards">${ss.map(s=>{const u=esc(url(s)),ta=targetAttr(s.local),ar=arrow(s.local),extras=(s.extra||[]).map(x=>`<a class="src"${targetAttr(x.local)} href="${esc(x.href)}">${esc(x.label)} ${arrow(x.local)}</a>`).join('');return `<article class="card" data-q="${esc(keyOf(s))}"><h3><a${ta} href="${u}"><b>${esc(s.sym)}</b><span>${esc(s.name)}</span></a></h3><p>${esc(s.d)}</p><div class="links"><a class="go"${ta} href="${u}">Open ${ar}</a>${extras}${s.repo?`<a class="src" target="_blank" rel="noopener" href="${esc(G+(s.src||s.repo))}">Source</a>`:''}${s.tag?`<span class="tag">${esc(s.tag)}</span>`:''}</div></article>`}).join('')}</div></div></section>`}).join('');
+const q=document.getElementById('q'),empty=document.getElementById('empty');
+const applyFilter=()=>{
+  const term=q.value.trim().toLowerCase();
+  let shown=0;
+  document.querySelectorAll('#table .el').forEach(el=>{const ok=!term||el.dataset.q.includes(term);el.classList.toggle('hide',!ok);if(ok)shown++});
+  document.querySelectorAll('#cats section.cat').forEach(sec=>{
+    let secShown=0;
+    sec.querySelectorAll('.card').forEach(c=>{const ok=!term||c.dataset.q.includes(term);c.classList.toggle('hide',!ok);if(ok)secShown++});
+    sec.classList.toggle('hide',secShown===0);
+  });
+  empty.style.display=shown===0?'block':'none';
+};
+q.addEventListener('input',applyFilter);
+document.addEventListener('keydown',e=>{
+  if(e.key==='/'&&document.activeElement!==q&&!/input|textarea|select/i.test(document.activeElement.tagName)){e.preventDefault();q.focus()}
+  if(e.key==='Escape'&&document.activeElement===q&&q.value){q.value='';applyFilter()}
+});
 }
 </script>
 </body>

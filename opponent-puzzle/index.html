@@ -15,6 +15,8 @@
 html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:15px/1.45 Barlow,system-ui,sans-serif}
 #app{display:grid;grid-template-columns:360px minmax(0,1fr);height:100dvh}
 #panel{overflow:auto;border-right:1px solid var(--line);background:var(--panel);padding:18px 18px 40px}
+#panel .back{display:inline-block;margin-bottom:10px;font-size:13px;color:var(--mute);text-decoration:none}
+#panel .back:hover{color:var(--ink)}
 #panel h1{font:700 30px/1.05 "Barlow Condensed",sans-serif;margin:0 0 4px}
 #panel .lede{color:var(--mute);margin:0 0 14px;font-size:14px}
 #panel h2{font:600 13px Barlow,sans-serif;text-transform:uppercase;letter-spacing:.08em;color:var(--mute);margin:20px 0 8px}
@@ -101,6 +103,7 @@ body.rec #frame{border-radius:0;box-shadow:none}
 <body>
 <div id="app">
   <aside id="panel">
+    <a class="back" href="../">← Zach Personal</a>
     <h1>Opponent Puzzle</h1>
     <p class="lede">Name the team from who it has played. Set it up, press Record mode, start your screen recording, then tap the screen.</p>
 

@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chill music designer</title>
+<meta name="claude:search" content="A generative background music maker for trivia and quiz videos. Pick lo-fi, ambient or light jazz, shape mood, tempo, energy and vinyl texture, then play it live or export a WAV from 5 minutes to an hour. Optional chimes mark each question and the music dips during answer time. A dusky plum control desk with a live spectrum and a section timeline.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Young+Serif&family=Figtree:wght@400;500;600;700&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#211a2c;--panel:#2c2340;--line:#463a5e;--ink:#f6eee8;--mute:#bcb0cb;--acc:#ffad7a;--acc2:#8fd6c8;--deep:#18121f}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip}
+.band{padding-left:max(4vw,16px);padding-right:max(4vw,16px)}
+header{padding-top:28px;padding-bottom:6px;max-width:1240px;margin:0 auto}
+h1{font:400 clamp(32px,5vw,48px)/1.05 'Young Serif',Georgia,serif;margin:0 0 8px}
+header p{margin:0;color:var(--mute);max-width:64ch}
+main{max-width:1240px;margin:0 auto;display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:20px;padding-top:20px;padding-bottom:40px}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}}
+section,.panel{background:var(--panel);border-radius:18px;padding:18px}
+h2{font:600 18px/1.2 Figtree,sans-serif;margin:0 0 12px}
+.stage{display:flex;flex-direction:column;gap:14px}
+.screen{position:relative;border-radius:14px;overflow:hidden;background:var(--deep);aspect-ratio:16/8}
+canvas#viz{width:100%;height:100%;display:block}
+.now{position:absolute;left:16px;top:14px;right:16px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;pointer-events:none}
+.now b{font:400 clamp(22px,3vw,30px)/1.1 'Young Serif',serif;display:block}
+.now span{color:var(--mute);font-size:14px}
+.clock{font-variant-numeric:tabular-nums;font-size:22px;font-weight:600;text-align:right}
+.transport{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+button{font:600 16px Figtree,sans-serif;min-height:44px;padding:0 18px;border-radius:12px;border:1px solid var(--line);background:#3a2f52;color:var(--ink);cursor:pointer}
+button:hover{background:#45385f}
+button.go{background:var(--acc);color:#2a1a10;border-color:var(--acc)}
+button.go:hover{background:#ffc29c}
+button:disabled{opacity:.5;cursor:default}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--acc2);outline-offset:2px}
+.hint{color:var(--mute);font-size:14px}
+.timeline{position:relative;height:96px;border-radius:12px;background:var(--deep);display:flex;overflow:hidden;cursor:pointer}
+.sec{position:relative;height:100%;display:flex;align-items:flex-end;border-right:2px solid var(--deep)}
+.ph{flex:1;margin:0 1px}
+.sec i{position:absolute;left:6px;top:5px;font-style:normal;font-size:13px;color:#fff;white-space:nowrap;text-shadow:0 1px 2px #0008}
+.tick{position:absolute;top:0;bottom:0;width:2px;background:var(--acc);opacity:.75}
+.tick.a{background:var(--acc2);opacity:.55}
+.head{position:absolute;top:0;bottom:0;width:2px;background:#fff;box-shadow:0 0 8px #fff;display:none}
+.scale{display:flex;justify-content:space-between;color:var(--mute);font-size:13px;margin-top:4px}
+.side{display:flex;flex-direction:column;gap:20px}
+.seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;background:var(--deep);padding:5px;border-radius:14px}
+.seg button{border:0;background:transparent;padding:0 6px}
+.seg button[aria-pressed=true]{background:var(--acc);color:#2a1a10}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 12px;margin-top:14px}
+.row label{font-weight:600}
+.row output{color:var(--acc);font-variant-numeric:tabular-nums;font-weight:600}
+.ends{grid-column:1/-1;display:flex;justify-content:space-between;color:var(--mute);font-size:13px;margin-top:-4px}
+input[type=range]{grid-column:1/-1;width:100%;accent-color:var(--acc);height:28px}
+input[type=text],input[type=number],select{font:16px Figtree,sans-serif;background:var(--deep);color:var(--ink);border:1px solid var(--line);border-radius:10px;min-height:44px;padding:0 12px;width:100%}
+.inline{display:flex;gap:8px;margin-top:8px}
+.inline>input{flex:1}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:12px}
+.grid3 label,.field label{display:block;font-size:14px;color:var(--mute);margin-bottom:4px}
+.check{display:flex;align-items:center;gap:10px;margin-top:10px;min-height:36px}
+.check input{width:22px;height:22px;accent-color:var(--acc)}
+.switch{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.switch h2{margin:0}
+.bar{height:12px;border-radius:6px;background:var(--deep);overflow:hidden;margin-top:12px}
+.bar div{height:100%;width:0;background:var(--acc);transition:width .3s}
+.size{font-size:15px;margin-top:10px}
+.size b{color:var(--acc)}
+audio{width:100%;margin-top:12px}
+.cues{font-variant-numeric:tabular-nums;color:var(--mute);font-size:14px;margin-top:10px}
+.off{opacity:.45;pointer-events:none}
+footer{max-width:1240px;margin:0 auto;padding-bottom:40px;color:var(--mute);font-size:14px}
+@media(prefers-reduced-motion:reduce){.bar div{transition:none}}
+</style>
+</head>
+<body>
+<header class="band">
+  <h1>Chill music designer</h1>
+  <p>Original background music for trivia videos, made fresh in your browser. Play it live, then export a WAV of any length up to an hour.</p>
+</header>
+<main class="band">
+  <div class="stage">
+    <section class="stage">
+      <div class="screen">
+        <canvas id="viz"></canvas>
+        <div class="now"><div><b id="nowKey">Ready when you are</b><span id="nowInfo">Press play to hear this seed</span></div><div class="clock" id="clock">0:00</div></div>
+      </div>
+      <div class="transport">
+        <button class="go" id="play">Play</button>
+        <button id="stop" disabled>Stop</button>
+        <span class="hint" id="playHint">Click the timeline to jump anywhere.</span>
+      </div>
+      <div>
+        <div class="timeline" id="timeline" title="Click to play from here"><div class="head" id="head"></div></div>
+        <div class="scale" id="scale"></div>
+      </div>
+      <div class="hint" id="secList"></div>
+    </section>
+
+    <section id="exportBox">
+      <h2>Export a WAV</h2>
+      <div class="grid3">
+        <div><label for="len">Length</label>
+          <select id="len"><option value="5">5 minutes</option><option value="10">10 minutes</option><option value="15">15 minutes</option><option value="20" selected>20 minutes</option><option value="30">30 minutes</option><option value="45">45 minutes</option><option value="60">1 hour</option><option value="custom">Custom</option></select></div>
+        <div><label for="customLen">Custom minutes</label><input type="number" id="customLen" min="1" max="60" step="1" value="12" inputmode="numeric"></div>
+        <div><label for="rate">Quality</label>
+          <select id="rate"><option value="48000">48 kHz stereo (video)</option><option value="44100">44.1 kHz stereo</option></select></div>
+      </div>
+      <p class="size" id="size"></p>
+      <div class="transport"><button class="go" id="render">Render WAV</button><button id="cancel" disabled>Cancel</button><button id="save" disabled>Save file</button></div>
+      <div class="bar"><div id="prog"></div></div>
+      <p class="hint" id="renderMsg">Rendering runs faster than real time and doesn't need to play out loud.</p>
+      <audio id="preview" controls hidden></audio>
+    </section>
+  </div>
+
+  <div class="side">
+    <section>
+      <h2>Sound</h2>
+      <input type="hidden" id="mode" value="lofi">
+      <div class="seg" role="group" aria-label="Style">
+        <button data-mode="lofi" aria-pressed="true">Lo-fi</button>
+        <button data-mode="ambient" aria-pressed="false">Ambient</button>
+        <button data-mode="jazz" aria-pressed="false">Light jazz</button>
+      </div>
+      <div class="row"><label for="mood">Mood</label><output id="moodOut"></output><input type="range" id="mood" min="0" max="100" value="45"><div class="ends"><span>Mellow</span><span>Bright</span></div></div>
+      <div class="row"><label for="tempo">Tempo</label><output id="tempoOut"></output><input type="range" id="tempo" min="55" max="140" value="78"><div class="ends"><span>Slow</span><span>Quick</span></div></div>
+      <div class="row"><label for="energy">Energy</label><output id="energyOut"></output><input type="range" id="energy" min="0" max="100" value="50"><div class="ends"><span>Calm</span><span>Busy</span></div></div>
+      <div class="row"><label for="texture">Texture</label><output id="textureOut"></output><input type="range" id="texture" min="0" max="100" value="40"><div class="ends"><span>Clean</span><span>Dusty</span></div></div>
+      <div class="field" style="margin-top:16px"><label for="seed">Seed</label>
+        <div class="inline"><input type="text" id="seed" value="paper-lantern-27" autocomplete="off" spellcheck="false"><button id="newSeed">New seed</button></div></div>
+      <div class="field" style="margin-top:12px"><label for="recipe">Recipe code (style, sliders and seed in one line)</label>
+        <div class="inline"><input type="text" id="recipe" autocomplete="off" spellcheck="false"><button id="copyRecipe">Copy</button></div></div>
+      <p class="hint">The same seed and sliders always give the same soundtrack, so a recipe code brings a track back exactly.</p>
+    </section>
+
+    <section>
+      <div class="switch"><h2>Trivia rounds</h2><label class="check" style="margin:0"><input type="checkbox" id="tvOn"> On</label></div>
+      <div id="tvBox">
+        <div class="grid3">
+          <div><label for="tvFirst">First question at (s)</label><input type="number" id="tvFirst" min="0" max="600" value="8" inputmode="numeric"></div>
+          <div><label for="tvQ">Question time (s)</label><input type="number" id="tvQ" min="1" max="600" value="20" inputmode="numeric"></div>
+          <div><label for="tvA">Answer time (s)</label><input type="number" id="tvA" min="0" max="600" value="5" inputmode="numeric"></div>
+        </div>
+        <label class="check"><input type="checkbox" id="tvQc" checked> Soft chime when a question appears</label>
+        <label class="check"><input type="checkbox" id="tvAc" checked> Gentler chime when the answer shows</label>
+        <div class="row"><label for="tvDuck">Music during answer time</label><output id="tvDuckOut"></output><input type="range" id="tvDuck" min="0" max="100" value="45"><div class="ends"><span>Very quiet</span><span>No dip</span></div></div>
+        <div class="row"><label for="tvVol">Chime volume</label><output id="tvVolOut"></output><input type="range" id="tvVol" min="0" max="100" value="70"></div>
+        <p class="cues" id="cues"></p>
+        <button id="copyCues">Copy cue times</button>
+      </div>
+    </section>
+  </div>
+</main>
+<footer class="band">Every sound here is synthesized on the spot: no samples, loops or recordings, so the music is yours to use.</footer>
+<script src="engine.js"></script>
+<script src="app.js"></script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>

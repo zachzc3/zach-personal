@@ -12,7 +12,7 @@
 <style>
 /* Same family as the public hub (zachzc3.github.io): element tiles up top, one band per section below. */
 :root{color-scheme:light dark;--bg:light-dark(#ffffff,#101216);--ink:light-dark(#121418,#eef0f4);--mute:light-dark(#5a6070,#a3a9b6);--line:light-dark(#e3e5ea,#262a33);--card:light-dark(#f6f7f9,#181b21);
---rambles:light-dark(#5b4a9e,#a593f0);--family:light-dark(#86602c,#dfb77c);--travel:light-dark(#2f5d9a,#7fa8dc);--movies:light-dark(#b8322a,#f0655c);--money:light-dark(#a3215c,#f08ab4);--fitness:light-dark(#0f7a6c,#3cc7b2);--youtube:light-dark(#c4262e,#f05a5f)}
+--rambles:light-dark(#5b4a9e,#a593f0);--family:light-dark(#86602c,#dfb77c);--travel:light-dark(#2f5d9a,#7fa8dc);--movies:light-dark(#b8322a,#f0655c);--money:light-dark(#a3215c,#f08ab4);--fitness:light-dark(#0f7a6c,#3cc7b2);--youtube:light-dark(#c4262e,#f05a5f);--learning:light-dark(#17663a,#5fd98c)}
 *{box-sizing:border-box;min-width:0}
 html{scroll-padding-top:24px}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
@@ -77,7 +77,7 @@ footer a:hover{color:var(--ink);text-decoration:underline}
   <div class="wrap top">
     <div>
       <h1>Zach Personal</h1>
-      <p class="lede">My own corner: family history, travels, movies, rambles, money, training and the YouTube channel. Tap a tile to open it.</p>
+      <p class="lede">My own corner: family history, travels, movies, rambles, money, training, the YouTube channel and learning Spanish. Tap a tile to open it.</p>
     </div>
     <div class="tools">
       <nav class="quick" aria-label="Quick links">
@@ -110,7 +110,8 @@ const CATS=[
  {id:'rambles',name:'Rambles',blurb:'My rambles, transcribed and sorted. These open only for me: the Drive files need my Google sign-in and the boards need my Claude sign-in.'},
  {id:'money',name:'Money',blurb:'Planning tools. My real numbers stay on my own devices.'},
  {id:'fitness',name:'Fitness',blurb:'Training at my gym and tracking macros.'},
- {id:'youtube',name:'YouTube',blurb:'Tools for making and checking videos.'}
+ {id:'youtube',name:'YouTube',blurb:'Tools for making and checking videos.'},
+ {id:'learning',name:'Learning',blurb:'Picking up Spanish from the things I already watch and do.'}
 ];
 const SITES=[
  {cat:'family',sym:'Ft',name:'Family Archive',href:'./family-tree/',local:true,tag:'Family tree',d:'Explore generations, places, timelines and original records. Historical edition covering people born before 1870 with recorded deaths before 1940.'},
@@ -131,7 +132,8 @@ const SITES=[
  {cat:'youtube',sym:'Cs',name:'Channel Stats',repo:'channel-stats',src:'zachzc3.github.io/tree/main/channel-stats',extra:[{label:'YouTube Studio',href:'https://studio.youtube.com/'}],d:'Drop in a YouTube Studio export and compare video formats against hook, retention and subscriber benchmarks.'},
  {cat:'youtube',sym:'Tr',name:'Trivia Research',repo:'zach-personal',path:'research/',local:true,src:'zach-personal/tree/main/research',extra:[{label:'Post Formats',href:'post-formats/',local:true},{label:'Sports sims',href:U+'#sports'}],d:'Turns my sim sites\' data into trivia questions (champions, coaches, Hall of Famers, stadiums, #1 picks, MVPs, Heisman, title counts, name changes, venues, Monday night and Thanksgiving records, streaks) and exports them as CSV for my Post Queue.'},
  {cat:'youtube',sym:'Pf',name:'Post Formats',repo:'zach-personal',path:'post-formats/',local:true,src:'zach-personal/tree/main/post-formats',extra:[{label:'Shorts tab',href:'post-formats/#shorts',local:true}],d:'648 trivia post layouts (162 designs in 4 colour themes). Star the ones I like and copy the list to turn them into templates.'},
- {cat:'youtube',sym:'Sh',name:'Shorts Mode',repo:'shorts',src:'zachzc3.github.io/tree/main/shorts',extra:[{label:'NFL',href:U+'nfl-cross-era-sim/'},{label:'CFB',href:U+'cfb-cross-era-sim/'},{label:'NBA',href:U+'nba-cross-era-sim/'},{label:'MLB',href:U+'mlb-cross-era-sim/'}],d:'A vertical 9:16 view of the NFL, college football, NBA and MLB cross-era sims, made to screen-record into a YouTube Short.'}
+ {cat:'youtube',sym:'Sh',name:'Shorts Mode',repo:'shorts',src:'zachzc3.github.io/tree/main/shorts',extra:[{label:'NFL',href:U+'nfl-cross-era-sim/'},{label:'CFB',href:U+'cfb-cross-era-sim/'},{label:'NBA',href:U+'nba-cross-era-sim/'},{label:'MLB',href:U+'mlb-cross-era-sim/'}],d:'A vertical 9:16 view of the NFL, college football, NBA and MLB cross-era sims, made to screen-record into a YouTube Short.'},
+ {cat:'learning',sym:'Es',name:'Spanish by Topic',repo:'zach-personal',path:'spanish/',local:true,src:'zach-personal/tree/main/spanish',d:'Visual Spanish by topic: 15 topics and about 510 picture cards with audio, tap-the-scene pictures, game-day broadcaster phrases, verb charts, a daily 10-card review with a streak and a say-it-back mic check.'}
 ];
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const url=s=>s.href||(s.local?s.path||'./':U+s.repo+'/'+(s.path||''));

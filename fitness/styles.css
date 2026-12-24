@@ -34,7 +34,18 @@ label { font-size: 15px; color: var(--soft); }
 input { display: block; width: 100%; min-height: 48px; margin-top: 4px; padding: 0 12px; border: 1px solid var(--steel); border-radius: 10px; background: var(--bg); color: var(--ink); font: 600 17px/1 inherit; font-family: inherit; }
 #add-note { min-height: 24px; margin-top: 8px; }
 .alert { margin-top: 14px; padding: 14px 16px; border-radius: 10px; background: var(--bad); }
-.week { padding-top: 0; }
+.week, .hours { padding-top: 0; }
+.days { display: flex; align-items: center; gap: 6px; margin: 10px 0 2px -12px; }
+.days button { width: 44px; height: 44px; border: 0; border-radius: 10px; background: none; color: var(--ink); font-family: inherit; font-size: 32px; line-height: 1; cursor: pointer; }
+.days button:disabled { opacity: .3; cursor: default; }
+.days strong { min-width: 9.5em; text-align: center; }
+#hours-note { color: var(--soft); min-height: 24px; }
+#hours { position: relative; display: grid; grid-template-columns: repeat(24, 1fr); align-items: end; height: 170px; margin-top: 26px; border-bottom: 1px solid var(--steel); touch-action: pan-y; }
+#hours i { position: relative; margin: 0 1px; border-radius: 4px 4px 0 0; background: var(--blue); }
+#hours:has(.on) i:not(.on) { opacity: .45; }
+.grid { position: absolute; left: 0; right: 0; border-bottom: 1px solid var(--line); color: var(--soft); font-size: 13px; line-height: 1.4; pointer-events: none; }
+.axis { display: grid; grid-template-columns: repeat(4, 1fr); padding-top: 4px; color: var(--soft); font-size: 13px; }
+summary { padding: 11px 0; cursor: pointer; }
 table { width: 100%; margin-top: 12px; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 th, td { padding: 11px 8px 11px 0; border-bottom: 1px solid var(--line); text-align: right; }
 th { color: var(--soft); font-weight: 400; font-size: 14px; } th:first-child { text-align: left; } td:last-child, th:last-child { padding-right: 0; }

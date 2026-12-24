@@ -42,6 +42,15 @@
       </form>
     </section>
 
+    <section class="hours" id="hours-section" aria-labelledby="hours-title" hidden>
+      <h2 id="hours-title">Steps through the day</h2>
+      <div class="days"><button type="button" id="hours-prev" aria-label="Earlier day">‹</button><strong id="hours-day"></strong><button type="button" id="hours-next" aria-label="Later day">›</button></div>
+      <p id="hours-note" role="status"></p>
+      <div id="hours" aria-hidden="true"></div>
+      <p class="axis" aria-hidden="true"><span>12 AM</span><span>6 AM</span><span>12 PM</span><span>6 PM</span></p>
+      <details><summary>Show as a table</summary><table><thead><tr><th scope="col">Hour</th><th scope="col">Steps</th></tr></thead><tbody id="hours-table"></tbody></table></details>
+    </section>
+
     <section class="week" aria-labelledby="week-title">
       <h2 id="week-title">Last 7 days</h2>
       <table><thead><tr><th scope="col">Day</th><th scope="col">Calories</th><th scope="col">Protein</th><th scope="col">Steps</th><th scope="col">Workout</th></tr></thead><tbody id="week"></tbody></table>

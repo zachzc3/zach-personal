@@ -45,6 +45,40 @@
       <rect x="250" y="88" width="12" height="44" rx="3" fill="var(--ink)"/><rect x="458" y="88" width="12" height="44" rx="3" fill="var(--ink)"/>${plates}`;
   }
 
+  // ==================== STEPS THROUGH THE DAY ====================
+  const clock = (h, m) => new Date(2000, 0, 1, h, m ?? 0).toLocaleTimeString(undefined, m != null ? { hour: "numeric", minute: "2-digit" } : { hour: "numeric" });
+  let shownDay = null, hours = [], picked = null; // no day chosen means the newest one
+
+  function drawHours(activity) {
+    const days = Object.keys(activity).filter(k => activity[k]?.quarters?.length === 96).sort();
+    $("hours-section").hidden = !days.length;
+    if (!days.length) return;
+    if (!days.includes(shownDay)) shownDay = null;
+    const day = shownDay || days.at(-1), at = days.indexOf(day);
+    hours = Array.from({ length: 24 }, (_, h) => activity[day].quarters.slice(h * 4, h * 4 + 4).reduce((a, b) => a + (Number(b) || 0), 0));
+    const top = Math.max(...hours, 1), size = 10 ** Math.floor(Math.log10(top)), max = [1, 2, 5, 10].map(n => n * size).find(n => n >= top);
+    $("hours-day").textContent = asDate(day).toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" });
+    $("hours-prev").disabled = at === 0;
+    $("hours-next").disabled = at === days.length - 1;
+    $("hours-prev").onclick = () => { shownDay = days[at - 1]; picked = null; drawHours(activity); };
+    $("hours-next").onclick = () => { shownDay = at + 1 === days.length - 1 ? null : days[at + 1]; picked = null; drawHours(activity); };
+    $("hours").innerHTML = `<span class="grid" style="bottom:100%">${whole(max)}</span><span class="grid" style="bottom:50%">${whole(max / 2)}</span>` +
+      hours.map(n => `<i style="height:${n / max * 100}%"></i>`).join("");
+    $("hours-table").innerHTML = hours.map((n, h) => n ? `<tr><th scope="row">${clock(h)} to ${clock((h + 1) % 24)}</th><td>${whole(n)}</td></tr>` : "").join("");
+    pick(picked);
+  }
+  function pick(h) {
+    picked = h;
+    const busiest = hours.indexOf(Math.max(...hours)), i = h ?? busiest;
+    [...$("hours").querySelectorAll("i")].forEach((bar, n) => bar.classList.toggle("on", n === h));
+    $("hours-note").textContent = `${h == null ? `${whole(hours.reduce((a, b) => a + b, 0))} steps. Busiest hour: ` : ""}${clock(i)} to ${clock((i + 1) % 24)}, ${whole(hours[i])} steps`;
+  }
+  for (const type of ["pointerdown", "pointermove"]) $("hours").addEventListener(type, e => {
+    const box = $("hours").getBoundingClientRect();
+    pick(Math.min(23, Math.max(0, Math.floor((e.clientX - box.left) / box.width * 24))));
+  });
+  $("hours").addEventListener("pointerleave", e => { if (e.pointerType === "mouse") pick(null); });
+
   function render() {
     const food = read(FOOD) || {}, coach = read(BODY) || {}, sessions = read("workout-sessions") || [], active = read("active-session");
     const today = dayKey(new Date()), metric = food.profile?.unitSystem === "metric";
@@ -64,14 +98,17 @@
     $("food").innerHTML = PLATES.map(([k, label, color, unit]) => `<div><dt style="--c: var(--${color})">${label}</dt><dd>${whole(ate[k])}${unit}<small>${goal ? `of ${whole(goal[k])}${unit}` : "No target yet"}</small></dd></div>`).join("");
     $("workout-btn").textContent = active ? "Continue workout" : "Start a workout";
 
-    const stats = [], stat = (label, value, note) => stats.push(`<div><dt>${label}</dt><dd>${value}<small>${esc(note)}</small></dd></div>`);
+    const stats = [], stat = (label, value, note, extra) => stats.push(`<div><dt>${label}</dt><dd>${value}<small>${esc(note)}</small>${extra ? `<small>${esc(extra)}</small>` : ""}</dd></div>`);
     const move = (r, fmt) => { if (r.before == null) return `As of ${short(r.last)}`; const d = r.now - r.before; return `${fmt(Math.abs(d)) === fmt(0) ? "Same as" : `${d > 0 ? "Up" : "Down"} ${fmt(Math.abs(d))} from`} 4 weeks earlier. ${short(r.last)}`; };
-    const w = weekly(weights(food, coach), today), kg = n => one(metric ? n : n * H.LB);
-    w ? stat("Weight, 7-day average", `${kg(w.now)} ${metric ? "kg" : "lb"}`, move(w, kg)) : stat("Weight", "—", "Add it below");
+    const allWeights = weights(food, coach), w = weekly(allWeights, today), kg = n => one(metric ? n : n * H.LB), unit = metric ? "kg" : "lb";
+    // The time belongs to one weight, so it's left out if that day's weight was changed afterwards
+    const seen = w && coach.body?.[w.last]?.weighed, timed = /^\d\d:\d\d$/.test(seen?.at) && Math.abs(seen.kg - allWeights[w.last]) < 0.06;
+    w ? stat("Weight, 7-day average", `${kg(w.now)} ${unit}`, move(w, kg), `Last: ${kg(allWeights[w.last])} ${unit}, ${w.last === today ? "today" : short(w.last)}${timed ? ` at ${clock(+seen.at.slice(0, 2), +seen.at.slice(3))}` : ""}`) : stat("Weight", "—", "Add it below");
     const steps = {};
     for (const [k, a] of Object.entries(coach.activity || {})) if (a?.steps > 0) steps[k] = a.steps;
     const s = weekly(steps, H.shift(today, -1));
     s ? stat("Steps a day, 7-day average", whole(s.now), move(s, whole)) : stat("Steps", "—", "From Garmin or your Shortcut");
+    drawHours(coach.activity || {});
     const bp = (coach.bp || []).filter(r => r.date <= today), lastBp = bp.at(-1);
     if (lastBp) {
       const wk = bp.filter(r => r.date > H.shift(lastBp.date, -7));

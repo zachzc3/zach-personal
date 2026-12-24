@@ -152,6 +152,9 @@ footer{max-width:1240px;margin:0 auto;padding-bottom:40px;color:var(--mute);font
         <label class="check"><input type="checkbox" id="tvReveal" checked> Resolve the music when the answer shows</label>
         <label class="check"><input type="checkbox" id="tvQc" checked> Soft chime when a question appears</label>
         <label class="check"><input type="checkbox" id="tvAc" checked> Gentler chime when the answer shows</label>
+        <div class="field" style="margin-top:14px"><label for="tvRead">Question reading time for voiceover (s), 0 for none</label><input type="number" id="tvRead" min="0" max="600" step="any" value="0" inputmode="decimal"></div>
+        <p class="hint" id="readOut" style="margin:4px 0 0"></p>
+        <div class="row"><label for="tvReadDuck">Music while you read</label><output id="tvReadDuckOut"></output><input type="range" id="tvReadDuck" min="0" max="100" value="35"><div class="ends"><span>Very quiet</span><span>No dip</span></div></div>
         <div class="row"><label for="tvDuck">Music during answer time</label><output id="tvDuckOut"></output><input type="range" id="tvDuck" min="0" max="100" value="45"><div class="ends"><span>Very quiet</span><span>No dip</span></div></div>
         <div class="row"><label for="tvVol">Chime and countdown volume</label><output id="tvVolOut"></output><input type="range" id="tvVol" min="0" max="100" value="70"></div>
         <p class="cues" id="cues"></p>

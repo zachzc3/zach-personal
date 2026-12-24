@@ -99,11 +99,14 @@ function normalize(s) {
   s.texture = clamp(s.texture == null ? 0.4 : +s.texture, 0, 1);
   s.tempo = clamp(+s.tempo || MODES[s.mode].tempo, 50, 150);
   s.seed = String(s.seed == null ? 'chill' : s.seed);
-  const tv = Object.assign({ on: false, first: 8, question: 20, answer: 5, qChime: true, aChime: true, duck: 0.45, chimeVol: 0.7, sync: false, count: 0, countStyle: 'both', reveal: false }, s.trivia || {});
+  const tv = Object.assign({ on: false, first: 8, question: 20, answer: 5, qChime: true, aChime: true, duck: 0.45, chimeVol: 0.7, sync: false, count: 0, countStyle: 'both', reveal: false, read: 0, readDuck: 0.35 }, s.trivia || {});
   tv.first = clamp(+tv.first || 0, 0, 600);
   tv.question = clamp(+tv.question || 1, 1, 600);
   tv.answer = clamp(+tv.answer || 0, 0, 600);
   tv.count = Math.floor(Math.min(clamp(+tv.count || 0, 0, 10), tv.question * 0.6)); // leave some calm thinking time
+  tv.read = Math.min(clamp(+tv.read || 0, 0, 600), tv.question - 1.5); // room to come back up before the answer
+  if (tv.read < 1) tv.read = 0;
+  tv.readDuck = clamp(+tv.readDuck, 0, 1);
   tv.duck = clamp(+tv.duck, 0, 1);
   tv.chimeVol = clamp(+tv.chimeVol, 0, 1);
   s.trivia = tv;
@@ -511,7 +514,9 @@ class Composer {
 
   trivia(out, from, to) {
     const tv = this.s.trivia; if (!tv.on) return;
-    const len = tv.question + tv.answer;
+    const len = tv.question + tv.answer, D = this.auto.duck;
+    const reading = tv.read > 0 && tv.readDuck < 0.999, answerDip = tv.answer >= 1 && tv.duck < 0.999;
+    const dipInto = t => { if (t > 0.4) D.push({ t: t - 0.4, v: 1 }); D.push({ t, v: tv.readDuck }); };
     while (true) {
       const q = tv.first + this.cueN * len;
       if (q >= to) break;
@@ -519,15 +524,19 @@ class Composer {
       const root = 72 + key;
       this.cues.push({ n: this.cueN + 1, q, a, end: q + len });
       if (tv.qChime && tv.chimeVol > 0) [0, 7, 12].forEach((iv, k) => out.push({ t: q + k * 0.085, k: 'chime', m: root + iv, v: tv.chimeVol * (k === 2 ? 0.8 : 0.65), d: 1.6 }));
+      if (reading) {
+        if (this.cueN === 0) dipInto(q);
+        D.push({ t: q + tv.read, v: tv.readDuck }); D.push({ t: q + tv.read + 0.8, v: 1 });
+      }
       if (tv.answer > 0) {
         if (tv.aChime && tv.chimeVol > 0) [16, 12].forEach((iv, k) => { const sa = this.sectionAt(a); out.push({ t: a + k * 0.12, k: 'chime', m: 72 + (sa ? sa.key : key) + iv, v: tv.chimeVol * 0.45, d: 1.4 }); });
-        if (tv.duck < 0.999 && tv.answer >= 1) {
-          const D = this.auto.duck;
+        if (answerDip) {
           const late = tv.reveal && tv.answer >= 2 ? 1 : 0; // let the home chord speak before the dip
           D.push({ t: late ? a + 0.4 : a - 0.3, v: 1 }); D.push({ t: late ? a + 1.2 : a + 0.2, v: tv.duck });
-          D.push({ t: a + tv.answer - 0.45, v: tv.duck }); D.push({ t: a + tv.answer, v: 1 });
+          D.push({ t: a + tv.answer - 0.45, v: tv.duck }); D.push({ t: a + tv.answer, v: reading ? tv.readDuck : 1 }); // straight from one dip into the next
         }
       }
+      if (reading && !answerDip) dipInto(tv.first + (this.cueN + 1) * len);
       this.cueN++;
     }
   }

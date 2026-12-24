@@ -33,7 +33,7 @@
     try { return JSON.parse(localStorage.getItem(FOOD_KEY)); } catch { return null; }
   }
   function save() {
-    try { localStorage.setItem(KEY, JSON.stringify(state)); return true; } catch { return false; }
+    try { localStorage.setItem(KEY, JSON.stringify(state)); window.FitSync?.changed(); return true; } catch { return false; }
   }
 
   // ==================== HELPERS ====================
@@ -119,7 +119,7 @@
     const due = dataDays > 0 && (age == null ? dataDays >= 3 : age >= 7);
     $("backup-banner").classList.toggle("hidden", !(due && changed && now >= state.backupSnoozeUntil));
     $("backup-text").textContent = age == null
-      ? `You have ${days(dataDays)} of health data, and it exists only in this browser.`
+      ? `You have ${days(dataDays)} of health data, ${localStorage.getItem("fit_base_v1") ? "linked to your fitness login" : "and it exists only in this browser"}.`
       : `Your last Coach backup was ${days(age)} ago, and your data has changed since.`;
     $("last-backup").textContent = at
       ? `Last backup: ${new Date(at).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}${changed ? " (changes since then)" : " (up to date)"}`
@@ -638,6 +638,8 @@
   // Pick up changes made in MacroScale, or in another Coach tab
   function refresh() { state = load(); food = loadFood(); applyTheme(); render(); }
   window.addEventListener("storage", e => { if (!e.key || e.key === KEY || e.key === FOOD_KEY) refresh(); });
+  // A phone can put a tab to sleep so it misses that message
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
   window.addEventListener("hashchange", addFromLink);
   window.addEventListener("pageshow", e => { if (e.persisted) refresh(); });
   let lastWidth = innerWidth;

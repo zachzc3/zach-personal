@@ -1,0 +1,129 @@
+// Today: one screen of food, body and workouts, read from what the other three pages save.
+(() => {
+  "use strict";
+  const H = window.MacroCoach, $ = id => document.getElementById(id);
+  const FOOD = "macroscale_v1", BODY = "coach_v1", SHOWN = [FOOD, BODY, "workout-sessions", "active-session", "profile"];
+  const read = key => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
+  const whole = n => Math.round(n).toLocaleString(), one = n => (Math.round(n * 10) / 10).toFixed(1).replace(/\.0$/, "");
+  const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+  const dayKey = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const asDate = k => { const [y, m, d] = k.split("-").map(Number); return new Date(y, m - 1, d); };
+  const short = k => asDate(k).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  const mean = list => list.reduce((a, b) => a + b, 0) / list.length;
+
+  const eaten = (food, day) => (food.diary?.[day] || []).reduce((t, e) => { for (const k in t) t[k] += Number(e[k]) || 0; return t; }, { cal: 0, pro: 0, carb: 0, fat: 0 });
+
+  // Same rule as Coach: a weight typed or cleared in the food log beats the scale file
+  function weights(food, coach) {
+    const out = {}, copied = food.coachWeights || {};
+    for (const [k, b] of Object.entries(coach.body || {})) if (b?.kg > 0) out[k] = b.kg;
+    for (const [k, kg] of Object.entries(food.weights || {})) if (kg > 0 && kg !== copied[k]) out[k] = kg;
+    for (const [k, kg] of Object.entries(copied)) if (food.weights?.[k] == null && out[k] === kg) delete out[k];
+    return out;
+  }
+  // Average of the 7 days up to the newest reading, and the same thing 28 days earlier
+  function weekly(byDay, end) {
+    const last = Object.keys(byDay).filter(k => k <= end).sort().at(-1);
+    if (!last) return null;
+    const avg = to => { const v = Object.keys(byDay).filter(k => k <= to && k > H.shift(to, -7)).map(k => byDay[k]); return v.length ? mean(v) : null; };
+    return { last, now: avg(last), before: avg(H.shift(last, -28)) };
+  }
+
+  const PLATES = [["cal", "Calories", "red", ""], ["pro", "Protein", "blue", " g"], ["carb", "Carbs", "yellow", " g"], ["fat", "Fat", "green", " g"]];
+
+  // Each pair of plates fills from the bottom as the day's target is reached
+  function drawBar(parts) {
+    const size = [196, 172, 146, 118], w = 34, gap = 6;
+    const plates = parts.map((p, i) => {
+      const h = size[i], y = 110 - h / 2, fill = h * Math.min(1, p.share), at = 250 - i * (w + gap) - w;
+      return [at, 720 - at - w].map((x, side) => `<clipPath id="c${i}${side}"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="7"/></clipPath>
+        <rect x="${x}" y="${y}" width="${w}" height="${h}" rx="7" fill="var(--bg)" stroke="var(--${p.color})" stroke-width="2.5"/>
+        <rect x="${x}" y="${y + h - fill}" width="${w}" height="${fill}" fill="var(--${p.color})" clip-path="url(#c${i}${side})"/>`).join("");
+    }).join("");
+    $("bar").innerHTML = `<title id="bar-label">${parts.map(p => `${p.label} ${Math.round(p.share * 100)}% of target`).join(", ")}</title>
+      <rect x="12" y="102" width="696" height="16" rx="6" fill="var(--steel)"/><rect x="256" y="104" width="208" height="12" fill="var(--steel)"/>
+      <rect x="250" y="88" width="12" height="44" rx="3" fill="var(--ink)"/><rect x="458" y="88" width="12" height="44" rx="3" fill="var(--ink)"/>${plates}`;
+  }
+
+  function render() {
+    const food = read(FOOD) || {}, coach = read(BODY) || {}, sessions = read("workout-sessions") || [], active = read("active-session");
+    const today = dayKey(new Date()), metric = food.profile?.unitSystem === "metric";
+    const goal = food.targets, ate = eaten(food, today), logged = food.diary?.[today]?.length;
+
+    // The name comes from the Workouts settings. Without one, the date is the heading.
+    const name = String(read("profile")?.name || "").trim(), date = new Date().toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" });
+    $("day").textContent = name ? `Hi, ${name}` : date;
+    $("date").textContent = name ? date : "";
+    $("date").hidden = !name;
+    const left = goal ? goal.cal - ate.cal : 0;
+    $("headline").textContent = !goal ? (FitSync.status.state === "signedout" ? "Sign in at the top to bring in your numbers, or start by logging some food." : "Log some food to start your day.")
+      : !logged ? `Nothing logged yet today. Your target is ${whole(goal.cal)} calories and ${whole(goal.pro)} g of protein.`
+      : `${left >= 0 ? `${whole(left)} calories left` : `${whole(-left)} calories over target`}${goal.pro > ate.pro ? `, with ${whole(goal.pro - ate.pro)} g of protein to go.` : ". Protein target reached."}`;
+    const parts = PLATES.map(([k, label, color]) => ({ label, color, share: goal?.[k] > 0 ? ate[k] / goal[k] : 0 }));
+    drawBar(parts);
+    $("food").innerHTML = PLATES.map(([k, label, color, unit]) => `<div><dt style="--c: var(--${color})">${label}</dt><dd>${whole(ate[k])}${unit}<small>${goal ? `of ${whole(goal[k])}${unit}` : "No target yet"}</small></dd></div>`).join("");
+    $("workout-btn").textContent = active ? "Continue workout" : "Start a workout";
+
+    const stats = [], stat = (label, value, note) => stats.push(`<div><dt>${label}</dt><dd>${value}<small>${esc(note)}</small></dd></div>`);
+    const move = (r, fmt) => { if (r.before == null) return `As of ${short(r.last)}`; const d = r.now - r.before; return `${fmt(Math.abs(d)) === fmt(0) ? "Same as" : `${d > 0 ? "Up" : "Down"} ${fmt(Math.abs(d))} from`} 4 weeks earlier. ${short(r.last)}`; };
+    const w = weekly(weights(food, coach), today), kg = n => one(metric ? n : n * H.LB);
+    w ? stat("Weight, 7-day average", `${kg(w.now)} ${metric ? "kg" : "lb"}`, move(w, kg)) : stat("Weight", "—", "Add it below");
+    const steps = {};
+    for (const [k, a] of Object.entries(coach.activity || {})) if (a?.steps > 0) steps[k] = a.steps;
+    const s = weekly(steps, H.shift(today, -1));
+    s ? stat("Steps a day, 7-day average", whole(s.now), move(s, whole)) : stat("Steps", "—", "From Garmin or your Shortcut");
+    const bp = (coach.bp || []).filter(r => r.date <= today), lastBp = bp.at(-1);
+    if (lastBp) {
+      const wk = bp.filter(r => r.date > H.shift(lastBp.date, -7));
+      stat("Blood pressure, 7-day average", `${whole(mean(wk.map(r => r.sys)))}/${whole(mean(wk.map(r => r.dia)))}`, `${wk.length} reading${wk.length === 1 ? "" : "s"}. ${short(lastBp.date)}`);
+    } else stat("Blood pressure", "—", "Add it below");
+    const waistDay = Object.keys(coach.tape || {}).filter(k => k <= today && coach.tape[k].waist > 0).sort().at(-1);
+    waistDay ? stat("Waist", metric ? `${one(coach.tape[waistDay].waist)} cm` : `${one(coach.tape[waistDay].waist / H.CM_PER_IN)} in`, `Measured ${short(waistDay)}`) : stat("Waist", "—", "Add it below");
+    $("stats").innerHTML = stats.join("");
+    $("weight-label").textContent = `Weight (${metric ? "kg" : "lb"})`;
+    $("waist-label").textContent = `Waist (${metric ? "cm" : "in"})`;
+
+    const severe = lastBp && lastBp.date > H.shift(today, -7) && (lastBp.sys > 180 || lastBp.dia > 120);
+    $("alert").hidden = !severe;
+    $("alert").textContent = severe ? `Your last reading was ${lastBp.sys}/${lastBp.dia}, which is above 180/120. Wait at least one minute and measure again. If it's still that high, call your doctor. Call 911 if you also have chest pain, shortness of breath, back pain, numbness, weakness, a change in vision or trouble speaking.` : "";
+
+    const trained = {};
+    for (const x of sessions) { const k = dayKey(new Date(x.date)); trained[k] = (trained[k] || 0) + (x.exercises || []).reduce((n, e) => n + (e.sets || []).filter(y => y.done).length, 0); }
+    const cell = v => v ? `<td>${v}</td>` : `<td class="none">—</td>`;
+    $("week").innerHTML = [0, 1, 2, 3, 4, 5, 6].map(i => {
+      const k = H.shift(today, -i), e = eaten(food, k);
+      return `<tr><th scope="row">${i ? asDate(k).toLocaleDateString(undefined, { weekday: "short" }) : "Today"}</th>${cell(e.cal && whole(e.cal))}${cell(e.pro && `${whole(e.pro)} g`)}${cell(steps[k] && whole(steps[k]))}${cell(k in trained && `${trained[k]} set${trained[k] === 1 ? "" : "s"}`)}</tr>`;
+    }).join("");
+  }
+
+  $("add").addEventListener("submit", e => {
+    e.preventDefault();
+    const today = dayKey(new Date()), food = read(FOOD) || {}, metric = food.profile?.unitSystem === "metric";
+    const say = t => { $("add-note").textContent = t; };
+    const q = new URLSearchParams();
+    for (const id of ["weight", "waist", "sys", "dia", "pulse"]) { const v = $(id).value.trim(); if (v) q.set(id, v + (/^[\d.,]+$/.test(v) && metric ? { weight: "kg", waist: "cm" }[id] || "" : "")); }
+    if (![...q].length) return say("Fill in at least one number.");
+    let coach;
+    try { coach = JSON.parse(localStorage.getItem(BODY)) || { app: "coach" }; } catch { return say("Your saved body data can't be read, so nothing was changed."); }
+    const w = weekly(weights(food, coach), today), { got, problems } = H.parseLink("#add?" + q, today, w?.now);
+    const typed = food.weights?.[today];
+    if (got.body[today] && typed > 0 && typed !== food.coachWeights?.[today]) problems.push("Today's weight was typed on the Food page, so change it there."), delete got.body[today];
+    if (!problems.length && !H.countOf(got)) problems.push("Pulse is saved with a blood pressure reading. Add both numbers.");
+    if (problems.length) return say(problems.map(p => p.replace("was left out because", "wasn't saved:").replace("Check that the Shortcut sends pounds.", "Check the number.")).join(" ") + " Nothing was saved.");
+    if (got.body[today]) coach.body = { ...coach.body, [today]: { ...coach.body?.[today], kg: got.body[today].kg } };
+    if (got.tape[today]) coach.tape = { ...coach.tape, [today]: { ...coach.tape?.[today], ...got.tape[today] } };
+    if (got.bp.length) { const n = new Date(); coach.bp = H.mergeBp(coach.bp || [], got.bp.map(r => ({ ...r, minutes: n.getHours() * 60 + n.getMinutes() }))); }
+    try { localStorage.setItem(BODY, JSON.stringify(coach)); } catch { return say("This browser is out of storage space, so nothing was saved."); }
+    e.target.reset();
+    say("Saved.");
+    FitSync.changed();
+    render();
+  });
+
+  window.addEventListener("storage", e => { if (!e.key || SHOWN.includes(e.key)) render(); });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) render(); });
+  window.addEventListener("pageshow", render);
+  let state;
+  render();
+  FitSync.onStatus(s => { if (s.state !== state) { state = s.state; render(); } });
+})();

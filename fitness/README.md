@@ -1,0 +1,47 @@
+# Fitness
+
+One app for food, workouts and body numbers, linked between phone and computer with one private login.
+
+It joins three pages that still work on their own: Food ([MacroScale](../macro-tracker/)), Workouts ([SETLOG](https://github.com/zachzc3/SETLOG)) and Body ([Coach](../coach/)). `index.html` here is **Today**: food against target, body averages, a form for new readings, and the last 7 days. `bar.js` puts the same menu and sign-in on all four.
+
+## Set it up
+
+It uses the Supabase project SETLOG already has.
+
+1. In that project's SQL Editor, run all of `supabase/schema.sql`. It adds one table and doesn't touch SETLOG's old one. The result should list `fit_items` (and `kv_store`, if SETLOG's old sync was used) with `protected` = true.
+2. Under Authentication, check that your login exists, and turn **off** new user signups.
+3. Put the Project URL and the publishable key in `config.js`. That key is meant to be public. Never put a secret or `service_role` key there.
+4. Publish this repo and SETLOG together, then sign in once in each browser or Home Screen icon. An iPhone icon keeps its own storage, separate from Safari.
+
+With `config.js` blank, everything stays in the browser and there is no sign-in button.
+
+## How syncing works
+
+- Each browser keeps a full copy, so logging works with no signal. It syncs after a save, when the page is opened or shown again, and every 30 seconds while it's open.
+- Data is split into small items, such as one food entry, weigh-in or workout. Only changed items are sent, so two devices can log at the same time.
+- If the same item was edited in two places, the last device to sync wins. If one deleted it and the other edited it, the edit is kept.
+- On a first sign-in, both sides are combined. Where they disagree about the same item or setting, the online version wins. A copy from before that is kept, and can be downloaded from the sync button.
+- If more than 20 items and over 30% of one kind disappear on a device, it asks before removing them everywhere.
+- SETLOG's earlier cloud copy (`kv_store`) is brought over at the first sign-in and never changed.
+- Themes, backup reminders and the Claude API key in the Workouts settings stay on each device. Daily Habits isn't included.
+- Deleted items stay in the table, marked as deleted, so other devices hear about it. Their contents are cleared.
+
+## Privacy
+
+- Each account can only reach its own rows, and signed-out visitors get nothing. Someone without a login keeps everything in their own browser.
+- All `zachzc3.github.io` sites share browser storage, so code on any of them could read the saved sign-in. Don't add untrusted scripts to them.
+- Supabase's free plan pauses a project after about a week without use. The data on each device still works, and syncing returns once it's restarted from the dashboard.
+
+## Files
+
+| File | What it does |
+|---|---|
+| `app.js`, `styles.css` | Today. The greeting uses the name in the Workouts settings |
+| `sync.js` | Splits, merges and syncs the data |
+| `bar.js` | The menu and sign-in on every page |
+| `config.js` | Project address and public key |
+| `supabase/schema.sql` | Table and access rules |
+
+To preview, run `python -m http.server` one folder above both repos, with SETLOG's folder named `SETLOG`.
+
+Uses [supabase-js](https://github.com/supabase/supabase-js) 2.58.0 from jsDelivr with an integrity check. If the version changes, update the hash in `sync.js`.

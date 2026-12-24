@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; connect-src 'self' https://*.supabase.co; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'" />
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="theme-color" content="#16181d" />
+  <meta name="apple-mobile-web-app-title" content="Fitness" />
+  <title>Fitness</title>
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" href="icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="icon-180.png" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <main>
+    <section class="hero" aria-labelledby="day">
+      <h1 id="day">Today</h1>
+      <p id="date" hidden></p>
+      <p id="headline"></p>
+      <svg id="bar" viewBox="0 0 720 220" role="img" aria-labelledby="bar-label"><title id="bar-label"></title></svg>
+      <dl id="food"></dl>
+      <p class="actions"><a class="btn" href="../macro-tracker/">Log food</a> <a class="btn" id="workout-btn" href="/SETLOG/Workout_Tracker.html">Start a workout</a></p>
+    </section>
+
+    <section class="body" aria-labelledby="body-title">
+      <h2 id="body-title">Body</h2>
+      <div id="alert" class="alert" role="alert" hidden></div>
+      <dl id="stats"></dl>
+      <form id="add" autocomplete="off">
+        <h3>Add today's numbers</h3>
+        <div class="fields">
+          <label><span id="weight-label">Weight (lb)</span><input id="weight" inputmode="decimal" /></label>
+          <label><span id="waist-label">Waist (in)</span><input id="waist" inputmode="decimal" /></label>
+          <label>BP top<input id="sys" inputmode="numeric" /></label>
+          <label>BP bottom<input id="dia" inputmode="numeric" /></label>
+          <label>Pulse<input id="pulse" inputmode="numeric" /></label>
+        </div>
+        <button class="btn">Save numbers</button>
+        <p id="add-note" role="status"></p>
+      </form>
+    </section>
+
+    <section class="week" aria-labelledby="week-title">
+      <h2 id="week-title">Last 7 days</h2>
+      <table><thead><tr><th scope="col">Day</th><th scope="col">Calories</th><th scope="col">Protein</th><th scope="col">Steps</th><th scope="col">Workout</th></tr></thead><tbody id="week"></tbody></table>
+      <p class="more"><a href="../coach/">Charts, scale and Garmin files</a> <a href="/SETLOG/Workout_Tracker.html#body">Workout and body progress</a> <a href="../habits/">Daily Habits</a></p>
+    </section>
+  </main>
+  <script src="../coach/health.js"></script>
+  <script src="config.js"></script>
+  <script src="sync.js"></script>
+  <script src="bar.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

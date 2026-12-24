@@ -111,6 +111,7 @@
       const raw = JSON.stringify(state);
       localStorage.setItem(STORAGE_KEY, raw);
       lastRaw = raw;
+      window.FitSync?.changed();
       return true;
     } catch (e) {
       showToast("Storage full — export a JSON backup.");
@@ -2023,7 +2024,7 @@
     document.getElementById("backup-banner").classList.toggle("hidden", !show);
     if (show) {
       document.getElementById("backup-banner-text").textContent = age == null
-        ? `You have ${daysLogged} days logged, and they exist only in this browser.`
+        ? `You have ${daysLogged} days logged, ${localStorage.getItem("fit_base_v1") ? "linked to your fitness login" : "and they exist only in this browser"}.`
         : `Your last backup was ${age} days ago, and your data has changed since.`;
     }
   }

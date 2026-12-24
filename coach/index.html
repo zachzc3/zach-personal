@@ -165,12 +165,12 @@
         </ol>
         <pre id="template">https://zachzc3.github.io/zach-personal/coach/#add?steps=STEPS&amp;weight=WEIGHT&amp;waist=WAIST&amp;sys=SYSTOLIC&amp;dia=DIASTOLIC&amp;pulse=PULSE</pre>
         <button type="button" class="btn" id="btn-copy-template">Copy link</button>
-        <p class="small">Weight is in pounds and waist in inches. For metric, type kg or cm right after the number. Add the shortcut to your Home Screen and run it after you've measured, with your phone unlocked. Running it again the same day is fine. It opens your default browser, so use that one for Coach, MacroScale and SETLOG.</p>
+        <p class="small">Weight is in pounds and waist in inches. For metric, type kg or cm right after the number. Add the shortcut to your Home Screen and run it after you've measured, with your phone unlocked. Running it again the same day is fine. It opens your default browser. Sign in there at the top once, and the numbers reach your other devices too.</p>
       </details>
 
       <details>
         <summary>Back up or remove</summary>
-        <p class="small">Everything stays in this browser and is never uploaded. To restore a backup, choose it with the Add button above.</p>
+        <p class="small">Everything stays in this browser unless you sign in at the top, which links it to your own devices. To restore a backup, choose it with the Add button above.</p>
         <p class="muted small" id="last-backup"></p>
         <div class="actions">
           <button type="button" class="btn" id="btn-export">Download backup</button>
@@ -185,5 +185,8 @@
   <div id="toast" class="hidden" role="status"></div>
   <script src="health.js"></script>
   <script src="app.js"></script>
+  <script src="../fitness/config.js"></script>
+  <script src="../fitness/sync.js"></script>
+  <script src="../fitness/bar.js"></script>
 </body>
 </html>

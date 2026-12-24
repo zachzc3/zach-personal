@@ -2845,6 +2845,39 @@ button {
 #destination{width:150px;text-overflow:ellipsis}
 @media(min-width:951px){.view-places .place-card{max-height:calc(100vh - 226px)}}
 @media(min-width:741px) and (max-width:950px){.map-key{top:122px}.view-places .place-card{bottom:146px;max-height:calc(100dvh - 271px)}}
+/* Groups */
+#groupsBtn{height:38px;padding:0 14px;display:flex;align-items:center;gap:8px;font:500 13px var(--font-sans)}
+#groupsBtn[hidden]{display:none}
+#groupsBtn span{max-width:170px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#groupsBtn b{font-weight:500;font-variant-numeric:tabular-nums;opacity:.75}#groupsBtn b:empty{display:none}
+#groupsBtn.on{background:var(--accent);color:#fff}
+.group-panel{position:fixed;top:72px;right:18px;bottom:72px;width:368px;z-index:45;overflow-y:auto;overscroll-behavior:contain;background:var(--surface-solid);border:1px solid var(--line);border-radius:22px;box-shadow:var(--shadow-lg);padding:0 14px 18px;animation:drawerIn .2s cubic-bezier(.2,.8,.2,1)}
+.group-panel[hidden]{display:none}
+.group-panel header{position:sticky;top:0;z-index:1;background:var(--surface-solid);display:flex;justify-content:space-between;align-items:center;padding:14px 0 4px 10px}
+.group-panel h2{font:400 32px/1.1 var(--font-display);margin:0}
+.group-panel p{margin:0 10px 12px;font:15px/1.4 var(--font-serif);color:var(--ink-muted)}
+.group-panel h3{font:600 12.5px var(--font-sans);margin:20px 10px 4px}
+.group-panel [data-group-id]{width:100%;min-height:44px;display:flex;justify-content:space-between;gap:16px;align-items:baseline;text-align:left;padding:8px 10px;border-radius:10px}
+.group-panel [data-group-id]:hover{background:rgba(30,28,25,.05)}
+.group-panel [aria-pressed=true]{background:var(--accent-soft)!important}
+.group-panel strong{display:block;font:500 16px/1.3 var(--font-serif)}
+.group-panel small{display:block;font:12px/1.4 var(--font-sans);color:var(--ink-muted)}
+.group-panel [data-group-id]>b{font:13px var(--font-sans);color:var(--ink-muted);font-variant-numeric:tabular-nums}
+.show-all{font:500 13px var(--font-sans);color:var(--accent);text-decoration:underline;text-underline-offset:3px;padding:4px 2px;white-space:nowrap}
+.group-note{display:flex;align-items:center;gap:12px;padding:4px 16px;min-height:38px;font:500 13px var(--font-sans);white-space:nowrap}
+.key-group{padding:6px 8px 4px}.key-group strong{display:block;font:500 16px/1.25 var(--font-serif)}.key-group .show-all{padding-left:0}
+@media(min-width:741px){.life-how{display:block}.group-note{max-width:300px}.group-note span{overflow:hidden;text-overflow:ellipsis}}
+@media(min-width:951px) and (max-width:1240px){body:is([data-view=tree],[data-view=timeline],[data-view=places]) .floating-top-center{top:70px}}
+@media(max-width:740px){
+ #groupsBtn{position:fixed;top:70px;right:8px;width:44px;height:44px;padding:0;justify-content:center}
+ #groupsBtn span,#groupsBtn.on svg{display:none}#groupsBtn b{opacity:1;font-size:14px}
+ body:is([data-view=tree],[data-view=timeline],[data-view=places]) .floating-top-center{left:8px;transform:none;max-width:calc(100vw - 68px)}
+ .group-panel{left:8px;right:8px;width:auto;top:122px;bottom:72px}
+ .show-all{min-height:44px}.life-how{display:none}
+ .group-note{min-height:44px;padding:0 14px;max-width:100%}.group-note span{overflow:hidden;text-overflow:ellipsis}
+ .key-group{flex:none;height:44px;display:flex;align-items:center;gap:8px;background:var(--surface);border-radius:8px;padding:0 10px}.key-group strong{white-space:nowrap}
+ .maptools{gap:8px;padding:0 10px}
+}
 </style>
 </head>
 <body>
@@ -2878,6 +2911,10 @@ button {
     <div id="topCenterSlot" class="floating-top-center" hidden></div>
 
     <header class="floating-top-right">
+      <button id="groupsBtn" class="pill" aria-expanded="false" aria-controls="groupPanel" aria-label="Groups">
+        <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true"><circle cx="5.6" cy="6" r="3.1"/><circle cx="10.4" cy="6" r="3.1"/><circle cx="8" cy="10.2" r="3.1"/></svg>
+        <span>Groups</span><b></b>
+      </button>
       <button id="searchTriggerBtn" class="pill pill-search" aria-label="Search archive">
         <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
           <circle cx="7.2" cy="7.2" r="4.8" stroke="currentColor" stroke-width="1.35"/>
@@ -3154,6 +3191,7 @@ button {
     </div>
 
     <!-- Toast -->
+    <aside id="groupPanel" class="group-panel" aria-label="Groups" hidden></aside>
     <div id="toast" class="toast" hidden></div>
   </div>
 
@@ -3860,7 +3898,7 @@ function computeTreeLayout(people){
  layoutCache.set(getTree(),{key,value});return value;
 }
 function centerFocus(){
- const pos=computeTreeLayout(getVisiblePeople(getTree())).positions.get(state.selectedPersonId);
+ const pos=treeLayout(getVisiblePeople(getTree())).positions.get(state.selectedPersonId);
  if(!pos)return fitTree();
  const vp=$("#treeViewport").getBoundingClientRect();
  const width=vp.width-(!$("#personDrawer").hidden&&innerWidth>850?390:0);
@@ -3870,11 +3908,11 @@ function centerFocus(){
 }
 
 </script><script>
-let atlasMap,streetLayer,places=[],mapPeople=[],mapLayer,playFrame=0,mapHover=null;
+let atlasMap,streetLayer,places=[],mapPeople=[],mapLayer,playFrame=0,mapHover=null,mapGroup=null;
 function resetMap(){
  const pts=places.map(c=>c.coords);
  const wide=innerWidth>740;
- atlasMap.fitBounds(pts.length>1?pts:[[7,-128],[62,60]],{paddingTopLeft:wide?[190,90]:[34,190],paddingBottomRight:wide?[70,170]:[34,200],maxZoom:9,animate:false});
+ atlasMap.fitBounds(pts.length?pts:[[7,-128],[62,60]],{paddingTopLeft:wide?[190,90]:[34,190],paddingBottomRight:wide?[70,170]:[34,200],maxZoom:9,animate:false});
  renderPlaceCard(null);
 }
 function startMap(){
@@ -4015,6 +4053,7 @@ function playYears(){
  state.placeYear=Math.floor(year);paintYear();playFrame=requestAnimationFrame(tick);
 }
 function openPlace(c,personId){
+ closeGroups();
  const items=c.items.filter(shownOnMap);
  renderPlaceCard({name:c.name,region:c.region,items:items.length?items:c.items,focus:personId});
 }
@@ -4033,7 +4072,9 @@ function showPlaces(){
    if(innerWidth>740)openPlace(c);
  };
  renderMapPanels();
- first?resetMap():0;drawPeople();
+ const shownGroup=activeGroup()?.id||null;
+ if(first||shownGroup!==mapGroup){mapGroup=shownGroup;resetMap()}
+ drawPeople();
  if(location.protocol==='file:'){
    $('#streets').parentElement.innerHTML='<small>Offline map</small>';
    return;
@@ -4047,12 +4088,12 @@ function showPlaces(){
 }
 function renderMapPanels(){
  const lines=[...new Set(mapPeople.map(m=>m.line))].sort((a,b)=>b.count-a.count);
- const key=$('#mapKey');
- key.innerHTML=lines.map(l=>`<button class="life-key" data-line="${esc(l.id)}" aria-pressed="${lifeLine===l.id}" title="Show only this line"><i style="background:${l.color}"></i><span>${esc(l.name)}</span><b>${mapPeople.filter(m=>m.line===l).length}</b></button>`).join('')
+ const key=$('#mapKey'),group=activeGroup();
+ key.innerHTML=(group?`<div class="key-group"><strong>${esc(group.name)}</strong>${everyoneButton}</div>`:'')+lines.map(l=>`<button class="life-key" data-line="${esc(l.id)}" aria-pressed="${lifeLine===l.id}" title="Show only this line"><i style="background:${l.color}"></i><span>${esc(l.name)}</span><b>${mapPeople.filter(m=>m.line===l).length}</b></button>`).join('')
   +`<p>Dot: where a person was born. Line: to where they died.${mapPeople.some(m=>m.place.region)?' Hollow dot: only the region could be placed.':''}${places.some(c=>!c.dots)?' Grey ring: no births recorded there.':''}</p>`;
- key.querySelectorAll('button').forEach(b=>b.onclick=()=>{
+ key.querySelectorAll('.life-key').forEach(b=>b.onclick=()=>{
   lifeLine=lifeLine===b.dataset.line?null:b.dataset.line;lifePick=null;renderPlaceCard(null);
-  key.querySelectorAll('button').forEach(k=>k.setAttribute('aria-pressed',k.dataset.line===lifeLine));paintYear();
+  key.querySelectorAll('.life-key').forEach(k=>k.setAttribute('aria-pressed',k.dataset.line===lifeLine));paintYear();
  });
  const bar=$('#yearBar'),ps=mapPeople.map(m=>m.p),years=ps.flatMap(p=>[p.birthYear,p.deathYear].filter(Boolean));
  bar.hidden=years.length<2;if(bar.hidden)return;
@@ -4284,6 +4325,102 @@ function renderResearch(){
 }
 
 </script>
+<script>
+// ---------------- GROUPS ----------------
+// Groups come only from recorded places, years and parents. The chosen group
+// narrows Tree, Timeline and Places; family line colours never change.
+const COUNTRIES=[
+ [null,/\balsace\b/], // changed hands too often to assign
+ ['the United States',/kaskaskia|\bnew mexico\b/],
+ ['Canada',/qu[eé]bec|canada|\bqc\b|ontario|nova scotia|new brunswick|manitoba|saskatchewan|alberta|charlesbourg/],
+ ['Mexico',/m[eé]xico|sonora|coahuila|chihuahua|zacatecas/],
+ ['the United States',/\busa\b|united states|\b(alabama|alaska|arizona|arkansas|california|colorado|connecticut|delaware|florida|idaho|illinois|indiana|iowa|kansas|kentucky|louisiana|maine|maryland|massachusetts|michigan|mi|minnesota|mississippi|missouri|montana|nebraska|nevada|new hampshire|new jersey|new york|north carolina|north dakota|ohio|oklahoma|oregon|pennsylvania|rhode island|south carolina|south dakota|tennessee|texas|utah|vermont|virginia|washington|wisconsin|wyoming)\b/],
+ ['France',/\bfrance\b|normand|bretagne/],
+ ['Germany',/german|deutsch|allemagne|breisgau|\bbaden\b|prussia|preu[sß]|pfalz|brandenburg|mecklenburg|sellnow/],
+ ['England',/\bengland\b/],['Scotland',/\bscotland\b/],['Ireland',/\bireland\b/],['Wales',/\bwales\b/],['Italy',/\bitaly\b/],['Poland',/\bpoland\b/],['Spain',/\bspain\b/],['Vietnam',/vi[eệ]t ?nam|vinh long|vĩnh long/]
+];
+function countryOf(place){
+ if(!place||!geocodePlace(place))return null;
+ const t=place.toLowerCase();return COUNTRIES.find(([,rx])=>rx.test(t))?.[0]||null;
+}
+const groupCache=new WeakMap();
+function groupsFor(tree){
+ const hit=groupCache.get(tree);if(hit?.n===tree.people.length)return hit.sections;
+ const facts=tree.people.map(p=>({p,from:countryOf(p.birthPlace),to:countryOf(p.deathPlace),a:geocodePlace(p.birthPlace),b:geocodePlace(p.deathPlace)}));
+ const sections=[],section=(title,rows)=>{rows=rows.filter(g=>g.ids.size>1&&g.ids.size<tree.people.length);if(rows.length)sections.push({title,rows})};
+ const group=(id,name,note,test)=>({id,name,note,ids:new Set(facts.filter(test).map(f=>f.p.id))});
+ const tally=(key)=>{const m=new Map();for(const f of facts){const k=key(f);if(k)m.set(k,(m.get(k)||0)+1)}return [...m].sort((a,b)=>b[1]-a[1])};
+ const europe=c=>c&&c[0]>35&&c[1]>-12&&c[1]<40,americas=c=>c&&c[1]>-170&&c[1]<-34;
+ section('Journeys',[
+  group('atlantic','Crossed the Atlantic','Born in Europe, died in the Americas',f=>europe(f.a)&&americas(f.b)),
+  ...tally(f=>f.from&&f.to&&f.from!==f.to&&f.from+'|'+f.to).map(([k])=>{const [a,b]=k.split('|');return group('move:'+k,`${a[0].toUpperCase()+a.slice(1)} to ${b}`,`Born in ${a}, died in ${b}`,f=>f.from===a&&f.to===b)})
+ ]);
+ section('Where they were born',[
+  ...tally(f=>f.from).map(([c])=>group('born:'+c,`Born in ${c}`,c==='Germany'?'Including Baden, Prussia and other earlier states':'Going by the recorded birthplace',f=>f.from===c)),
+  ...tally(f=>f.a&&!REGION_ONLY.has(String(f.a))&&String(f.a)).filter(([,n])=>n>3).map(([k])=>{
+   const names={};for(const f of facts)if(String(f.a)===k){const n=f.p.birthPlace.replace(/^[,\s]+/,'').split(',')[0].replace(/[?.\s]+$/,'').trim();names[n]=(names[n]||0)+1}
+   const name=Object.entries(names).sort((a,b)=>b[1]-a[1]||a[0].length-b[0].length)[0][0];
+   return group('town:'+k,name,'Born here or close by',f=>String(f.a)===k)})
+ ]);
+ const eras=[[0,1599,'Before 1600'],[1600,1699,'The 1600s'],[1700,1799,'The 1700s'],[1800,1899,'The 1800s'],[1900,1999,'The 1900s'],[2000,2099,'The 2000s']];
+ section('When they were born',eras.map(([lo,hi,name])=>group('era:'+lo,name,'By birth year',f=>f.p.birthYear&&f.p.birthYear>=lo&&f.p.birthYear<=hi)));
+ section('Long lives',[group('old','Lived to 80 or more','Going by the recorded years',f=>f.p.birthYear&&f.p.deathYear&&f.p.deathYear-f.p.birthYear>=80)]);
+ section('Still to find',[
+  group('noparents','Parents not recorded','Where each line stops for now',f=>!f.p.parents.length),
+  group('noplace','Birthplace unclear','Missing, or not pinned to a town',f=>!f.a||REGION_ONLY.has(String(f.a)))
+ ]);
+ groupCache.set(tree,{n:tree.people.length,sections});return sections;
+}
+function activeGroup(){
+ const tree=getTree();if(!state.group||state.group.tree!==tree.id)return null;
+ return groupsFor(tree).flatMap(x=>x.rows).find(g=>g.id===state.group.id)||null;
+}
+function inGroup(p){const g=activeGroup();return !g||g.ids.has(p.id)}
+function groupPeople(tree){const g=activeGroup();return g?tree.people.filter(p=>g.ids.has(p.id)):tree.people}
+function chooseGroup(id){
+ state.group=id?{tree:getTree().id,id}:null;
+ lifeLine=lifePick=null;state.placeYear=null;stopYears();
+ $('#personDrawer').hidden=true;renderPlaceCard(null);state.treeScope='full';
+ switchView(state.activeView);paintGroups();
+}
+function paintGroups(){
+ const g=activeGroup(),btn=$('#groupsBtn');
+ btn.classList.toggle('on',!!g);
+btn.querySelector('b').textContent=g?g.ids.size:'';
+ btn.setAttribute('aria-label',g?`Groups. Showing ${g.name}, ${g.ids.size} people`:'Groups');
+ $('#groupPanel').querySelectorAll('[data-group-id]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.groupId===(g?.id||'')));
+}
+function openGroups(){
+ const tree=getTree(),panel=$('#groupPanel');
+ $('#personDrawer').hidden=true;renderPlaceCard(null);
+ const span=g=>{const y=tree.people.filter(p=>g.ids.has(p.id)&&p.birthYear).map(p=>p.birthYear);return y.length?` · born ${Math.min(...y)}–${Math.max(...y)}`:''};
+ const row=(id,name,note,n)=>`<button data-group-id="${esc(id)}" aria-pressed="false"><span><strong>${esc(name)}</strong>${note?`<small>${esc(note)}</small>`:''}</span><b>${n}</b></button>`;
+ panel.innerHTML=`<header><h2>Groups</h2><button class="drawer-close" id="closeGroups" aria-label="Close groups"><svg width="15" height="15" viewBox="0 0 16 16" fill="none"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></button></header>
+  <p>Choose one to see only those people in Tree, Timeline and Places.</p>
+  ${row('','Everyone','',tree.people.length)}
+  ${groupsFor(tree).map(x=>`<h3>${esc(x.title)}</h3>${x.rows.map(g=>row(g.id,g.name,g.note+(g.id.startsWith('era:')?'':span(g)),g.ids.size)).join('')}`).join('')}`;
+ panel.hidden=false;panel.scrollTop=0;$('#groupsBtn').setAttribute('aria-expanded','true');
+ $('#closeGroups').onclick=closeGroups;
+ panel.querySelectorAll('[data-group-id]').forEach(b=>b.onclick=()=>{chooseGroup(b.dataset.groupId);if(innerWidth<=740)closeGroups()});
+ paintGroups();$('#closeGroups').focus({preventScroll:true});
+}
+function closeGroups(){
+ const panel=$('#groupPanel');if(panel.hidden)return;
+ const had=panel.contains(document.activeElement);panel.hidden=true;$('#groupsBtn').setAttribute('aria-expanded','false');if(had)$('#groupsBtn').focus();
+}
+const everyoneButton='<button class="show-all" onclick="chooseGroup(null)">Show everyone</button>';
+// In a group, relatives stay joined; people with no one beside them form a grid.
+function treeLayout(people){
+ if(!activeGroup())return computeTreeLayout(people);
+ const ids=new Set(people.map(p=>p.id)),tied=p=>[...p.parents,...p.children,...p.spouses].some(i=>ids.has(i));
+ const joined=people.filter(tied),loose=people.filter(p=>!tied(p)).sort((a,b)=>(a.birthYear||9999)-(b.birthYear||9999));
+ const base=joined.length?computeTreeLayout(joined):{positions:new Map(),width:0,height:0};
+ const positions=new Map(base.positions),left=base.width?base.width+110:0;
+ const rows=Math.max(1,Math.ceil(Math.sqrt(loose.length*(innerWidth<600?4.6:1.7))));
+ loose.forEach((p,i)=>positions.set(p.id,{x:left+Math.floor(i/rows)*236,y:48+(i%rows)*94}));
+ return {positions,colWidth:318,colKeys:[],width:loose.length?left+Math.floor((loose.length-1)/rows)*236+212:base.width,height:Math.max(base.height,loose.length?Math.min(rows,loose.length)*94+48:0)};
+}
+</script>
   <script>
 // ---------------- LIFELINES ----------------
 // One horizontal line per life, birth to death, grouped into connected family
@@ -4322,20 +4459,24 @@ function familyLines(people){
  return lines;
 }
 function renderLifelines(){
- const root=$('#lifelines'),tree=getTree(),all=familyLines(tree.people),lines=all.filter(l=>l.rows.length);
- const shown=lines.flatMap(l=>l.rows),missing=tree.people.length-shown.length;
+ const root=$('#lifelines'),tree=getTree(),people=groupPeople(tree),group=activeGroup(),all=familyLines(tree.people);
+ if(group)for(const l of all){l.rows=l.rows.filter(p=>group.ids.has(p.id));l.count=l.ids.filter(i=>group.ids.has(i)).length}
+ const lines=all.filter(l=>l.rows.length);
+ const shown=lines.flatMap(l=>l.rows),missing=people.length-shown.length;
  if(!shown.length){root.innerHTML='<div class="lifelines-inner"><h1>Every life, one line</h1><p class="life-sub">No one in this tree has a recorded year yet.</p></div>';return}
  if(!shown.some(p=>p.id===lifePick))lifePick=null;
  if(!lines.some(l=>l.id===lifeLine))lifeLine=null;
- root.innerHTML=`<div class="lifelines-inner"><h1>Every life, one line</h1>
-  <p class="life-sub">Each line runs from birth to death. Thin uprights join children to their parents.${missing?` ${missing} without a recorded year ${missing===1?'is':'are'} not shown.`:''}</p>
+ root.innerHTML=`<div class="lifelines-inner"><h1>${group?esc(group.name):'Every life, one line'}</h1>
+  <p class="life-sub">${group?`${esc(group.note)}. ${group.ids.size} people. ${everyoneButton}`:''}<span class="${group?'life-how':''}">Each line runs from birth to death. Thin uprights join children to their parents.${missing?` ${missing} without a recorded year ${missing===1?'is':'are'} not shown.`:''}</span></p>
   <div class="life-stage"><div class="life-keys">${lines.map(l=>`<button class="life-key" data-line="${esc(l.id)}" aria-pressed="false" title="Show only this line"><i style="background:${l.color}"></i><span>${esc(l.name)}</span><b>${l.count}</b></button>`).join('')}</div>
   <div class="life-chart"></div></div><div class="life-card" aria-live="polite"></div></div>`;
- const box=root.querySelector('.life-chart'),card=root.querySelector('.life-card'),W=box.clientWidth,H=box.clientHeight;
+ const box=root.querySelector('.life-chart'),card=root.querySelector('.life-card');
+ if(getComputedStyle(box).position==='relative')box.style.height=Math.min(660,shown.length*22+lines.length*46+40)+'px';
+ const W=box.clientWidth,H=box.clientHeight;
  const years=shown.flatMap(p=>[p.birthYear,p.deathYear].filter(Boolean));
  const from=Math.floor(Math.min(...years)/50)*50,to=Math.max(from+50,Math.ceil(Math.max(...years)/10)*10);
  const L=14,R=18,B=24,x=y=>L+(y-from)/(to-from)*(W-L-R);
- const GAP=2.2,step=(H-B-8)/(shown.length+GAP*(lines.length-1)),row=new Map(),lineOf=new Map();
+ const GAP=2.2,step=Math.min(24,(H-B-8)/(shown.length+GAP*(lines.length-1))),row=new Map(),lineOf=new Map();
  let at=.5;
  for(const l of lines){const start=at;for(const p of l.rows){row.set(p.id,4+at++*step);lineOf.set(p.id,l)}l.mid=4+(start+at-1)/2*step;at+=GAP}
  const tick=[25,50,100,200,500].find(t=>(W-L-R)/((to-from)/t)>=64)||500;
@@ -4425,6 +4566,7 @@ const state = {
   artifactsFilter: "all", // "history" | "notes" | "all"
   timelineMode: "lifelines", // "lifelines" | "events"
   timelineFilter: "all",
+  group: null, // {tree, id}
   placeYear: null, // null shows every year
   activePlaceName: null,
   // Pan/zoom per view
@@ -4564,7 +4706,13 @@ function switchView(viewName) {
   renderTopCenterSlot();
   renderBottomRightControls();
 
-  if (viewName === "tree") renderTreeView();
+  $("#groupsBtn").hidden = !["tree","timeline","places"].includes(viewName);
+  if ($("#groupsBtn").hidden) closeGroups();
+  if (viewName === "tree") {
+    renderTreeView();
+    const shown = activeGroup()?.id || null;
+    if (shown !== (state.treeFitted || null)) {fitTree();state.treeFitted = shown;}
+  }
   if (viewName === "artifacts") renderArtifactsView();
   if (viewName === "timeline") renderTimeline();
   if (viewName === "places") {renderPlaceCard(null);renderPlacesView();}
@@ -4576,7 +4724,11 @@ function renderTopCenterSlot() {
   const slot = $("#topCenterSlot");
   if (state.activeView === "tree") {
     const tree = getTree();
-    if (tree.people.length > 40) {
+    const group = activeGroup();
+    if (group) {
+      slot.hidden = false;
+      slot.innerHTML = `<div class="pill group-note"><span>${esc(group.name)}</span>${everyoneButton}</div>`;
+    } else if (tree.people.length > 40) {
       slot.hidden = false;
       slot.innerHTML = `
         <div class="pill seg-pill" role="tablist" aria-label="Tree scope">
@@ -4771,6 +4923,7 @@ function zoomTree(delta,event) {
 }
 
 function getVisiblePeople(tree) {
+  if (activeGroup()) return groupPeople(tree);
   if (state.treeScope === "ancestors" && state.selectedPersonId && tree.people.length > 40) {
     const byId = new Map(tree.people.map((p) => [p.id, p]));
     const keep = new Set();
@@ -4794,16 +4947,17 @@ function getVisiblePeople(tree) {
 
 function fitTree() {
   const tree = getTree();
-  const layout = computeTreeLayout(getVisiblePeople(tree));
+  const layout = treeLayout(getVisiblePeople(tree));
   const vp = $("#treeViewport").getBoundingClientRect();
   const padX = 90;
   const padY = 120;
-  const scaleX = (vp.width - padX) / layout.width;
+  const free = vp.width - (!$("#groupPanel").hidden && innerWidth > 850 ? 380 : 0);
+  const scaleX = (free - padX) / layout.width;
   const scaleY = (vp.height - padY) / layout.height;
   const scale = Math.min(1.05, Math.max(.012, Math.min(scaleX, scaleY)));
   state.treeTransform = {
     scale,
-    x: Math.round((vp.width - layout.width * scale) / 2),
+    x: Math.round((free - layout.width * scale) / 2),
     y: Math.round((vp.height - layout.height * scale) / 2)
   };
   applyTreeTransform();
@@ -4813,7 +4967,7 @@ function fitTree() {
 function renderTreeView() {
   const tree = getTree();
   const visiblePeople = getVisiblePeople(tree);
-  const layout = computeTreeLayout(visiblePeople);
+  const layout = treeLayout(visiblePeople);
   const canvas = $("#treeCanvas");
   const edgesSvg = $("#treeEdges");
   const nodesEl = $("#treeNodes");
@@ -4900,6 +5054,9 @@ function renderTreeView() {
 }
 
 function selectPerson(id) {
+  const outside=getPerson(id);
+  if(outside&&!inGroup(outside)){state.group=null;paintGroups();renderTopCenterSlot();showToast("Showing everyone again")}
+  closeGroups();
   state.selectedPersonId = id;
   state.drawerTab = "overview";
   renderPersonDrawer(id);renderTreeView();centerFocus();
@@ -4997,7 +5154,7 @@ function renderPersonDrawer(id) {
 
   $("#closeDrawerBtn").onclick = () => {drawer.hidden=true;renderTreeView()};
   $("#drawerClearFocusBtn").onclick = () => {
-    drawer.hidden=true;state.treeScope="full";renderTopCenterSlot();renderTreeView();fitTree();
+    drawer.hidden=true;state.treeScope="full";state.group=null;paintGroups();renderTopCenterSlot();renderTreeView();fitTree();
   };
   $("#drawerAddNoteBtn").onclick = () => openImportModal("artifact", p.id);
 
@@ -5122,9 +5279,11 @@ function renderLightbox() {
 // ---------------- 3. TIMELINE VIEW ----------------
 function renderTimelineView() {
   const tree = getTree();
-  const entries = [];
+  const entries = [], group = activeGroup();
+  $("#timelineTitle").textContent = group ? group.name : "Across the centuries";
+  $("#timelineSubtitle").innerHTML = group ? `${esc(group.note)}. ${group.ids.size} people. ${everyoneButton}` : "Births, marriages, migrations, and the documents that anchor them.";
 
-  for (const p of tree.people) {
+  for (const p of groupPeople(tree)) {
     for (const ev of p.events) {
       if (!ev.year && !ev.citations?.length) continue;
       entries.push({
@@ -5138,7 +5297,7 @@ function renderTimelineView() {
     }
   }
   for (const a of tree.artifacts) {
-    if (!a.year) continue;
+    if (!a.year || (group && !(a.personIds||[]).some(id=>group.ids.has(id)))) continue;
     entries.push({
       year: a.year,
       type: ["context","leads","notes"].includes(a.category)?a.category:"document",
@@ -5226,11 +5385,12 @@ function renderPlacesView(){
     const name=text.replace(/^[,\s]+/,'').split(',')[0].replace(/[?.\s]+$/,'').trim();
     c.names[name]=(c.names[name]||0)+1;c.items.push(item);
   };
-  for(const p of tree.people)for(const ev of p.events)if(ev.type!=='review')
+  const members=groupPeople(tree),group=activeGroup();
+  for(const p of members)for(const ev of p.events)if(ev.type!=='review')
     add(ev.place,{type:'event',year:ev.year,title:`${p.name} — ${ev.title} · ${ev.place}`,personId:p.id,line:lineOf.get(p.id).id});
-  for(const a of tree.artifacts)if(a.category==='history')add(a.place,{type:'artifact',year:a.year,title:a.title,artifactId:a.id});
+  for(const a of tree.artifacts)if(a.category==='history'&&(!group||(a.personIds||[]).some(i=>group.ids.has(i))))add(a.place,{type:'artifact',year:a.year,title:a.title,artifactId:a.id});
   mapPeople=[];
-  for(const p of tree.people){
+  for(const p of members){
     const spot=t=>found.get(String(geocodePlace(t)));
     const born=spot(p.birthPlace),died=spot(p.deathPlace),place=born||died;
     if(!place)continue;
@@ -5636,6 +5796,7 @@ async function init() {
   });
 
   // Import modal
+  $("#groupsBtn").onclick = () => $("#groupPanel").hidden ? openGroups() : closeGroups();
   $("#newScan").onclick=()=>openImportModal("artifact");
   $("#addBtn").onclick = () => openImportModal(state.activeView==="artifacts"?"artifact":"gedcom");
   $("#importCloseBtn").onclick = () => { $("#importModal").hidden = true; };
@@ -5732,6 +5893,7 @@ async function init() {
       else if (!$("#searchModal").hidden) closeSearch();
       else if (!$("#importModal").hidden) $("#importModal").hidden = true;
       else if (state.sourcesOpen) closeSourcesPopover();
+      else if (!$("#groupPanel").hidden) closeGroups();
       else if(!$("#personDrawer").hidden)$("#closeDrawerBtn").click();
     } else if (state.lightboxOpen && e.key === "ArrowRight") {
       $("#lightboxNextBtn").click();

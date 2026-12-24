@@ -2625,9 +2625,6 @@ button {
 .maptools{padding:9px 16px;display:flex;gap:15px;font-size:12px;align-items:center;white-space:nowrap}
 .maptools select{border:0;background:none;color:var(--accent);font-weight:600}
 .maptools input{vertical-align:middle;accent-color:var(--accent)}
-.atlas-pin{display:grid;justify-items:center}
-.atlas-pin strong{display:grid;place-items:center;border-radius:50%;background:#23464a;color:white;border:2px solid white;width:32px;height:32px;box-shadow:0 3px 12px #21353642}
-.atlas-pin span{position:absolute;top:34px;font:600 11px Inter;white-space:nowrap;color:#243d41;background:#ffffffdc;border-radius:5px;padding:2px 5px;pointer-events:none}
 .leaflet-control-attribution{font-size:10px!important}
 .kind,.folio small{font:600 10px Inter;text-transform:uppercase;letter-spacing:.12em;color:#8b572c}
 .folio{display:flex;flex-direction:column;justify-content:space-between;gap:32px;padding:24px;background:linear-gradient(128deg,#faf6ed,#e9e3d7);color:#2e443f;text-align:left;overflow-wrap:anywhere}
@@ -2752,7 +2749,7 @@ button {
  .seg-btn{min-height:40px;padding:0 9px;font-size:12px;white-space:nowrap}
  .chip-btn{min-height:40px}
  .maptools{min-height:44px;padding:0 14px}
- .maptools select,.maptools label,#placesEraSelect{min-height:44px}
+ .maptools select,.maptools label,#destination{min-height:44px}
  .maptools label{display:flex;align-items:center;gap:6px}
  #newScan{min-height:44px}
  .person-drawer,.place-card{left:8px;right:8px;width:auto;max-width:none;top:auto;bottom:72px;max-height:min(66dvh,560px)}
@@ -2803,6 +2800,51 @@ button {
  .life-card{position:sticky;bottom:0;background:var(--bg);justify-content:space-between;border-top:1px solid var(--line);box-shadow:0 38px 0 var(--bg),0 76px 0 var(--bg)}
  .timeline-scroll{padding-top:132px}
 }
+/* Places: people as dots, family key and year bar */
+.people-layer{position:absolute;left:0;top:0;width:1px;height:1px;overflow:visible}
+.people-layer path{fill:none;stroke-width:1.1;opacity:.32;transition:opacity .4s}
+.people-layer circle{transition:opacity .35s}
+.people-layer .rest{fill:#fffdf8;stroke:#7d776c;stroke-width:1.5}
+.people-layer text{font:600 11px var(--font-sans);fill:#243d41;text-anchor:middle;paint-order:stroke;stroke:#fffdf8;stroke-width:3px;stroke-linejoin:round;transition:opacity .35s}
+.people-layer .past{opacity:.42}
+.people-layer .off{opacity:0}
+.people-layer path.hot:not(.off){opacity:1;stroke-width:2}
+.people-layer circle.hot{stroke:#1e1c19;stroke-width:2}
+.map-tip{position:absolute;z-index:30;pointer-events:none;background:var(--surface-solid);border-radius:10px;box-shadow:var(--shadow-md);padding:7px 11px;font:12px/1.4 var(--font-sans);color:var(--ink-muted);max-width:280px}
+.map-tip strong{display:block;font:500 15px/1.25 var(--font-serif);color:var(--ink)}
+.map-key{position:absolute;z-index:20;left:18px;top:72px;width:206px;padding:6px;background:var(--surface);border-radius:14px;box-shadow:var(--shadow-sm)}
+.map-key .life-key{position:static;transform:none;width:100%}
+.map-key p{margin:6px 8px 4px;font:11.5px/1.4 var(--font-sans);color:var(--ink-muted)}
+.year-bar{position:absolute;z-index:20;left:18px;right:18px;bottom:70px;height:66px;display:flex;align-items:center;gap:14px;padding:0 22px 0 12px;background:var(--surface);border-radius:18px;box-shadow:var(--shadow-sm)}
+.year-bar[hidden]{display:none}
+#yearPlay{flex:none;width:44px;height:44px;border-radius:50%;background:var(--accent);color:#fff;display:grid;place-items:center}
+#yearPlay .wait,#yearPlay.on .go{display:none}#yearPlay.on .wait{display:block}
+.year-read{flex:none;width:122px;font:12px/1.35 var(--font-sans);color:var(--ink-muted);font-variant-numeric:tabular-nums}
+.year-read strong{display:block;font:500 19px/1.2 var(--font-serif);color:var(--ink)}
+.year-track{position:relative;flex:1;height:52px}
+.year-track svg{position:absolute;left:0;top:2px;width:100%;height:32px;fill:#1e1c1918}
+.year-track .done{fill:#2c475066;clip-path:inset(0 calc((1 - var(--at,1))*100%) 0 0)}
+.year-track input{position:absolute;left:-10px;top:0;width:calc(100% + 20px);height:52px;margin:0;background:none;-webkit-appearance:none;appearance:none;cursor:pointer;touch-action:none}
+.year-track input::-webkit-slider-runnable-track{height:36px}
+.year-track input::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:36px;border:0;background:linear-gradient(90deg,transparent 9px,var(--accent) 9px 11px,transparent 11px)}
+.year-track input::-moz-range-thumb{width:20px;height:36px;border:0;border-radius:0;background:linear-gradient(90deg,transparent 9px,var(--accent) 9px 11px,transparent 11px)}
+.year-track input:focus-visible{outline:2px solid var(--accent);border-radius:8px}
+.year-ticks span{position:absolute;top:37px;transform:translateX(-50%);font:11px var(--font-sans);color:var(--ink-muted);font-variant-numeric:tabular-nums}
+.event-row.is-focus{background:var(--accent-soft);border-radius:10px}
+.view-places .place-card{z-index:25}
+@media(max-width:740px){
+ .map-key{left:0;right:0;top:122px;width:auto;padding:0 8px;background:none;box-shadow:none;display:flex;gap:4px;overflow-x:auto;align-items:center}
+ .map-key .life-key{width:auto;background:var(--surface);flex:none}
+ .map-key .life-key[aria-pressed=true]{background:var(--ink);color:#fff}.map-key .life-key[aria-pressed=true] b{color:#fff}
+ .map-key p{flex:none;width:250px;background:var(--surface);border-radius:8px;padding:5px 8px;margin:0}
+ .year-bar{left:8px;right:8px;bottom:72px;gap:10px;padding:0 16px 0 8px}
+ .year-read{width:92px;font-size:11px}
+ .year-ticks span:nth-child(even){display:none}
+ body[data-view=places] .floating-bottom-right{bottom:148px}
+}
+#destination{width:150px;text-overflow:ellipsis}
+@media(min-width:951px){.view-places .place-card{max-height:calc(100vh - 226px)}}
+@media(min-width:741px) and (max-width:950px){.map-key{top:122px}.view-places .place-card{bottom:146px;max-height:calc(100dvh - 271px)}}
 </style>
 </head>
 <body>
@@ -2893,8 +2935,11 @@ button {
 
       <!-- 4. Places Map View -->
       <section id="view-places" class="view view-places" aria-label="Places map" hidden>
-        <div id="mapViewport" class="map-viewport">
+        <div id="mapViewport" class="map-viewport" aria-label="Map of birthplaces">
         </div>
+        <div id="mapTip" class="map-tip" hidden></div>
+        <div id="mapKey" class="map-key" role="group" aria-label="Family lines"></div>
+        <div id="yearBar" class="year-bar" hidden></div>
         <aside id="placeCard" class="place-card" hidden aria-label="Place details"></aside>
       </section>
 
@@ -3355,14 +3400,26 @@ const PLACE_RULES = [
   [/^ell+iston\b/,[41.52,-83.24]],[/\bottawa\b.*\bohio\b/,[41.53,-83.02]],[/^bowling green\b.*\b(oh|ohio)\b/,[41.37,-83.65]],
   [/^lima\b.*\b(oh|ohio)\b/,[40.74,-84.11]],[/^toledo\b.*\bohio\b/,[41.65,-83.54]],
   [/\bindiana\b.*\bpennsylvania\b/,[40.62,-79.15]],[/^sellnow\b/,[53.17,15.42]],[/^prussia$/,[52.8,14.5]],
+  [/^(e\.?|east) st\.? louis\b/,[38.62,-90.15]],[/^(st\.?|saint) louis\b/,[38.63,-90.20]],[/^tucson\b/,[32.22,-110.97]],
+  [/^perrysburg\b/,[41.56,-83.63]],[/^haskins\b.*ohio/,[41.46,-83.71]],[/^sandusky county\b/,[41.35,-83.14]],[/^lackawanna\b.*penn/,[41.44,-75.61]],
+  [/^monroe\b.*\bmichigan\b/,[41.916,-83.397]],[/^allende\b.*coahuila/,[28.35,-100.85]],[/^ray[oó]n\b.*sonora/,[29.71,-110.57]],
+  [/^bel[oœ]+e?il\b.*qu[eé]bec/,[45.57,-73.20]],[/^varr?enn?es\b.*(qu[eé]bec|\bqc\b)/,[45.68,-73.44]],[/^saint-michel, bellechasse\b/,[46.87,-70.92]],
+  [/^t(h)?alhausen baden\b|^thalhausen, baden/,[47.96,7.78]],[/^s[oö]lden baden\b/,[47.93,7.81]],[/^kr[oö]ppen\b/,[49.14,7.53]],
+  [/^kirchzarten\b/,[47.96,7.95]],[/^oberried, breisgau/,[47.94,7.95]],[/^glott?er(th?)?al\b/,[48.05,7.94]],[/^gressow\b/,[53.89,11.32]],
+  [/^mecklenburg-vorpommern\b/,[53.86,12.21]],[/^alsace\b/,[48.30,7.45]],[/^cherrueix\b/,[48.60,-1.71]],[/^vierzon\b/,[47.22,2.07]],
+  [/^la chapelle-palluau\b/,[46.80,-1.65]],[/^nieul-le-dolent\b/,[46.57,-1.51]],
   [/^sarnen\b/,[46.90,8.24]],[/^markgr[oö]ningen\b/,[48.90,9.08]],[/^charlesbourg\b/,[46.86,-71.27]],
   [/^assumption.*(sandwich|windsor)/,[42.31,-83.06]],[/st-denis-le-thib/,[49.57,1.43]],[/^kaskaskia\b/,[37.92,-89.91]]
 ];
+
+// Coordinates that only mark the middle of a state, region or country.
+const REGION_ONLY=new Set("mexico,sonora,zacatecas,aguascalientes,nuevo león,coahuila,tamaulipas,puebla,jalisco,chihuahua,vietnam,cambodia,california,texas,florida,illinois,pennsylvania,ohio,michigan,georgia,virginia,north carolina,south carolina,tennessee,kentucky,indiana,wisconsin,minnesota,iowa,missouri,north dakota,south dakota,nebraska,kansas,oklahoma,arkansas,louisiana,mississippi,alabama,massachusetts,connecticut,rhode island,vermont,new hampshire,maine,new jersey,maryland,delaware,west virginia,colorado,utah,arizona,new mexico,nevada,oregon,washington state,idaho,montana,wyoming,alaska,hawaii,ontario,nova scotia,new brunswick,manitoba,saskatchewan,alberta,british columbia,normandy,france,england,scotland,ireland,wales,germany,baden,baden-württemberg,mecklenburg,pfalz,bavaria,bretagne,seine-maritime,bohemia,lithuania,canary islands,morocco,cameroon,usa,italy,spain,portugal,netherlands,belgium,switzerland,austria,sweden,norway,denmark,poland,czech,hungary,greece,russia".split(",").map(k=>String(PLACE_COORDS[k])).concat("52.8,14.5","48.3,7.45"));
 
 function geocodePlace(placeStr) {
   if (!placeStr) return null;
   const lower = placeStr.trim().toLowerCase();
   if (lower.includes("coahuila") && lower.includes("tamaulipas")) return null;
+  if (/^on (a |the )?ship\b|^at sea\b|^new,? france$/.test(lower)) return null; // no honest single point
   if (/^ebringen/.test(lower)) return PLACE_COORDS.ebringen;
   if (/^vinh long/.test(lower)) return PLACE_COORDS["vĩnh long"];
   if (/^florence/.test(lower) && !/pinal|arizona|, az/.test(lower)) return null;
@@ -3813,67 +3870,170 @@ function centerFocus(){
 }
 
 </script><script>
-let atlasMap,markers,streetLayer,locations=[];
-const destinations=['Montréal','San Antonio','Toledo','Wauseon','Varennes','Rouen','Ebringen'];
+let atlasMap,streetLayer,places=[],mapPeople=[],mapLayer,playFrame=0,mapHover=null;
 function resetMap(){
- atlasMap.fitBounds([[7,-128],[62,114]],{padding:[30,30],animate:false});
+ const pts=places.map(c=>c.coords);
+ const wide=innerWidth>740;
+ atlasMap.fitBounds(pts.length>1?pts:[[7,-128],[62,60]],{paddingTopLeft:wide?[190,90]:[34,190],paddingBottomRight:wide?[70,170]:[34,200],maxZoom:9,animate:false});
  renderPlaceCard(null);
 }
 function startMap(){
  const map=atlasMap=L.map('mapViewport',{zoomControl:false,preferCanvas:true,minZoom:0,maxZoom:17,zoomSnap:.1,zoomDelta:.75,worldCopyJump:false,maxBounds:[[-85,-190],[85,190]]});
  map.attributionControl.setPrefix(false).addAttribution('Natural Earth · Leaflet');
- const styles={land:{color:'#fcfaf4',fillOpacity:1,stroke:false},water:{color:'#d7e6e8',fillOpacity:1,stroke:false},
- border:{color:'#b6b9ab',weight:.85,dashArray:'3 2'},river:{color:'#a2ced6',weight:1.25}};
+ const styles={land:{color:'#fcfaf4',fillOpacity:1,stroke:false},water:{color:'#e3ecec',fillOpacity:1,stroke:false},
+ border:{color:'#cfd0c5',weight:.8,dashArray:'3 2'},river:{color:'#dbe7e8',weight:1}};
  // The offline atlas contains vector coastlines, lakes, rivers and borders.
  for(const key of ['land','water','border','river']){
    const draw=key==='land'||key==='water'?L.polygon:L.polyline;
    draw(earth[key],{...styles[key],interactive:false,smoothFactor:.55}).addTo(map);
  }
- markers=L.layerGroup().addTo(map);
  map.createPane('streets').style.zIndex=410;
+ const pane=map.createPane('people');pane.style.zIndex=450;pane.style.pointerEvents='none';pane.classList.add('leaflet-zoom-hide');
+ mapLayer=document.createElementNS('http://www.w3.org/2000/svg','svg');mapLayer.setAttribute('class','people-layer');mapLayer.setAttribute('aria-hidden','true');pane.append(mapLayer);
  streetLayer=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{pane:'streets',maxZoom:17,attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'});
  streetLayer.on('tileerror',()=>{if(map.hasLayer(streetLayer)){map.removeLayer(streetLayer);$('#streets').checked=false;showToast('Offline atlas restored')}});
- map.on('moveend',drawMarkers);
- map.on('click',()=>renderPlaceCard(null));
- resetMap();
+ map.setView([45,-40],2,{animate:false});
+ map.on('zoomend viewreset resize',drawPeople);
+ map.on('click',e=>{
+  showMapTip(null);
+  const hit=nearestOnMap(e.layerPoint,matchMedia('(pointer:coarse)').matches?28:14);
+  if(!hit)return renderPlaceCard(null);
+  stopYears();openPlace(hit.place,hit.p?.id);
+ });
+ map.on('mousemove',e=>{
+  if(matchMedia('(pointer:coarse)').matches)return;
+  const hit=nearestOnMap(e.layerPoint,12);
+  $('#mapViewport').style.cursor=hit?'pointer':'';
+  showMapTip(hit,e.containerPoint);
+ });
+ map.on('mouseout movestart',()=>showMapTip(null));
 }
-function drawMarkers(){
- markers.clearLayers();
- const bins=[];
- for(const c of locations){
-   const pt=atlasMap.latLngToContainerPoint(c.coords);
-   if(!atlasMap.getBounds().contains(c.coords))continue;
-   let bin=bins.find(b=>b.pt.distanceTo(pt)<(atlasMap.getZoom()<6?52:33));
-   if(!bin){bin={pt,coords:c.coords,items:[],names:new Set(),points:[]};bins.push(bin)}
-   bin.names.add(c.name);bin.items.push(...c.items);bin.points.push(c.coords);
- }
- for(const b of bins){
-   const names=[...b.names],title=names.length===1?names[0]:names[0]+' + '+(names.length-1);
-   const label=names.length===1||atlasMap.getZoom()>5;
-   const icon=L.divIcon({className:'atlas-pin',iconSize:[32,32],html:`<strong>${b.items.length}</strong>${label?'<span>'+esc(title)+'</span>':''}`});
-   L.marker(b.coords,{icon,title,keyboard:true}).addTo(markers).on('click',()=>{
-     if(b.points.length>1&&atlasMap.getZoom()<13&&!b.points.every(p=>String(p)===String(b.coords))){
-       atlasMap.fitBounds(b.points,{padding:[65,95],maxZoom:13});return;
-     }
-     renderPlaceCard({...b,name:title});
-   });
- }
+const placeOpen=c=>c.items.some(it=>shownOnMap(it));
+function shownOnMap(it){
+ return (!lifeLine||!it.personId||it.line===lifeLine)&&(state.placeYear==null||(it.year&&it.year<=state.placeYear));
 }
-function showPlaces(clusters){
- if(!atlasMap)startMap();
- atlasMap.invalidateSize();
- locations=[...clusters.values()];drawMarkers();
- const slot=$('#topCenterSlot');slot.hidden=false;
- slot.innerHTML=`<div class="pill maptools"><select aria-label="Jump to town" id="destination"><option value="">Explore places</option>${destinations.map(n=>'<option>'+n+'</option>').join('')}</select><label title="Loads visible tiles from OpenStreetMap"><input type="checkbox" id="streets" ${atlasMap.hasLayer(streetLayer)?'checked':''}> Online streets</label></div>`;
- $('#destination').onchange=e=>{
-   const n=e.target.value;if(!n)return resetMap();
-   renderPlaceCard(null);
-   const coords=geocodePlace(n);
-   atlasMap.flyTo(coords,atlasMap.hasLayer(streetLayer)?13:8,{duration:.85});
-   const found=locations.filter(c=>String(c.coords)===String(coords));
-   if(found.length&&innerWidth>740)renderPlaceCard({name:n,items:found.flatMap(c=>c.items)});
-   else if(!found.length)showToast('No records here for this period');
+const personOnMap=m=>(!lifeLine||m.line.id===lifeLine)&&(state.placeYear==null||(m.from&&m.from<=state.placeYear));
+function nearestOnMap(pt,reach){
+ let best=null,d=reach;
+ for(const m of mapPeople)if(personOnMap(m)){const k=Math.hypot(m.x-pt.x,m.y-pt.y);if(k<d){d=k;best={place:m.place,p:m.p}}}
+ for(const c of places)if(!c.dots&&placeOpen(c)){const k=Math.hypot(c.pt.x-pt.x,c.pt.y-pt.y);if(k<d){d=k;best={place:c}}}
+ return best;
+}
+function showMapTip(hit,at){
+ const tip=$('#mapTip'),id=hit?.p?.id||null;
+ if(id!==mapHover){mapHover=id;mapLayer.querySelectorAll('.hot').forEach(n=>n.classList.remove('hot'));if(id)mapLayer.querySelectorAll(`[data-p="${CSS.escape(id)}"]`).forEach(n=>n.classList.add('hot'))}
+ tip.hidden=!hit;if(!hit)return;
+ tip.innerHTML=hit.p?`<strong>${esc(hit.p.name)}</strong>${esc(lifespan(hit.p))} · ${hit.p.birthPlace&&geocodePlace(hit.p.birthPlace)?'born':'died'} ${esc(hit.place.name)}`:`<strong>${esc(hit.place.name)}</strong>Choose to see its records`;
+ const w=$('#mapViewport').clientWidth;tip.style.left=Math.min(at.x+14,w-tip.offsetWidth-10)+'px';tip.style.top=at.y+16+'px';
+}
+// Each person is one dot, nudged aside only as far as needed so none overlap.
+function drawPeople(){
+ if(!mapLayer)return;
+ const z=atlasMap.getZoom(),r=z<4?(innerWidth>740?3.4:2.6):z<7?4.6:6,size=r*2+1;
+ for(const c of places)c.pt=atlasMap.latLngToLayerPoint(c.coords);
+ const seen=new Map();
+ for(const m of mapPeople){
+  const k=seen.get(m.place)||0;seen.set(m.place,k+1);
+  const a=k*2.39996,d=size*.56*Math.sqrt(k);
+  m.ax=m.place.pt.x;m.ay=m.place.pt.y;m.x=m.ax+Math.cos(a)*d;m.y=m.ay+Math.sin(a)*d;
+ }
+ for(let pass=0;pass<90;pass++){
+  const grid=new Map(),key=(x,y)=>x+','+y;let moved=0;
+  for(const m of mapPeople){m.x+=(m.ax-m.x)*.012;m.y+=(m.ay-m.y)*.012;m.gx=Math.floor(m.x/size);m.gy=Math.floor(m.y/size);const k=key(m.gx,m.gy);(grid.get(k)||grid.set(k,[]).get(k)).push(m)}
+  mapPeople.forEach((m,i)=>{m.i=i});
+  for(const m of mapPeople)for(let gx=m.gx-1;gx<=m.gx+1;gx++)for(let gy=m.gy-1;gy<=m.gy+1;gy++)for(const o of grid.get(key(gx,gy))||[]){
+   if(o.i<=m.i)continue;
+   let dx=o.x-m.x,dy=o.y-m.y,d=Math.hypot(dx,dy);
+   if(d>=size)continue;
+   if(!d){dx=1;d=1}
+   const push=(size-d)/2/d;m.x-=dx*push;m.y-=dy*push;o.x+=dx*push;o.y+=dy*push;moved++;
+  }
+  if(!moved)break;
+ }
+ let paths='',dots='',rest='';
+ for(const m of mapPeople){
+  if(m.end){
+   const b=m.end.pt,dx=b.x-m.x,dy=b.y-m.y,len=Math.hypot(dx,dy),lift=Math.min(60,len*.16);
+   if(len>r*2)paths+=`<path data-p="${esc(m.p.id)}" d="M${m.x.toFixed(1)} ${m.y.toFixed(1)}Q${(m.x+dx/2).toFixed(1)} ${(m.y+dy/2-lift).toFixed(1)} ${b.x.toFixed(1)} ${b.y.toFixed(1)}" stroke="${m.line.color}"/>`;
+  }
+  dots+=`<circle data-p="${esc(m.p.id)}" cx="${m.x.toFixed(1)}" cy="${m.y.toFixed(1)}" r="${m.place.region?r-.7:r}" ${m.place.region?`fill="#fffdf8" stroke="${m.line.color}" stroke-width="1.5"`:`fill="${m.line.color}"`}/>`;
+ }
+ places.forEach((c,i)=>{if(!c.dots)rest+=`<circle class="rest" data-c="${i}" cx="${c.pt.x}" cy="${c.pt.y}" r="${r-.5}"/>`});
+ // Name the busiest places first and drop any label that would collide.
+ // Towns whose dots touch share one label: the town with the most people.
+ const blob=new Map(places.map(c=>[c,c])),root=c=>{while(blob.get(c)!==c)c=blob.get(c);return c};
+ mapPeople.forEach((m,i)=>{for(let j=0;j<i;j++){const o=mapPeople[j];if(o.place!==m.place&&Math.abs(o.x-m.x)<size*1.4&&Math.hypot(o.x-m.x,o.y-m.y)<size*1.4)blob.set(root(o.place),root(m.place))}});
+ const boxes=[],named=new Set();let labels='';
+ [...places].sort((a,b)=>b.people-a.people).forEach(c=>{
+  if(c.region&&z<5||named.has(root(c))||boxes.length>=(z<4?9:40))return;
+  const own=mapPeople.filter(m=>root(m.place)===root(c)),mine=own.filter(m=>m.place===c);
+  const x=mine.length?mine.reduce((t,m)=>t+m.x,0)/mine.length:c.pt.x,w=c.name.length*6.1+8;
+  const y=Math.max(c.pt.y,...own.map(m=>m.y))+r+12,box=[x-w/2,y-11,x+w/2,y+4];
+  if(boxes.some(b=>box[0]<b[2]&&box[2]>b[0]&&box[1]<b[3]&&box[3]>b[1]))return;
+  if(mapPeople.some(m=>m.x>box[0]-r&&m.x<box[2]+r&&m.y>box[1]-r&&m.y<box[3]+r))return;
+  boxes.push(box);named.add(root(c));labels+=`<text data-c="${places.indexOf(c)}" x="${x}" y="${y}">${esc(c.name)}</text>`;
+ });
+ mapLayer.innerHTML=`<g class="moves">${paths}</g><g>${rest}${dots}</g><g>${labels}</g>`;
+ mapHover=null;
+ const by=new Map(mapPeople.map(m=>[m.p.id,m]));
+ mapLayer.querySelectorAll('[data-p]').forEach(n=>{const m=by.get(n.dataset.p);n.tagName==='path'?m.path=n:m.dot=n});
+ mapPeople.forEach(m=>{if(m.path&&!m.path.isConnected)m.path=null});
+ paintYear();
+}
+function paintYear(){
+ const y=state.placeYear;let living=0,count=0;
+ for(const m of mapPeople){
+  const on=personOnMap(m),alive=on&&y!=null&&m.p.birthYear<=y&&m.p.deathYear>=y;
+  if(on)count++;if(alive)living++;
+  m.dot?.classList.toggle('off',!on);m.dot?.classList.toggle('past',on&&y!=null&&!alive);
+  m.path?.classList.toggle('off',!on||(y!=null&&!(m.p.deathYear<=y)));
+ }
+ mapLayer.querySelectorAll('[data-c]').forEach(n=>n.classList.toggle('off',!placeOpen(places[n.dataset.c])));
+ const box=$('#yearBar'),range=$('#yearRange');if(!range)return;
+ const lo=+range.min,hi=+range.max,at=y??hi;
+ range.value=at;range.setAttribute('aria-valuetext',y==null?'All years':`${y}, ${living} living`);
+ box.style.setProperty('--at',(at-lo)/(hi-lo||1));
+ $('#yearNow').textContent=y??'All years';
+ $('#yearCount').textContent=y==null?`${count} ${count===1?'person':'people'}`:`${living} living · ${count} born`;
+}
+function stopYears(){
+ cancelAnimationFrame(playFrame);playFrame=0;
+ const b=$('#yearPlay');if(b){b.classList.remove('on');b.setAttribute('aria-label','Play the years')}
+}
+function playYears(){
+ if(playFrame)return stopYears();
+ const range=$('#yearRange'),lo=+range.min,hi=+range.max;
+ let year=state.placeYear==null||state.placeYear>=hi?lo:state.placeYear,last=performance.now();
+ renderPlaceCard(null);
+ const b=$('#yearPlay');b.classList.add('on');b.setAttribute('aria-label','Pause');
+ const tick=now=>{
+  year+=Math.min(100,now-last)/1000*(hi-lo)/24;last=now;
+  if(year>=hi){state.placeYear=null;paintYear();return stopYears()}
+  if(Math.floor(year)!==state.placeYear){state.placeYear=Math.floor(year);paintYear()}
+  playFrame=requestAnimationFrame(tick);
  };
+ state.placeYear=Math.floor(year);paintYear();playFrame=requestAnimationFrame(tick);
+}
+function openPlace(c,personId){
+ const items=c.items.filter(shownOnMap);
+ renderPlaceCard({name:c.name,region:c.region,items:items.length?items:c.items,focus:personId});
+}
+function showPlaces(){
+ const first=!atlasMap;if(first)startMap();
+ atlasMap.invalidateSize();
+ const slot=$('#topCenterSlot');slot.hidden=false;
+ const order=places.map((c,i)=>[c,i]).sort((a,b)=>b[0].people-a[0].people||a[0].name.localeCompare(b[0].name));
+ slot.innerHTML=`<div class="pill maptools"><select aria-label="Jump to a place" id="destination"><option value="">Explore places</option>${order.map(([c,i])=>`<option value="${i}">${esc(c.name)} (${c.people})</option>`).join('')}</select><label title="Loads visible tiles from OpenStreetMap"><input type="checkbox" id="streets" ${atlasMap.hasLayer(streetLayer)?'checked':''}> Online streets</label></div>`;
+ $('#destination').onchange=e=>{
+   if(e.target.value==='')return resetMap();
+   stopYears();
+   const c=places[e.target.value];
+   renderPlaceCard(null);
+   atlasMap.flyTo(c.coords,c.region?6:atlasMap.hasLayer(streetLayer)?13:9,{duration:matchMedia('(prefers-reduced-motion:reduce)').matches?0:.85});
+   if(innerWidth>740)openPlace(c);
+ };
+ renderMapPanels();
+ first?resetMap():0;drawPeople();
  if(location.protocol==='file:'){
    $('#streets').parentElement.innerHTML='<small>Offline map</small>';
    return;
@@ -3884,6 +4044,29 @@ function showPlaces(clusters){
      streetLayer.addTo(atlasMap);
    }else streetLayer.remove();
  };
+}
+function renderMapPanels(){
+ const lines=[...new Set(mapPeople.map(m=>m.line))].sort((a,b)=>b.count-a.count);
+ const key=$('#mapKey');
+ key.innerHTML=lines.map(l=>`<button class="life-key" data-line="${esc(l.id)}" aria-pressed="${lifeLine===l.id}" title="Show only this line"><i style="background:${l.color}"></i><span>${esc(l.name)}</span><b>${mapPeople.filter(m=>m.line===l).length}</b></button>`).join('')
+  +`<p>Dot: where a person was born. Line: to where they died.${mapPeople.some(m=>m.place.region)?' Hollow dot: only the region could be placed.':''}${places.some(c=>!c.dots)?' Grey ring: no births recorded there.':''}</p>`;
+ key.querySelectorAll('button').forEach(b=>b.onclick=()=>{
+  lifeLine=lifeLine===b.dataset.line?null:b.dataset.line;lifePick=null;renderPlaceCard(null);
+  key.querySelectorAll('button').forEach(k=>k.setAttribute('aria-pressed',k.dataset.line===lifeLine));paintYear();
+ });
+ const bar=$('#yearBar'),ps=mapPeople.map(m=>m.p),years=ps.flatMap(p=>[p.birthYear,p.deathYear].filter(Boolean));
+ bar.hidden=years.length<2;if(bar.hidden)return;
+ const lo=Math.min(...years),hi=Math.max(...years);
+ const n=Array(hi-lo+1).fill(0);for(const p of ps)if(p.birthYear&&p.deathYear)for(let y=p.birthYear;y<=p.deathYear;y++)n[y-lo]++;
+ const top=Math.max(1,...n),area='M0 30'+n.map((v,i)=>`L${i} ${(30-v/top*28).toFixed(1)}`).join('')+`L${hi-lo} 30Z`;
+ const step=(hi-lo)>250?100:(hi-lo)>80?50:10,ticks=[];for(let y=Math.ceil(lo/step)*step;y<=hi;y+=step)ticks.push(y);
+ bar.innerHTML=`<button id="yearPlay" aria-label="Play the years"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path class="go" d="M4.5 2.5v11l9-5.5z"/><path class="wait" d="M4 3h3v10H4zM9 3h3v10H9z"/></svg></button>
+  <div class="year-read"><strong id="yearNow"></strong><span id="yearCount"></span></div>
+  <div class="year-track"><svg viewBox="0 0 ${hi-lo} 30" preserveAspectRatio="none" aria-hidden="true"><path d="${area}"/><path class="done" d="${area}"/></svg>
+  <input type="range" id="yearRange" min="${lo}" max="${hi}" step="1" aria-label="Year">
+  <div class="year-ticks" aria-hidden="true">${ticks.map(y=>`<span style="left:${(y-lo)/(hi-lo)*100}%">${y}</span>`).join('')}</div></div>`;
+ $('#yearPlay').onclick=playYears;
+ $('#yearRange').oninput=e=>{stopYears();const y=+e.target.value;state.placeYear=y>=hi?null:y;renderPlaceCard(null);paintYear()};
 }
 
 // Draw the chapter plate from the same local vectors as the interactive atlas.
@@ -4132,7 +4315,7 @@ function familyLines(people){
   };
   visit(tip);if(mate)visit(mate);
   members.forEach(visit);
-  lines.push({id:p.id,name:names.join(' & '),count:members.length,rows:rows.filter(a=>a.birthYear||a.deathYear)});
+  lines.push({id:p.id,name:names.join(' & '),count:members.length,ids:members.map(a=>a.id),rows:rows.filter(a=>a.birthYear||a.deathYear)});
  }
  lines.sort((a,b)=>b.count-a.count);
  lines.forEach((l,i)=>l.color=i<LIFE_COLORS.length&&l.count>2?LIFE_COLORS[i]:LIFE_OTHER);
@@ -4242,7 +4425,7 @@ const state = {
   artifactsFilter: "all", // "history" | "notes" | "all"
   timelineMode: "lifelines", // "lifelines" | "events"
   timelineFilter: "all",
-  placesEra: "all",
+  placeYear: null, // null shows every year
   activePlaceName: null,
   // Pan/zoom per view
   treeTransform: { x: 80, y: 95, scale: 1 },
@@ -4361,6 +4544,8 @@ function tidyTree(t){
 // ---------------- VIEW SWITCHING ----------------
 function switchView(viewName) {
   state.activeView = viewName;
+  document.body.dataset.view = viewName;
+  if (viewName !== "places") stopYears();
   state.sourcesOpen = false;
   closeSourcesPopover();
 
@@ -4491,15 +4676,6 @@ function renderBottomRightControls() {
   } else if (state.activeView === "places") {
     const pct = "Map";
     slot.innerHTML = `
-      <div class="pill control-select-pill">
-        <svg width="13" height="13" viewBox="0 0 16 16" fill="none"><rect x="2" y="3" width="12" height="11" rx="2" stroke="currentColor" stroke-width="1.3"/><path d="M5 1.5v3M11 1.5v3M2 6.5h12" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
-        <select id="placesEraSelect" aria-label="Filter years">
-          <option value="all" ${state.placesEra === "all" ? "selected" : ""}>All years</option>
-          <option value="1400-1599" ${state.placesEra==="1400-1599"?"selected":""}>Before 1600</option><option value="1600-1799" ${state.placesEra === "1600-1799" ? "selected" : ""}>1600–1799</option>
-          <option value="1800-1899" ${state.placesEra === "1800-1899" ? "selected" : ""}>1800–1899</option>
-          <option value="1900-2030" ${state.placesEra === "1900-2030" ? "selected" : ""}>1900–Present</option>
-        </select>
-      </div>
       <div class="pill zoom-pill">
         <button id="mapZoomOut" aria-label="Zoom out">−</button>
         <span class="zoom-label">Map</span>
@@ -4509,12 +4685,6 @@ function renderBottomRightControls() {
         <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M2.5 6V3.5a1 1 0 011-1H6M10 2.5h2.5a1 1 0 011 1V6M13.5 10v2.5a1 1 0 01-1 1H10M6 13.5H3.5a1 1 0 01-1-1V10" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/></svg>
       </button>
     `;
-    $("#placesEraSelect").onchange = (e) => {
-      state.placesEra = e.target.value;
-      state.activePlaceName = null;
-      $("#placeCard").hidden = true;
-      renderPlacesView();
-    };
     $("#mapZoomOut").onclick=()=>atlasMap.zoomOut();
     $("#mapZoomIn").onclick=()=>atlasMap.zoomIn();
     $("#mapResetBtn").onclick=()=>{$("#destination").value="";resetMap()};
@@ -5042,40 +5212,39 @@ function renderTimelineView() {
 // ---------------- 4. PLACES MAP VIEW ----------------
 // Global projection framing North America, Europe, North/West Africa, and Southeast Asia
 function renderPlacesView(){
-  const tree=getTree();
-  // Filter events by era
-  const inEra = (yr) => {
-    if (state.placesEra === "all" || !yr) return state.placesEra === "all";
-    const [lo, hi] = state.placesEra.split("-").map(Number);
-    return yr >= lo && yr <= hi;
+  const tree=getTree(),lineOf=new Map(),found=new Map();
+  for(const l of familyLines(tree.people))for(const id of l.ids)lineOf.set(id,l);
+  if(lifeLine&&![...lineOf.values()].some(l=>l.id===lifeLine))lifeLine=null;
+  const at=(text)=>{
+    const coords=geocodePlace(text);if(!coords)return null;
+    const key=String(coords);
+    if(!found.has(key))found.set(key,{coords,items:[],names:{},dots:0,region:REGION_ONLY.has(key)});
+    return found.get(key);
   };
-
-  const clusters = new Map();
-  const addPlace = (placeStr, item) => {
-    if (!placeStr) return;
-    const coords = geocodePlace(placeStr);
-    if (!coords) return;
-    const key = String(coords);
-    if (!clusters.has(key)) {
-      clusters.set(key, { name: shortPlace(placeStr), coords, items: [] });
-    }
-    clusters.get(key).items.push(item);
+  const add=(text,item)=>{
+    const c=at(text);if(!c)return;
+    const name=text.replace(/^[,\s]+/,'').split(',')[0].replace(/[?.\s]+$/,'').trim();
+    c.names[name]=(c.names[name]||0)+1;c.items.push(item);
   };
-
-  for (const p of tree.people) {
-    for (const ev of p.events) {
-      if (ev.type!=="review" && inEra(ev.year)) {
-        addPlace(ev.place, { type: "event", year: ev.year, title: `${p.name} — ${ev.title} · ${ev.place}`, personId: p.id });
-      }
-    }
+  for(const p of tree.people)for(const ev of p.events)if(ev.type!=='review')
+    add(ev.place,{type:'event',year:ev.year,title:`${p.name} — ${ev.title} · ${ev.place}`,personId:p.id,line:lineOf.get(p.id).id});
+  for(const a of tree.artifacts)if(a.category==='history')add(a.place,{type:'artifact',year:a.year,title:a.title,artifactId:a.id});
+  mapPeople=[];
+  for(const p of tree.people){
+    const spot=t=>found.get(String(geocodePlace(t)));
+    const born=spot(p.birthPlace),died=spot(p.deathPlace),place=born||died;
+    if(!place)continue;
+    place.dots++;
+    mapPeople.push({p,line:lineOf.get(p.id),place,from:born?p.birthYear:p.deathYear,end:born&&died&&died!==born?died:null});
   }
-  for (const a of tree.artifacts) {
-    if (a.category==="history"&&inEra(a.year)) {
-      addPlace(a.place, { type: "artifact", year: a.year, title: a.title, artifactId: a.id });
-    }
+  // Keep each family line together inside a town's cluster.
+  mapPeople.sort((a,b)=>b.line.count-a.line.count||(a.p.birthYear||0)-(b.p.birthYear||0));
+  places=[...found.values()];
+  for(const c of places){
+    c.name=Object.entries(c.names).sort((a,b)=>b[1]-a[1]||a[0].length-b[0].length)[0][0];
+    c.people=new Set(c.items.map(i=>i.personId||i.artifactId)).size;
   }
-
-  showPlaces(clusters);
+  showPlaces();
 }
 
 function renderPlaceCard(cluster) {
@@ -5084,12 +5253,12 @@ function renderPlaceCard(cluster) {
     card.hidden = true;
     return;
   }
-  const items = [...cluster.items].sort((a, b) => (a.year || 9999) - (b.year || 9999));
+  const items = [...cluster.items].sort((a, b) => (b.personId===cluster.focus)-(a.personId===cluster.focus)||(a.year || 9999) - (b.year || 9999));
   card.innerHTML = `
     <div class="place-card-head">
       <div>
         <h3 class="place-card-title">${esc(cluster.name)}</h3>
-        <div class="place-card-sub">${items.length} record${items.length === 1 ? "" : "s"} · Approximate location</div>
+        <div class="place-card-sub">${items.length} record${items.length === 1 ? "" : "s"} · ${cluster.region?'Only the region could be placed':'Approximate location'}</div>
       </div>
       <button class="drawer-close" id="closePlaceCard" aria-label="Close">
         <svg width="15" height="15" viewBox="0 0 16 16" fill="none"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
@@ -5097,7 +5266,7 @@ function renderPlaceCard(cluster) {
     </div>
     <div style="margin-top:12px;">
       ${items.map((it) => `
-        <div class="event-row" style="cursor:pointer;" ${it.personId ? `data-pc-person="${esc(it.personId)}"` : ""} ${it.artifactId ? `data-pc-art="${esc(it.artifactId)}"` : ""}>
+        <div class="event-row${it.personId&&it.personId===cluster.focus?" is-focus":""}" style="cursor:pointer;" ${it.personId ? `data-pc-person="${esc(it.personId)}"` : ""} ${it.artifactId ? `data-pc-art="${esc(it.artifactId)}"` : ""}>
           <div class="event-year">${it.year || "—"}</div>
           <div>
             <div class="event-title">${esc(it.title)}</div>
@@ -5111,7 +5280,6 @@ function renderPlaceCard(cluster) {
   $("#closePlaceCard").onclick = () => {
     state.activePlaceName = null;
     card.hidden = true;
-    renderPlacesView();
   };
   card.querySelectorAll("[data-pc-person]").forEach((row) => {
     row.onclick = () => { switchView("tree"); selectPerson(row.dataset.pcPerson); };

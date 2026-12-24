@@ -50,7 +50,9 @@ nav button.active{background:var(--card2);color:var(--text)}
 label.f{display:flex;flex-direction:column;gap:6px;font-size:13px;color:var(--muted);flex:1;min-width:120px}
 input[type=text],input[type=number],input[type=time],select{background:var(--card2);border:1px solid var(--border);color:var(--text);padding:10px;border-radius:10px;font-size:14px;font-family:inherit}
 .days{display:flex;gap:6px;flex-wrap:wrap}
-.day input{display:none}
+.day{position:relative}
+.day input{position:absolute;opacity:0;width:100%;height:100%;margin:0;cursor:pointer}
+.day input:focus-visible+span{outline:2px solid var(--text);outline-offset:2px}
 .day span{display:inline-block;padding:8px 10px;border-radius:8px;background:var(--card2);border:1px solid var(--border);cursor:pointer;font-size:13px;color:var(--muted);user-select:none}
 .day input:checked+span{background:var(--accent);border-color:var(--accent);color:#fff}
 .hrow{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--border)}
@@ -75,6 +77,18 @@ input[type=text],input[type=number],input[type=time],select{background:var(--car
 .toast{position:fixed;bottom:20px;left:50%;transform:translate(-50%,200%);background:var(--card2);border:1px solid var(--accent);padding:14px 18px;border-radius:12px;transition:transform .3s;box-shadow:0 10px 30px #0008;max-width:90%;z-index:10}
 .toast.show{transform:translate(-50%,0)}
 .empty{text-align:center;padding:30px 16px}
+@media (max-width:600px){
+  .heatdays,.heat{grid-template-rows:repeat(7,26px)}
+  .heatdays{line-height:26px}
+  .heat{grid-auto-columns:26px}
+  .heat .cell{width:26px;height:26px;border-radius:5px}
+  .counter button{width:40px;height:40px}
+  .manage{flex-wrap:wrap}
+  .manage .btns{width:100%}
+  .manage .btn{flex:1;min-height:40px}
+  .day span{padding:11px 10px}
+  input[type=text],input[type=number],input[type=time],select{font-size:16px} /* smaller makes iPhones zoom in */
+}
 </style>
 </head>
 <body>
@@ -116,17 +130,74 @@ function seed(){
     {id:uid(),name:'Read 20 minutes',emoji:'📖',goal:1,unit:'',days:[0,1,2,3,4,5,6],reminder:'21:00',created:t},
   ],log:{}};
 }
-function load(){try{const s=JSON.parse(localStorage.getItem(LS_KEY));if(s&&Array.isArray(s.habits))return s;}catch(e){}return seed();}
-function save(){localStorage.setItem(LS_KEY,JSON.stringify(state));}
+// Checks saved data or a backup. Returns it with optional fields filled in, or throws if it can't be used.
+function clean(s){
+  const need = ok => { if (!ok) throw new Error('Not valid habit data'); };
+  const isObj = x => !!x && typeof x === 'object' && !Array.isArray(x);
+  const isDate = x => typeof x === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(x);
+  const isRule = x => Number.isFinite(x.goal) && x.goal >= 1 && Array.isArray(x.days) && x.days.every(d => DAYS[d] && Number.isInteger(d));
+  need(isObj(s) && Array.isArray(s.habits) && isObj(s.log));
+  const ids = new Set();
+  const habits = s.habits.map(h => {
+    need(isObj(h) && typeof h.id === 'string' && /^[\w-]+$/.test(h.id) && !ids.has(h.id));
+    ids.add(h.id);
+    need(typeof h.name === 'string' && isDate(h.created) && isRule(h));
+    need(!h.reminder || /^\d{2}:\d{2}/.test(h.reminder));
+    need(!h.past || (Array.isArray(h.past) && h.past.every(p => isObj(p) && isDate(p.until) && isRule(p))));
+    return {...h, emoji:String(h.emoji ?? ''), unit:String(h.unit ?? ''), reminder:h.reminder || ''};
+  });
+  for (const k in s.log) need(isDate(k) && isObj(s.log[k]) && Object.values(s.log[k]).every(n => Number.isFinite(n) && n >= 0));
+  return {...s, habits};
+}
+const BAD_PREFIX = LS_KEY + '.unreadable.'; // copies of saved data that couldn't be read
+let lastRaw = null, canSave = true;
+const later = msg => setTimeout(() => toast(msg), 0);
+function load(){
+  let raw = null;
+  try { raw = localStorage.getItem(LS_KEY); } catch(e) {}
+  if (raw !== null){
+    try { const s = clean(JSON.parse(raw)); lastRaw = raw; return s; } catch(e) {}
+    // Never overwrite data we can't read: put a copy aside first.
+    try { localStorage.setItem(BAD_PREFIX + Date.now(), raw); later("Your saved habits couldn't be read. A copy was kept: see Backup on the Habits tab."); }
+    catch(e) { canSave = false; }
+  }
+  return seed();
+}
+function save(){
+  try {
+    if (!canSave) throw new Error('Unreadable data is still in place');
+    const raw = JSON.stringify(state);
+    localStorage.setItem(LS_KEY, raw); lastRaw = raw;
+  } catch(e) { later("Couldn't save in this browser. Changes will be lost when you close the page."); }
+}
+// Pick up changes made in another tab, so this one never saves over them.
+function sync(){
+  try {
+    const raw = localStorage.getItem(LS_KEY);
+    if (raw === null || raw === lastRaw) return false;
+    state = clean(JSON.parse(raw)); lastRaw = raw; return true;
+  } catch(e) { return false; }
+}
 
-let state = load(); save();
+let state = load(); if (lastRaw === null) save();
 let view = 'today', viewDate = new Date(), editingId = null, historyHabit = 'all';
 
 /* ---------- Logic ---------- */
-const scheduled = (h,date) => h.days.includes(date.getDay()) && key(date) >= h.created;
+// The goal, unit and days that applied on a date. h.past holds earlier settings, oldest first.
+const rule = (h,k) => (h.past || []).find(p => k <= p.until) || h;
+const scheduled = (h,date) => { const k = key(date); return k >= h.created && rule(h,k).days.includes(date.getDay()); };
 const getCount = (h,k) => (state.log[k] && state.log[k][h.id]) || 0;
-const isDone = (h,k) => getCount(h,k) >= h.goal;
-const habitPct = (h,k) => Math.min(getCount(h,k)/h.goal, 1);
+const isDone = (h,k) => getCount(h,k) >= rule(h,k).goal;
+const habitPct = (h,k) => Math.min(getCount(h,k)/rule(h,k).goal, 1);
+// Apply an edit. A new goal or new days count from today; earlier days keep the old ones.
+function updateHabit(h, data){
+  const same = (a,b) => a.goal === b.goal && [...a.days].sort().join() === [...b.days].sort().join();
+  const until = key(addDays(new Date(),-1)), past = [...(h.past || [])], last = past[past.length-1];
+  if (!same(h,data) && h.created <= until && !(last && last.until >= until)) past.push({until, goal:h.goal, unit:h.unit, days:h.days});
+  Object.assign(h, data);
+  if (past.length && same(past[past.length-1], h)) past.pop(); // changed back
+  if (past.length) h.past = past; else delete h.past;
+}
 function setCount(h,k,v){
   v = Math.max(0,v);
   state.log[k] = state.log[k] || {};
@@ -205,17 +276,17 @@ function renderToday(){
   if (!list.length) html += `<div class="card empty muted">Nothing scheduled ${isToday?'today':'this day'}. Enjoy the break 😌</div>`;
 
   html += list.map(h => {
-    const c = getCount(h,k), dn = c >= h.goal, s = streak(h);
-    const ctrl = h.goal === 1
+    const {goal, unit} = rule(h,k), c = getCount(h,k), dn = c >= goal, s = streak(h);
+    const ctrl = goal === 1
       ? `<button class="check ${dn?'on':''}" data-action="toggle" data-id="${h.id}" title="Mark done">${dn?'✓':''}</button>`
-      : `<div class="counter"><button data-action="dec" data-id="${h.id}">−</button><span>${c}/${h.goal}</span><button data-action="inc" data-id="${h.id}">+</button></div>`;
+      : `<div class="counter"><button data-action="dec" data-id="${h.id}">−</button><span>${c}/${goal}</span><button data-action="inc" data-id="${h.id}">+</button></div>`;
     const bits = [];
-    if (h.goal > 1) bits.push(`${h.goal} ${esc(h.unit)}`);
+    if (goal > 1) bits.push(`${goal} ${esc(unit)}`);
     bits.push(s ? `🔥 ${s} streak` : 'No streak yet');
     if (h.reminder) bits.push(`⏰ ${fmtTime(h.reminder)}`);
     return `<div class="habit ${dn?'done':''}"><div class="emoji">${esc(h.emoji||'•')}</div>
       <div class="info"><div class="name">${esc(h.name)}</div><div class="sub">${bits.join(' · ')}</div>
-      ${h.goal>1 ? `<div class="mini"><div style="width:${habitPct(h,k)*100}%"></div></div>` : ''}</div>${ctrl}</div>`;
+      ${goal>1 ? `<div class="mini"><div style="width:${habitPct(h,k)*100}%"></div></div>` : ''}</div>${ctrl}</div>`;
   }).join('');
 
   if (off.length) html += `<p class="muted" style="margin-top:14px">Not scheduled ${isToday?'today':'this day'}: ${off.map(h=>esc(h.emoji+' '+h.name)).join(', ')}</p>`;
@@ -282,7 +353,7 @@ function renderStats(){
 
 function habitForm(h){
   const isNew = !h; h = h || {name:'',emoji:'',goal:1,unit:'',days:[0,1,2,3,4,5,6],reminder:''};
-  return `<form class="card" id="habitForm"><h2>${isNew?'New habit':'Edit habit'}</h2>
+  return `<form class="card" id="habitForm" data-habit="${isNew?'new':h.id}"><h2>${isNew?'New habit':'Edit habit'}</h2>
     <div class="row">
       <label class="f" style="flex:0 0 80px;min-width:80px">Emoji<input type="text" name="emoji" maxlength="4" value="${esc(h.emoji)}" placeholder="⭐"></label>
       <label class="f">Name<input type="text" name="name" required value="${esc(h.name)}" placeholder="e.g. Meditate"></label>
@@ -294,16 +365,18 @@ function habitForm(h){
     </div>
     <div class="f muted" style="margin-bottom:6px;font-size:13px">Repeat on</div>
     <div class="days" style="margin-bottom:16px">${DAY_ORDER.map(d=>`<label class="day"><input type="checkbox" name="day" value="${d}" ${h.days.includes(d)?'checked':''}><span>${DAYS[d]}</span></label>`).join('')}</div>
+    ${isNew ? '' : '<p class="muted">A new goal or new days count from today. Earlier days keep the old ones.</p>'}
     <div class="btns"><button class="btn" type="submit">${isNew?'Add habit':'Save'}</button><button class="btn ghost" type="button" data-action="cancel">Cancel</button></div>
   </form>`;
 }
 
 function renderHabits(){
   let html = '';
+  if (editingId !== 'new' && !state.habits.some(h=>h.id===editingId)) editingId = null;
   if (editingId) html += habitForm(editingId==='new' ? null : state.habits.find(h=>h.id===editingId));
   else html += `<div style="margin-bottom:12px"><button class="btn" data-action="new">+ Add habit</button></div>`;
   html += `<div class="card"><h2>Your habits</h2>` + (state.habits.length ? state.habits.map((h,i)=>`
-    <div class="hrow"><div class="emoji">${esc(h.emoji||'•')}</div>
+    <div class="hrow manage"><div class="emoji">${esc(h.emoji||'•')}</div>
       <div class="info"><div class="name">${esc(h.name)}</div>
         <div class="sub">${daysLabel(h.days)}${h.goal>1?` · ${h.goal} ${esc(h.unit)}`:''}${h.reminder?` · ⏰ ${fmtTime(h.reminder)}`:''}</div></div>
       <div class="btns">
@@ -320,20 +393,33 @@ function renderHabits(){
     ${perm==='default' ? `<button class="btn ghost" data-action="notify">Enable desktop notifications</button>` : ''}
     <button class="btn ghost" data-action="testReminder">Test reminder</button></div>
     <div class="card"><h2>Backup</h2><p class="muted">Your data is saved in this browser only. Export a backup now and then.</p>
-    <div class="btns"><button class="btn ghost" data-action="export">Export backup</button><button class="btn ghost" data-action="import">Import backup</button></div></div>`;
+    <div class="btns"><button class="btn ghost" data-action="export">Export backup</button><button class="btn ghost" data-action="import">Import backup</button></div>
+    ${badKeys().map(k=>`<p class="muted">Saved data from ${new Date(+k.slice(BAD_PREFIX.length)).toLocaleDateString()} couldn't be read. A copy was kept. <button class="btn ghost sm" data-action="exportBad" data-key="${esc(k)}">Download it</button></p>`).join('')}</div>`;
   return html;
 }
 
+function badKeys(){ try { return Object.keys(localStorage).filter(k => k.startsWith(BAD_PREFIX)).sort(); } catch(e) { return []; } }
+
 function render(){
+  const form = $('#habitForm'), focused = document.activeElement;
   document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('active', b.dataset.view===view));
   $('#main').innerHTML = {today:renderToday, history:renderHistory, stats:renderStats, habits:renderHabits}[view]();
+  // Keep a half-filled form as it was
+  const fresh = $('#habitForm');
+  if (form && fresh && form.dataset.habit === fresh.dataset.habit){ fresh.replaceWith(form); if (form.contains(focused)) focused.focus(); }
+  const heat = $('.heat'); if (heat) heat.scrollLeft = heat.scrollWidth; // show the latest weeks first
 }
 const $ = s => document.querySelector(s);
 
 /* ---------- Events ---------- */
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-action]'); if (!b || b.disabled) return;
+  if (rollDay() && view === 'today' && ['toggle','inc','dec','prevDay','nextDay'].includes(b.dataset.action)){
+    toast("It's a new day. Now showing today, so tap again."); return;
+  }
+  sync();
   const a = b.dataset.action, id = b.dataset.id, h = state.habits.find(x => x.id === id), k = key(viewDate);
+  if (id && !h){ render(); toast('That habit was deleted in another tab.'); return; }
   switch (a){
     case 'nav': view = b.dataset.view; editingId = null; if (view==='today') viewDate = new Date(); break;
     case 'prevDay': viewDate = addDays(viewDate,-1); break;
@@ -353,22 +439,27 @@ document.addEventListener('click', e => {
     }
     case 'delete':
       if (!confirm(`Delete "${h.name}"? Its history will be removed too.`)) return;
-      state.habits = state.habits.filter(x => x !== h);
+      sync();
+      state.habits = state.habits.filter(x => x.id !== id);
       for (const d in state.log){ delete state.log[d][id]; if (!Object.keys(state.log[d]).length) delete state.log[d]; }
       if (editingId === id) editingId = null;
       save(); break;
     case 'notify': Notification.requestPermission().then(render); return;
     case 'testReminder': notify(state.habits[0] || {name:'Test',emoji:'⏰',goal:1}, true); return;
     case 'export': {
-      const blob = new Blob([JSON.stringify(state,null,2)],{type:'application/json'});
-      const url = URL.createObjectURL(blob), link = document.createElement('a');
-      link.href = url; link.download = `habits-backup-${todayKey()}.json`; link.click(); URL.revokeObjectURL(url);
+      download(JSON.stringify(state,null,2), `habits-backup-${todayKey()}.json`);
       return;
     }
+    case 'exportBad': download(localStorage.getItem(b.dataset.key), 'habits-unreadable-copy.txt'); return;
     case 'import': $('#importFile').click(); return;
   }
   render();
 });
+
+function download(text, name){
+  const url = URL.createObjectURL(new Blob([text],{type:'application/json'})), link = document.createElement('a');
+  link.href = url; link.download = name; link.click(); URL.revokeObjectURL(url);
+}
 
 document.addEventListener('submit', e => {
   if (e.target.id !== 'habitForm') return;
@@ -382,8 +473,13 @@ document.addEventListener('submit', e => {
     reminder: f.get('reminder') || '', days,
   };
   if (!data.name) return;
+  sync();
   if (editingId === 'new') state.habits.push({id:uid(), created:todayKey(), ...data});
-  else Object.assign(state.habits.find(h => h.id === editingId), data);
+  else {
+    const h = state.habits.find(h => h.id === editingId);
+    if (!h){ toast('That habit was deleted in another tab.'); editingId = null; render(); return; }
+    updateHabit(h, data);
+  }
   editingId = null; save(); render();
 });
 
@@ -392,10 +488,9 @@ document.addEventListener('change', e => {
   if (e.target.id === 'importFile'){
     const file = e.target.files[0]; if (!file) return;
     file.text().then(t => {
-      const s = JSON.parse(t);
-      if (!s || !Array.isArray(s.habits) || typeof s.log !== 'object') throw new Error();
+      const s = clean(JSON.parse(t)); // throws before anything is replaced
       if (!confirm('Replace all current data with this backup?')) return;
-      state = s; save(); render(); toast('Backup imported ✅');
+      state = s; editingId = null; historyHabit = 'all'; save(); render(); toast('Backup imported ✅');
     }).catch(() => toast('That file is not a valid backup.')).finally(() => { e.target.value = ''; });
   }
 });
@@ -429,13 +524,22 @@ function checkReminders(){
   });
 }
 
-// Roll over to the new day at midnight if the page is left open
+// Move to the new day after midnight. Returns true if the date on screen changed.
 let lastDay = todayKey();
-setInterval(() => {
-  checkReminders();
-  const t = todayKey();
-  if (t !== lastDay){ if (key(viewDate) === lastDay) viewDate = new Date(); lastDay = t; render(); }
-}, 20000);
+function rollDay(){
+  const t = todayKey(); if (t === lastDay) return false;
+  const moved = key(viewDate) === lastDay;
+  if (moved) viewDate = new Date();
+  lastDay = t; sync(); render();
+  return moved;
+}
+function refresh(){ if (!rollDay() && sync()) render(); }
+setInterval(() => { refresh(); checkReminders(); }, 20000);
+// Phones pause pages in the background, so also check on return.
+document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+window.addEventListener('pageshow', refresh);
+window.addEventListener('focus', refresh);
+window.addEventListener('storage', refresh); // changed in another tab
 
 render(); checkReminders();
 </script>

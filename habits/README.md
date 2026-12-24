@@ -7,23 +7,28 @@ A personal daily habit checklist that runs in the browser. It's one file, `index
 | Area | Behavior |
 |---|---|
 | **Today** | Scheduled habits for the selected date. A goal of 1 shows a checkbox; a goal above 1 shows a −/+ counter with a mini progress bar. Day progress bar. ‹ › arrows go to past days (no future days). Lists habits that aren't scheduled that day. |
-| **Scheduling** | Each habit repeats on chosen weekdays (`days`: 0=Sun…6=Sat). A habit only counts from its `created` date onward. |
+| **Scheduling** | Each habit repeats on chosen weekdays (`days`: 0=Sun…6=Sat). A habit only counts from its `created` date onward. Changing the goal or days applies from today; earlier days are still judged by the old settings. |
 | **History** | 20-week heatmap (GitHub-style), for all habits or one habit. Clicking a cell opens that date in Today. Shows perfect-day and tracked-day counts. |
 | **Stats** | Last-7-day average compared with the previous 7 days, a 7-day bar chart, and per habit: this week done/scheduled, 30-day %, current streak and best streak. |
 | **Habits** | Add, edit, delete and reorder. Fields: emoji, name, goal, unit, reminder time, repeat days. |
 | **Reminders** | Checked every 20 seconds. Fires within 5 minutes of the set time if the habit is scheduled and not done, at most once per day per habit (tracked in memory). Uses the Notification API when allowed, plus an in-page toast. |
-| **Backup** | Export and import the full state as JSON. |
-| **Midnight rollover** | If the page stays open past midnight, Today moves to the new day. |
+| **Backup** | Export and import the full state as JSON. A backup is checked in full before it replaces anything. If saved data can't be read, a copy is kept and can be downloaded here. |
+| **Midnight rollover** | If the page stays open past midnight, Today moves to the new day. Also checked when you return to the page and on every tap. |
+| **Several tabs** | Changes made in one tab show up in the others, and are re-read before every save. |
 
 ## Data model (`localStorage["habitTracker.v1"]`)
 ```js
 {
-  habits: [{ id, name, emoji, goal /* int ≥1 */, unit, days /* [0-6] */, reminder /* "HH:MM" | "" */, created /* "YYYY-MM-DD" */ }],
+  habits: [{ id, name, emoji, goal /* int ≥1 */, unit, days /* [0-6] */, reminder /* "HH:MM" | "" */, created /* "YYYY-MM-DD" */,
+             past /* optional, oldest first: [{ until, goal, unit, days }]; until = last date it applied */ }],
   log: { "YYYY-MM-DD": { [habitId]: count } }   // count 0 is deleted, as are empty days
 }
 ```
+- `past` is only there once a goal or days have been changed. Use `rule(h, dateKey)` for the goal, unit and days on a date, not `h.goal` directly.
+- `clean()` checks everything read from storage or a backup. Update it if the format changes.
+- Data that can't be read is copied to `habitTracker.v1.unreadable.<timestamp>`.
 - Dates are **local** `YYYY-MM-DD` strings (`key()`, `parseKey()`). Don't switch to UTC/ISO.
-- A habit is "done" when `count >= goal`. Day % is the average of `min(count/goal, 1)` over scheduled habits.
+- A habit is "done" when `count >= goal` (the goal on that date). Day % is the average of `min(count/goal, 1)` over scheduled habits.
 - A streak counts consecutive *scheduled* days that are done. If today isn't done yet, the streak doesn't break.
 
 ## Code layout (inside `<script>`)
@@ -39,15 +44,17 @@ UI state: `view`, `viewDate`, `editingId`, `historyHabit`. Every change calls `s
 ## Known limitations
 - Reminders only work while the tab is open. There's no background or push notification.
 - Data is per browser. No sync, so nothing on the phone.
-- Changing a habit's days or goal also changes how *past* days are judged; there's no history of past settings.
+- Goal and day changes made before `past` was added can't be recovered, so those days are judged by the settings that were in place when it was added.
 - `bestStreak()` walks every day since `created` on each Stats render. That's fine for now but O(days × habits).
-- No automated tests.
+- Tests cover the date, streak and data-checking logic only, not the screens.
 
 ## Suggested next tasks (pick or confirm with the owner)
-1. **Code review:** bugs, edge cases (DST, midnight, editing days/goal, import validation), accessibility (labels, focus, keyboard, ARIA on the heatmap/checkboxes).
-2. **Tests:** pull the pure logic (`scheduled`, `streak`, `bestStreak`, `dayPct`, `rangeStats`) into testable functions and add a small test file. No framework needed, or plain `node --test`.
-3. **PWA:** add a manifest and service worker so it installs on a phone and works offline. That needs hosting over HTTPS (for example GitHub Pages).
-4. **Nice to have:** a short note per day, a light/dark toggle, editable `created` date or backfilling, "skip/rest day" so a day doesn't break a streak.
+1. **Accessibility:** labels, keeping focus after a tap, ARIA on the heatmap and checkboxes.
+2. **PWA:** add a manifest and service worker so it installs on a phone and works offline. That needs hosting over HTTPS (for example GitHub Pages).
+3. **Nice to have:** a short note per day, a light/dark toggle, editable `created` date or backfilling, "skip/rest day" so a day doesn't break a streak.
+
+## Tests
+Run `node --test habits/logic.test.mjs` from the repo root. It reads the code straight out of `index.html`, so the site stays a single file.
 
 ## Definition of done for any change
 Still opens and works from `index.html` with no console errors. Existing `localStorage` data still loads. Today, History, Stats and Habits all still work. Briefly explain what changed and why.

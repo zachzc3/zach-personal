@@ -46,7 +46,10 @@ soccer: { name: "Soccer", emoji: "⚽", moments: [
     "Va por la banda derecha.|He's going down the right wing.|",
     "Centro al área…|Cross into the box…|",
     "¡Remata de cabeza!|Header!|",
-    "¡Tírale!|Shoot!|" ]},
+    "¡Tírale!|Shoot!|",
+    "¡Qué atajada del portero!|What a save by the keeper!|",
+    "¡Al poste!|Off the post!|",
+    "Tiro de esquina.|Corner kick.|" ]},
   { title: "Goal", emoji: "⚽", lines: [
     "¡Goooool!|Goal!|Hold it as long as you can",
     "¡Qué golazo!|What a great goal!|",
@@ -55,6 +58,7 @@ soccer: { name: "Soccer", emoji: "⚽", moments: [
   { title: "Fouls and cards", emoji: "🟨", lines: [
     "¡Falta!|Foul!|",
     "Tarjeta amarilla para el defensa.|Yellow card for the defender.|",
+    "Fuera de lugar.|Offside.|",
     "¡Penal!|Penalty!|",
     "Lo está revisando el VAR.|VAR is reviewing it.|" ]},
   { title: "Final whistle", emoji: "⏱️", lines: [

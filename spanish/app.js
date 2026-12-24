@@ -220,7 +220,7 @@ const renderGame = () => {
   const sports = Object.entries(G).map(([k, v]) => `<button class="chip ${k === sp ? "on" : ""}" data-sport="${k}">${v.emoji} ${esc(v.name)}</button>`).join("");
   $("#gameOut").innerHTML = `<div class="phead"><div><p class="kicker">Día de partido</p><h2>Game day</h2></div><p class="count">What the Spanish broadcast says, in game order</p></div>
     <div class="chips">${sports}</div>
-    ${sp === "football" ? callGame.banner() : ""}
+    ${callGame.banner(sp)}
     <p class="hint">Keep this open during the game. When a moment happens, tap its lines to hear them, then say them back.</p>
     <ol class="timeline">${g.moments.map(m => `<li class="moment"><div class="mhead"><span class="memo" aria-hidden="true">${m.emoji}</span><h3>${esc(m.title)}</h3></div>
       <div class="glines">${m.lines.map(l => { const [es, en, note] = l.split("|"); const it = { emoji: m.emoji, art: "", es, en, exEs: "", exEn: "", note: note || "", kind: "phrase", pack: "nfl" }; return gline(it); }).join("")}</div></li>`).join("")}</ol>`;
@@ -229,7 +229,7 @@ const renderGame = () => {
 /* Call the Game lives in callgame.js and borrows the speech, saving and review tools from here */
 const callGame = window.CallGame({
   esc, store, norm, lev, reduced, SR, say, toast, addSeen, micOK,
-  bump: (it, ok) => bump(it, ok), line: gline, exit: () => renderGame(), reset: () => { cardList = []; },
+  bump: (it, ok) => bump(it, ok), line: gline, exit: sport => { state.sport = sport; renderGame(); persist(); }, reset: () => { cardList = []; },
   hush: () => { try { rec && rec.abort(); } catch (e) {} if ("speechSynthesis" in window) speechSynthesis.cancel(); }
 });
 

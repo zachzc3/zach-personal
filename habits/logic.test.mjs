@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 const html = readFileSync(new URL('./index.html', import.meta.url), 'utf8');
-const code = html.slice(html.indexOf('/* ---------- Data'), html.indexOf('/* ---------- Views'));
+const code = html.slice(html.indexOf('/* ---------- Data'), html.indexOf('/* ---------- Install'));
 const KEY = 'habitTracker.v1', ALL = [0,1,2,3,4,5,6];
 
 // Load the page's own logic with a fixed clock and a fake localStorage.

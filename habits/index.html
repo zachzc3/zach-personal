@@ -4,6 +4,14 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Daily Habits</title>
+<meta name="theme-color" content="#0f1117">
+<meta name="apple-mobile-web-app-title" content="Habits">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<script>
+// Installing needs a web address, so skip this when the file is opened directly
+if (location.protocol.startsWith('http')) document.head.insertAdjacentHTML('beforeend', '<link rel="manifest" href="manifest.webmanifest">');
+</script>
 <style>
 :root{--bg:#0f1117;--card:#181b24;--card2:#1f2330;--text:#e8eaf0;--muted:#8a90a2;--accent:#5b8cff;--good:#3ecf8e;--bad:#ff6b6b;--border:#2a2f3d}
 *{box-sizing:border-box}
@@ -250,6 +258,18 @@ function daysLabel(days){
 }
 const pctStr = p => p===null ? '—' : Math.round(p*100)+'%';
 
+/* ---------- Install and offline ---------- */
+const installed = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const isApple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+let installEvent = null, worker = null;
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvent = e; if (view === 'habits') render(); });
+window.addEventListener('appinstalled', () => { installEvent = null; toast('Installed ✅'); if (view === 'habits') render(); });
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')){
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+  navigator.serviceWorker.ready.then(reg => { worker = reg; });
+}
+if (installed && navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); // ask the browser not to clear saved habits
+
 /* ---------- Views ---------- */
 function renderToday(){
   const d = viewDate, k = key(d), isToday = k === todayKey();
@@ -387,17 +407,26 @@ function renderHabits(){
     : `<p class="muted">No habits yet.</p>`) + `</div>`;
 
   const perm = !('Notification' in window) ? 'unsupported' : Notification.permission;
-  html += `<div class="card"><h2>Reminders</h2>
-    <p class="muted">Reminders pop up while this page is open in a browser tab.
+  html += installCard() + `<div class="card"><h2>Reminders</h2>
+    <p class="muted">Reminders pop up only while Daily Habits is open.
     ${perm==='granted' ? 'Desktop notifications are <strong>on</strong>.' : perm==='denied' ? 'Desktop notifications are blocked in your browser settings, so you\'ll see in-page alerts instead.' : perm==='unsupported' ? 'This browser doesn\'t support desktop notifications, so you\'ll see in-page alerts.' : ''}</p>
     ${perm==='default' ? `<button class="btn ghost" data-action="notify">Enable desktop notifications</button>` : ''}
     <button class="btn ghost" data-action="testReminder">Test reminder</button></div>
-    <div class="card"><h2>Backup</h2><p class="muted">Your data is saved in this browser only. Export a backup now and then.</p>
+    <div class="card"><h2>Backup</h2><p class="muted">Your data is saved ${installed ? 'in this app' : 'in this browser'} only. Export a backup now and then.</p>
     <div class="btns"><button class="btn ghost" data-action="export">Export backup</button><button class="btn ghost" data-action="import">Import backup</button></div>
     ${badKeys().map(k=>`<p class="muted">Saved data from ${new Date(+k.slice(BAD_PREFIX.length)).toLocaleDateString()} couldn't be read. A copy was kept. <button class="btn ghost sm" data-action="exportBad" data-key="${esc(k)}">Download it</button></p>`).join('')}</div>`;
   return html;
 }
 
+function installCard(){
+  if (installed || !location.protocol.startsWith('http')) return '';
+  const how = installEvent ? 'Add it to this device so it opens like an app and works offline.'
+    : isApple ? 'Tap the Share button in Safari, then <strong>Add to Home Screen</strong>. It then opens like an app and works offline.'
+    : 'On a phone, open this page and choose <strong>Install app</strong> or <strong>Add to Home screen</strong> in the browser menu. It then opens like an app and works offline.';
+  return `<div class="card"><h2>Install</h2><p class="muted">${how}</p>
+    <p class="muted">On a new device, and on iPhone or iPad, the app starts with its own empty data. To bring your habits along, export a backup here and import it in the app.</p>
+    ${installEvent ? `<button class="btn" data-action="install">Install app</button>` : ''}</div>`;
+}
 function badKeys(){ try { return Object.keys(localStorage).filter(k => k.startsWith(BAD_PREFIX)).sort(); } catch(e) { return []; } }
 
 function render(){
@@ -450,6 +479,7 @@ document.addEventListener('click', e => {
       download(JSON.stringify(state,null,2), `habits-backup-${todayKey()}.json`);
       return;
     }
+    case 'install': { const ev = installEvent; installEvent = null; if (ev) ev.prompt(); break; }
     case 'exportBad': download(localStorage.getItem(b.dataset.key), 'habits-unreadable-copy.txt'); return;
     case 'import': $('#importFile').click(); return;
   }
@@ -457,8 +487,14 @@ document.addEventListener('click', e => {
 });
 
 function download(text, name){
-  const url = URL.createObjectURL(new Blob([text],{type:'application/json'})), link = document.createElement('a');
-  link.href = url; link.download = name; link.click(); URL.revokeObjectURL(url);
+  const file = new File([text], name, {type:'application/json'});
+  // Installed iPhone apps can't always download, so offer the share sheet (it has Save to Files)
+  if (installed && isApple && navigator.canShare && navigator.canShare({files:[file]})){
+    navigator.share({files:[file]}).catch(e => { if (e.name !== 'AbortError') toast("Couldn't export the backup. Try again."); });
+    return;
+  }
+  const url = URL.createObjectURL(file), link = document.createElement('a');
+  link.href = url; link.download = name; link.click(); setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
 
 document.addEventListener('submit', e => {
@@ -506,7 +542,9 @@ function notify(h, test){
   const body = h.goal > 1 ? `${getCount(h,k)}/${h.goal} ${h.unit} so far today.` : `Don't forget to do it today!`;
   const title = `${h.emoji||'⏰'} ${h.name}`;
   if ('Notification' in window && Notification.permission === 'granted'){
-    try { new Notification(title, {body}); } catch(err) {}
+    // Android only allows notifications through the service worker
+    if (worker) worker.showNotification(title, {body, icon:'icon-192.png', tag:h.id}).catch(() => {});
+    else try { new Notification(title, {body}); } catch(err) {}
   }
   toast(`<strong>${esc(title)}</strong><br><span class="muted">${esc(test ? 'Test reminder: ' + body : body)}</span>`);
 }

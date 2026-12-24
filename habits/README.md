@@ -1,7 +1,7 @@
 # Daily Habits
 
 ## What it is
-A personal daily habit checklist that runs in the browser. It's one file, `index.html` (HTML + CSS + vanilla JS). There's no build step, no dependencies and no backend. To run it, open the file in a browser. Data lives in `localStorage`.
+A personal daily habit checklist that runs in the browser. The whole app is one file, `index.html` (HTML + CSS + vanilla JS). A few small files beside it make it installable. There's no build step, no dependencies and no backend. To run it, open the file in a browser. Data lives in `localStorage`.
 
 ## Features (working today)
 | Area | Behavior |
@@ -15,6 +15,13 @@ A personal daily habit checklist that runs in the browser. It's one file, `index
 | **Backup** | Export and import the full state as JSON. A backup is checked in full before it replaces anything. If saved data can't be read, a copy is kept and can be downloaded here. |
 | **Midnight rollover** | If the page stays open past midnight, Today moves to the new day. Also checked when you return to the page and on every tap. |
 | **Several tabs** | Changes made in one tab show up in the others, and are re-read before every save. |
+| **Install and offline** | Installs to a phone or computer from the browser and opens offline. The Habits tab explains how. Online, it always loads the newest version. |
+
+## Install files
+- `manifest.webmanifest` and `icon-*.png`: the app's name, colours and icons.
+- `sw.js`: the service worker. It covers only `habits/`. It loads `index.html` from the network first and uses the saved copy when offline or after 4 seconds. Change the number in `CACHE` when an icon or the manifest changes.
+- Cache names start with `habits-`, because every site here shares cache storage.
+- `index.html` skips all of this when opened as a file.
 
 ## Data model (`localStorage["habitTracker.v1"]`)
 ```js
@@ -36,22 +43,21 @@ A personal daily habit checklist that runs in the browser. It's one file, `index
 UI state: `view`, `viewDate`, `editingId`, `historyHabit`. Every change calls `save()` and then re-renders everything with `render()`.
 
 ## Constraints (please keep)
-- Stays a **single file with no dependencies** that works when opened via `file://`.
+- The app stays in a **single file with no dependencies** that works when opened via `file://`.
 - Don't break existing saved data. If the schema changes, bump the key or migrate inside `load()`.
 - Escape all user text with `esc()` before it goes into HTML.
 - Dark theme uses the CSS variables in `:root`. Keep the UI simple and work on mobile widths.
 
 ## Known limitations
-- Reminders only work while the tab is open. There's no background or push notification.
-- Data is per browser. No sync, so nothing on the phone.
+- Reminders only work while the page or app is open. There's no background or push notification.
+- Data is per browser. No sync. Move it with a backup file. An app installed on an iPhone or iPad also keeps its own data, separate from Safari.
 - Goal and day changes made before `past` was added can't be recovered, so those days are judged by the settings that were in place when it was added.
 - `bestStreak()` walks every day since `created` on each Stats render. That's fine for now but O(days × habits).
 - Tests cover the date, streak and data-checking logic only, not the screens.
 
 ## Suggested next tasks (pick or confirm with the owner)
 1. **Accessibility:** labels, keeping focus after a tap, ARIA on the heatmap and checkboxes.
-2. **PWA:** add a manifest and service worker so it installs on a phone and works offline. That needs hosting over HTTPS (for example GitHub Pages).
-3. **Nice to have:** a short note per day, a light/dark toggle, editable `created` date or backfilling, "skip/rest day" so a day doesn't break a streak.
+2. **Nice to have:** a short note per day, a light/dark toggle, editable `created` date or backfilling, "skip/rest day" so a day doesn't break a streak.
 
 ## Tests
 Run `node --test habits/logic.test.mjs` from the repo root. It reads the code straight out of `index.html`, so the site stays a single file.

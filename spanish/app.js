@@ -210,18 +210,27 @@ const renderLearn = () => {
 };
 
 /* ---------- game day ---------- */
+const gline = it => { const i = reg(it);
+  return `<div class="gline" data-i="${i}"><button class="gsay" data-act="say"><span class="ges">${esc(it.es)}</span><span class="en">${esc(it.en)}</span>${it.note ? `<span class="gnote">${esc(it.note)}</span>` : ""}</button>
+        <div class="gacts"><button data-act="slow">Slow</button><button data-act="mic" class="mic">Say it</button><button data-act="save" class="${isSaved(it) ? "on" : ""}">${isSaved(it) ? "Saved" : "Save"}</button></div><p class="said" aria-live="polite"></p></div>`; };
 const renderGame = () => {
-  cardList = [];
+  cardList = []; callGame.leave();
   const G = window.GAMEDAY, sp = G[state.sport] ? state.sport : "football", g = G[sp];
   const sports = Object.entries(G).map(([k, v]) => `<button class="chip ${k === sp ? "on" : ""}" data-sport="${k}">${v.emoji} ${esc(v.name)}</button>`).join("");
   $("#gameOut").innerHTML = `<div class="phead"><div><p class="kicker">Día de partido</p><h2>Game day</h2></div><p class="count">What the Spanish broadcast says, in game order</p></div>
     <div class="chips">${sports}</div>
+    ${sp === "football" ? callGame.banner() : ""}
     <p class="hint">Keep this open during the game. When a moment happens, tap its lines to hear them, then say them back.</p>
     <ol class="timeline">${g.moments.map(m => `<li class="moment"><div class="mhead"><span class="memo" aria-hidden="true">${m.emoji}</span><h3>${esc(m.title)}</h3></div>
-      <div class="glines">${m.lines.map(l => { const [es, en, note] = l.split("|"); const it = { emoji: m.emoji, art: "", es, en, exEs: "", exEn: "", note: note || "", kind: "phrase", pack: "nfl" }; const i = reg(it);
-        return `<div class="gline" data-i="${i}"><button class="gsay" data-act="say"><span class="ges">${esc(es)}</span><span class="en">${esc(en)}</span>${note ? `<span class="gnote">${esc(note)}</span>` : ""}</button>
-        <div class="gacts"><button data-act="slow">Slow</button><button data-act="mic" class="mic">Say it</button><button data-act="save" class="${isSaved(it) ? "on" : ""}">${isSaved(it) ? "Saved" : "Save"}</button></div><p class="said" aria-live="polite"></p></div>`; }).join("")}</div></li>`).join("")}</ol>`;
+      <div class="glines">${m.lines.map(l => { const [es, en, note] = l.split("|"); const it = { emoji: m.emoji, art: "", es, en, exEs: "", exEn: "", note: note || "", kind: "phrase", pack: "nfl" }; return gline(it); }).join("")}</div></li>`).join("")}</ol>`;
 };
+
+/* Call the Game lives in callgame.js and borrows the speech, saving and review tools from here */
+const callGame = window.CallGame({
+  esc, store, norm, lev, reduced, SR, say, toast, addSeen, micOK,
+  bump: (it, ok) => bump(it, ok), line: gline, exit: () => renderGame(), reset: () => { cardList = []; },
+  hush: () => { try { rec && rec.abort(); } catch (e) {} if ("speechSynthesis" in window) speechSynthesis.cancel(); }
+});
 
 /* ---------- verbs ---------- */
 const P = ["yo", "tu", "el", "nos", "ellos"];
@@ -387,6 +396,7 @@ const bump = (it, ok) => { const k = keyOf(it); boxes[k] = ok ? Math.min(4, (box
 const tabs = ["learn", "game", "verbs", "practice", "saved", "res"];
 const show = t => {
   state.tab = t;
+  if (t !== "game") callGame.leave();
   tabs.forEach(x => { $("#v-" + x).hidden = x !== t; const b = $(`[data-tab="${x}"]`); b.classList.toggle("on", x === t); b.setAttribute("aria-selected", x === t); });
   ({ learn: renderLearn, game: renderGame, verbs: renderVerbs, practice: renderPracticeSetup, saved: renderSaved, res: renderRes })[t]();
   persist();

@@ -237,6 +237,28 @@ body.nomic .mic{display:none}
 .vf.irr{text-decoration:underline;text-decoration-color:#e0a800;text-decoration-thickness:3px;text-underline-offset:4px}
 .irrkey{text-decoration:underline;text-decoration-color:#e0a800;text-decoration-thickness:3px;text-underline-offset:3px}
 .vex{border-left-color:var(--v)!important;margin-top:10px}
+/* call the game */
+.callcta{background:linear-gradient(135deg,#0f2f66,#16458f);color:#fff;border-radius:18px;padding:18px;margin:4px 0 16px;display:flex;gap:14px;justify-content:space-between;align-items:center;flex-wrap:wrap}
+.callcta h3{font-size:32px;font-weight:800}.callcta p{margin:4px 0 0;color:#dbe7fb;max-width:52ch}.callcta .kicker{margin:0;color:var(--gold)}
+.call{max-width:720px;margin:0 auto}.call>h3{font-size:24px;margin:20px 0 10px}
+.crank p{margin:0}.crank b{font:800 26px "Barlow Condensed"}.crank span{color:var(--mute)}
+.cbar,.cclock{height:12px;border-radius:8px;background:var(--line);overflow:hidden;margin:8px 0}.cbar span,.cclock span{display:block;height:100%;background:var(--accent)}
+.cclock span{width:100%}
+.clevels{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.clevels button{border:2px solid var(--line);background:var(--bg);border-radius:14px;padding:10px 6px;display:flex;flex-direction:column;align-items:center;text-align:center;font-size:14px;line-height:1.3}
+.clevels b{font:800 22px "Barlow Condensed"}.clevels .on{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,var(--bg))}
+.ccheck{display:flex;gap:10px;align-items:center;font-weight:600;min-height:44px;margin-top:10px}.ccheck input{width:22px;height:22px;accent-color:var(--accent);flex:none}
+.cdrives{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:10px}.cdrives .mode{min-height:0;padding:16px}
+.cboard{display:flex;justify-content:space-between;gap:8px;background:#111a14;color:#dfeae2;border-radius:14px 14px 0 0;padding:8px 12px;font-size:14px}.cboard b{color:var(--gold);font:700 18px "Barlow Condensed"}
+.cstage{border-radius:0 0 14px 14px;overflow:hidden}.cfield{display:block;width:100%}
+.cfield .cg{fill:#1e7b45}.cfield .ce{fill:#135a31}.cfield line{stroke:rgba(255,255,255,.45);stroke-width:1.5}.cfield text{fill:rgba(255,255,255,.75);font:700 12px "Barlow Condensed";text-anchor:middle}
+.cball{transition:transform 1.2s cubic-bezier(.3,.1,.3,1)}.cball ellipse{fill:#8a4a1f;stroke:#fff;stroke-width:1.5}.cball path{stroke:#fff;stroke-width:1.2}
+.csit{margin:12px 0 0;text-align:center;color:var(--accent);font-weight:700}.csee{margin:2px 0 12px;text-align:center;font-size:19px;font-weight:600;line-height:1.35}
+.ctarget,.cres{background:var(--card);border-radius:16px;padding:14px;text-align:center}.ctarget p,.cres p{margin:2px 0}
+.cen{color:var(--mute);font-weight:600}.ces{font:800 32px/1.1 "Barlow Condensed";color:var(--accent)}
+.clive{text-align:center;font:800 26px "Barlow Condensed";margin:6px 0 0}.call.live .clive{color:var(--accent)}.cheard{text-align:center;color:var(--mute);min-height:24px;margin:0}
+.cres{border:3px solid var(--line)}.cres h3{font-size:36px;font-weight:800}.cres.t2{border-color:var(--ok)}.cres.t2 h3{color:var(--ok)}.cres.t1{border-color:var(--v)}.cres.t1 h3{color:var(--v)}.cres.t0 h3{color:var(--bad)}
+.cpts{font:800 26px "Barlow Condensed"}.ctap{min-height:44px;padding:0 10px}
 /* daily */
 .daily{background:linear-gradient(135deg,#8d0e4e,#c8106a);color:#fff;border-radius:20px;padding:20px;margin-bottom:24px}
 .dtop{display:flex;justify-content:space-between;gap:16px;align-items:flex-start;flex-wrap:wrap}
@@ -299,6 +321,7 @@ footer{color:var(--mute);font-size:13px;padding:20px 0 40px;border-top:1px solid
 <script src="gameday.js"></script>
 <script src="verbs.js"></script>
 <script src="resources.js"></script>
+<script src="callgame.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

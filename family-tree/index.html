@@ -2900,6 +2900,13 @@ button {
 .tree-line-label i{width:9px;height:9px;border-radius:50%}
 .tree-line-label b{font-weight:400;color:var(--ink-muted);font-variant-numeric:tabular-nums}
 @media(max-width:740px){.tree-line-label::after{content:"";position:absolute;inset:-9px 0}}
+/* People glide between views */
+.glide-layer{position:absolute;inset:0;width:100%;height:100%;z-index:15;pointer-events:none;transition:opacity .22s}
+.glide-layer.landed{opacity:0}
+.view.arrive{animation:viewArrive .45s ease-out}
+@keyframes viewArrive{from{opacity:0}}
+.people-layer,.tree-edges{transition:opacity .25s}
+body[data-gliding] :is(.person-node,.tree-edges,.people-layer),body[data-gliding] .life-chart :is(.life,.dot,.join){opacity:0!important}
 </style>
 </head>
 <body>
@@ -3941,13 +3948,6 @@ function resetMap(){
 function startMap(){
  const map=atlasMap=L.map('mapViewport',{zoomControl:false,preferCanvas:true,minZoom:0,maxZoom:17,zoomSnap:.1,zoomDelta:.75,worldCopyJump:false,maxBounds:[[-85,-190],[85,190]]});
  map.attributionControl.setPrefix(false).addAttribution('Natural Earth · Leaflet');
- const styles={land:{color:'#fcfaf4',fillOpacity:1,stroke:false},water:{color:'#e3ecec',fillOpacity:1,stroke:false},
- border:{color:'#cfd0c5',weight:.8,dashArray:'3 2'},river:{color:'#dbe7e8',weight:1}};
- // The offline atlas contains vector coastlines, lakes, rivers and borders.
- for(const key of ['land','water','border','river']){
-   const draw=key==='land'||key==='water'?L.polygon:L.polyline;
-   draw(earth[key],{...styles[key],interactive:false,smoothFactor:.55}).addTo(map);
- }
  map.createPane('streets').style.zIndex=410;
  const pane=map.createPane('people');pane.style.zIndex=450;pane.style.pointerEvents='none';pane.classList.add('leaflet-zoom-hide');
  mapLayer=document.createElementNS('http://www.w3.org/2000/svg','svg');mapLayer.setAttribute('class','people-layer');mapLayer.setAttribute('aria-hidden','true');pane.append(mapLayer);
@@ -3968,6 +3968,16 @@ function startMap(){
   showMapTip(hit,e.containerPoint);
  });
  map.on('mouseout movestart',()=>showMapTip(null));
+}
+// The world is added once the map knows where it is, so it is only drawn once.
+function drawWorld(){
+ const styles={land:{color:'#fcfaf4',fillOpacity:1,stroke:false},water:{color:'#e3ecec',fillOpacity:1,stroke:false},
+ border:{color:'#cfd0c5',weight:.8,dashArray:'3 2'},river:{color:'#dbe7e8',weight:1}};
+ // The offline atlas contains vector coastlines, lakes, rivers and borders.
+ for(const key of ['land','water','border','river']){
+   const draw=key==='land'||key==='water'?L.polygon:L.polyline;
+   draw(earth[key],{...styles[key],interactive:false,smoothFactor:.55}).addTo(atlasMap);
+ }
 }
 const placeOpen=c=>c.items.some(it=>shownOnMap(it));
 function shownOnMap(it){
@@ -4097,6 +4107,7 @@ function showPlaces(){
  renderMapPanels();
  const shownGroup=activeGroup()?.id||null;
  if(first||shownGroup!==mapGroup){mapGroup=shownGroup;resetMap()}
+ if(first)drawWorld();
  drawPeople();
  if(location.protocol==='file:'){
    $('#streets').parentElement.innerHTML='<small>Offline map</small>';
@@ -4401,10 +4412,11 @@ function activeGroup(){
 function inGroup(p){const g=activeGroup();return !g||g.ids.has(p.id)}
 function groupPeople(tree){const g=activeGroup();return g?tree.people.filter(p=>g.ids.has(p.id)):tree.people}
 function chooseGroup(id){
+ const from=marksNow();
  state.group=id?{tree:getTree().id,id}:null;
  lifeLine=lifePick=null;state.placeYear=null;stopYears();
  $('#personDrawer').hidden=true;renderPlaceCard(null);state.treeScope='full';
- switchView(state.activeView);paintGroups();
+ switchView(state.activeView,from);paintGroups();
 }
 function paintGroups(){
  const g=activeGroup(),btn=$('#groupsBtn');
@@ -4523,6 +4535,90 @@ function nearestInTree(e){
  const layout=treeLayout(getVisiblePeople(getTree()));
  for(const [id,q] of layout.positions){const k=Math.hypot(x+(q.x+102)*scale-(e.clientX-r.left),y+(q.y+36)*scale-(e.clientY-r.top));if(k<d){d=k;best=id}}
  return best;
+}
+</script>
+  <script>
+// ---------------- GLIDING BETWEEN VIEWS ----------------
+// Every person keeps one mark while the view changes: a dot in Tree and Places,
+// a line in Lifelines. The real marks stay hidden until the drawn ones land.
+let glide=null;
+const calmMotion=()=>matchMedia('(prefers-reduced-motion:reduce)').matches;
+const canGlide=view=>view==='tree'||view==='places'||(view==='timeline'&&state.timelineMode==='lifelines');
+function personMarks(view){
+ const marks=new Map();
+ if(!canGlide(view))return marks;
+ const stage=$('#mainStage').getBoundingClientRect();
+ if(view==='tree'){
+  const people=getVisiblePeople(getTree()),layout=treeLayout(people),{x,y,scale}=state.treeTransform,cards=treeLevel(scale)==='cards',colors=new Map();
+  for(const l of familyLines(getTree().people))for(const id of l.ids)colors.set(id,l.color);
+  const r=cards?18*scale:(parseFloat($('#treeCanvas').style.getPropertyValue('--dot'))||8)/2;
+  for(const [id,q] of layout.positions){const cx=x+(q.x+(cards?32:102))*scale;marks.set(id,{a:cx,b:cx,y:y+(q.y+36)*scale,r,c:colors.get(id),o:1})}
+ }else if(view==='places'){
+  if(!atlasMap)return marks;
+  for(const m of mapPeople){
+   if(!personOnMap(m)||m.x==null)continue;
+   const q=atlasMap.layerPointToContainerPoint([m.x,m.y]);
+   marks.set(m.p.id,{a:q.x,b:q.x,y:q.y,r:+m.dot?.getAttribute('r')||4,c:m.line.color,o:1});
+  }
+ }else{
+  const svg=$('#lifelines .life-chart svg');if(!svg)return marks;
+  const box=svg.getBoundingClientRect(),dx=box.left-stage.left,dy=box.top-stage.top;
+  svg.querySelectorAll('.life,.dot').forEach(n=>{
+   const g=k=>+n.getAttribute(k),line=n.tagName==='line';
+   marks.set(n.dataset.p,{a:dx+(line?g('x1'):g('cx')),b:dx+(line?g('x2'):g('cx')),y:dy+(line?g('y1'):g('cy')),r:line?g('stroke-width')/2:g('r'),c:n.getAttribute(line?'stroke':'fill'),o:n.classList.contains('dim')?.1:1});
+  });
+ }
+ return marks;
+}
+// Mid-flight positions let a second switch carry on from where people are.
+function marksNow(){return glide?.now?.size?new Map(glide.now):personMarks(state.activeView)}
+function endGlide(){
+ if(!glide)return;
+ const g=glide;glide=null;cancelAnimationFrame(g.frame);clearTimeout(g.timer);
+ delete document.body.dataset.gliding;
+ g.canvas.classList.add('landed');setTimeout(()=>g.canvas.remove(),240);
+}
+function dropGlide(){
+ if(!glide)return;
+ cancelAnimationFrame(glide.frame);clearTimeout(glide.timer);glide.canvas.remove();glide=null;delete document.body.dataset.gliding;
+}
+function startGlide(from,view){
+ dropGlide();
+ if(!from?.size||!canGlide(view)||calmMotion()||document.hidden)return;
+ const stage=$('#mainStage'),canvas=document.createElement('canvas'),w=stage.clientWidth,h=stage.clientHeight,dpr=Math.min(2,devicePixelRatio||1);
+ canvas.className='glide-layer';canvas.width=w*dpr;canvas.height=h*dpr;canvas.setAttribute('aria-hidden','true');stage.append(canvas);
+ const g=canvas.getContext('2d');g.scale(dpr,dpr);g.lineCap='round';
+ const mine=glide={canvas,now:from,frame:0,timer:setTimeout(endGlide,2600)};
+ document.body.dataset.gliding=view;
+ const draw=marks=>{
+  g.clearRect(0,0,w,h);
+  for(const m of marks.values()){
+   if(m.o<=.01||m.y<-40||m.y>h+40||Math.max(m.a,m.b)<-40||Math.min(m.a,m.b)>w+40)continue;
+   g.globalAlpha=m.o;g.strokeStyle=m.c;g.lineWidth=m.r*2;g.beginPath();g.moveTo(m.a,m.y);g.lineTo(m.b+.01,m.y);g.stroke();
+  }
+ };
+ draw(from);
+ const ease=t=>t<.5?4*t*t*t:1-(2-2*t)**3/2,FLY=720,SPREAD=160;
+ // Wait a frame: opening a profile can still move the target view.
+ mine.frame=requestAnimationFrame(()=>{
+  if(glide!==mine)return;
+  const to=personMarks(view),order=getTree().people.filter(p=>from.has(p.id)||to.has(p.id)).sort((a,b)=>(a.birthYear||9999)-(b.birthYear||9999));
+  if(!to.size)return endGlide();
+  const trips=order.map((p,i)=>({id:p.id,a:from.get(p.id),b:to.get(p.id),wait:i/order.length*SPREAD}));
+  let start=null;
+  const tick=time=>{
+   if(glide!==mine)return;
+   start??=time;const t=time-start,now=new Map();
+   for(const {id,a,b,wait} of trips){
+    const k=ease(Math.max(0,Math.min(1,(t-wait)/FLY)));
+    if(a&&b)now.set(id,{a:a.a+(b.a-a.a)*k,b:a.b+(b.b-a.b)*k,y:a.y+(b.y-a.y)*k,r:a.r+(b.r-a.r)*k,o:a.o+(b.o-a.o)*k,c:b.c||a.c});
+    else now.set(id,a?{...a,o:a.o*(1-Math.min(1,k*2))}:{...b,o:b.o*Math.max(0,k*2-1)});
+   }
+   mine.now=now;draw(now);
+   if(t>=FLY+SPREAD)endGlide();else mine.frame=requestAnimationFrame(tick);
+  };
+  mine.frame=requestAnimationFrame(tick);
+ });
 }
 </script>
   <script>
@@ -4789,7 +4885,12 @@ function tidyTree(t){
 }
 
 // ---------------- VIEW SWITCHING ----------------
-function switchView(viewName) {
+function switchView(viewName, regrouped) {
+  const changed = viewName !== state.activeView || regrouped;
+  const from = changed && !calmMotion() && canGlide(viewName) ? (regrouped || marksNow()) : null;
+  if (changed) dropGlide();
+  if (from?.size) {document.body.dataset.gliding = viewName; lifeSwept = true;}
+  const arriving = viewName !== state.activeView;
   state.activeView = viewName;
   document.body.dataset.view = viewName;
   if (viewName !== "places") stopYears();
@@ -4823,6 +4924,13 @@ function switchView(viewName) {
   if (viewName === "places") {renderPlaceCard(null);renderPlacesView();}
   if (viewName === "summary") renderSummaryView();
   if (viewName === "research") renderResearch();
+  if (arriving) document.querySelectorAll(".view.arrive").forEach((v) => v.classList.remove("arrive"));
+  if (arriving && !calmMotion()) {
+    const v = $(`#view-${viewName}`);
+    v.classList.add("arrive");
+    v.onanimationend = (e) => {if (e.target === v) v.classList.remove("arrive")};
+  }
+  if (changed) startGlide(from, viewName);
 }
 
 function renderTopCenterSlot() {
@@ -6041,8 +6149,10 @@ async function init() {
     }
   });
 
+  for (const type of ["pointerdown", "wheel"]) $("#mainStage").addEventListener(type, endGlide, {capture: true, passive: true});
   let lastWidth = innerWidth;
   window.addEventListener("resize", () => {
+    dropGlide();
     if (state.activeView === "tree" && innerWidth !== lastWidth) {renderTreeView(); $("#personDrawer").hidden ? fitTree() : centerFocus();}
     else if (innerWidth !== lastWidth) state.treeFitted = undefined;
     lastWidth = innerWidth;

@@ -209,10 +209,45 @@ window.MacroCoach = (() => {
   };
   const STAGES = [[/awake/i, 1], [/deep/i, 2], [/rem$/i, 3], [/core/i, 4], [/asleep/i, 5]];
 
+  // What each kind of workout is called here. Lifting and "Other" aren't cardio.
+  const CARDIO = [[/walk/, "Walk"], [/run/, "Run"], [/hik/, "Hike"], [/cycling|biking/, "Ride"], [/stair|stepmill/, "Stairs"], [/elliptical/, "Elliptical"], [/rowing/, "Row"],
+    [/swim/, "Swim"], [/dance/, "Dance"], [/tabletennis/, "Table tennis"], [/tennis/, "Tennis"], [/pickleball/, "Pickleball"], [/basketball/, "Basketball"], [/soccer/, "Soccer"], [/volleyball/, "Volleyball"],
+    [/interval|hiit/, "HIIT"], [/jumprope/, "Jump rope"], [/mixedcardio/, "Cardio"]];
+  const cardioKind = type => { const t = String(type).toLowerCase().replace(/^hkworkoutactivitytype/, "").replace(/[^a-z]/g, ""); return CARDIO.find(([re]) => re.test(t))?.[1]; };
+
+  // Apps copy workouts to each other, so when two sources cover the same time only one counts: Garmin, then a watch, then Strava.
+  // Garmin also files lifting under HIIT, so its HIIT is dropped when a lifting app covers it and otherwise left for the person to decide.
+  function pickCardio(list) {
+    const rank = w => w.src === "Connect" ? 0 : w.src === "Strava" ? 2 : 1;
+    const same = (a, b) => Math.min(a.to, b.to) - Math.max(a.from, b.from) > 0.5 * Math.min(a.to - a.from, b.to - b.from);
+    const lifting = list.filter(w => /strength/i.test(w.type)), kept = [], days = {};
+    for (const w of list.filter(w => cardioKind(w.type) && w.to > w.from).sort((a, b) => rank(a) - rank(b) || a.from - b.from)) {
+      const kind = cardioKind(w.type), min = Math.round(w.min);
+      if (min < 1 || min > 1440 || (kind === "HIIT" && lifting.some(l => same(l, w))) || kept.some(k => k.src !== w.src && same(k, w))) continue;
+      kept.push(w);
+      const at = new Date(w.from * 60000).toISOString(), one = { at: at.slice(11, 16), kind, min };
+      if (w.km > 0.05 && w.km < 500) one.km = Math.round(w.km * 100) / 100;
+      if (kind === "HIIT" && w.src === "Connect") one.unsure = true;
+      (days[at.slice(0, 10)] ??= []).push(one);
+    }
+    for (const list of Object.values(days)) list.sort((a, b) => a.at.localeCompare(b.at));
+    return days;
+  }
+
   async function readAppleXml(stream, onProgress) {
-    const first = { kg: {}, fat: {}, bmi: {}, waist: {} }, sums = { steps: {}, active: {}, resting: {} }, rhr = {}, pressure = {}, sleep = [];
+    const first = { kg: {}, fat: {}, bmi: {}, waist: {} }, sums = { steps: {}, active: {}, resting: {} }, rhr = {}, pressure = {}, sleep = {}, workouts = [];
     const minuteOf = t => Math.floor(Date.parse(t.slice(0, 10) + "T" + t.slice(11, 16) + "Z") / 60000); // the clock time where it was recorded
+    const toKm = (n, unit) => n * ({ km: 1, mi: 1.609344, m: 0.001, yd: 0.0009144, ft: 0.0003048 }[unit] || 0);
+    const keepWorkout = tag => {
+      const a = {};
+      for (const [, k, v] of tag.matchAll(/ (\w+)="([^"]*)"/g)) a[k] = v;
+      if (tag.startsWith("<WorkoutS")) { if (/Distance/.test(a.type) && workouts.length) workouts.at(-1).km ||= toKm(Number(a.sum), a.unit); return; }
+      if (!/^\d{4}-\d\d-\d\d \d\d:\d\d/.test(a.startDate || "") || !a.endDate) return;
+      const from = minuteOf(a.startDate), to = minuteOf(a.endDate), min = Number(a.duration) * ({ s: 1 / 60, hr: 60 }[a.durationUnit] || 1);
+      workouts.push({ type: a.workoutActivityType || "", src: a.sourceName || "", from, to, min: min > 0 ? min : to - from, km: toKm(Number(a.totalDistance) || 0, a.totalDistanceUnit) });
+    };
     const keep = tag => {
+      if (tag.startsWith("<W")) return keepWorkout(tag);
       const type = APPLE[/ type="([^"]*)"/.exec(tag)?.[1]];
       if (!type) return;
       const a = {};
@@ -221,7 +256,7 @@ window.MacroCoach = (() => {
       if (!/^\d{4}-\d\d-\d\d \d\d:\d\d/.test(at)) return;
       if (type === "sleep") {
         const kind = STAGES.find(([re]) => re.test(a.value || ""))?.[1], from = minuteOf(at), to = minuteOf(a.endDate || "");
-        if (kind && to > from && to - from < 960) sleep.push([from, to, kind]);
+        if (kind && to > from && to - from < 960) (sleep[a.sourceName || ""] ??= []).push([from, to, kind]);
         return;
       }
       if (!(n > 0)) return;
@@ -238,6 +273,7 @@ window.MacroCoach = (() => {
       }
     };
 
+    const TAG = /<(?:Record|Workout|WorkoutStatistics) /g;
     const reader = stream.pipeThrough(new TextDecoderStream()).getReader();
     let rest = "", exported = "", seen = false, chars = 0, told = 0;
     for (;;) {
@@ -249,8 +285,9 @@ window.MacroCoach = (() => {
       if (!seen && chars > 2e6) break;
       let p = 0;
       for (;;) {
-        const start = rest.indexOf("<Record ", p);
-        if (start < 0) { p = Math.max(p, rest.length - 12); break; }
+        TAG.lastIndex = p;
+        const start = TAG.exec(rest)?.index ?? -1;
+        if (start < 0) { p = Math.max(p, rest.length - 20); break; }
         const end = rest.indexOf(">", start);
         if (end < 0) { p = start; break; }
         keep(rest.slice(start, end));
@@ -275,9 +312,10 @@ window.MacroCoach = (() => {
       else got.skipped++;
     }
     const dayOf = key => (got.activity[key] ??= { steps: null, kcal: null, active: null, rhr: null });
-    // A phone and a watch both count the same walk, so use one of them: Garmin, or else the one that counted most
+    // A phone and a watch both count the same walk, so use one of them: Garmin, unless it counted far less than
+    // another device (not worn all day), or else the one that counted most
     for (const [day, by] of Object.entries(sums.steps)) {
-      const n = inside(Math.round(by.Connect ?? Math.max(...Object.values(by))), 1, 200000);
+      const most = Math.max(...Object.values(by)), n = inside(Math.round(by.Connect >= most * 0.7 ? by.Connect : most), 1, 200000);
       if (n) dayOf(day).steps = n;
     }
     for (const [day, [, n]] of Object.entries(rhr)) if (inside(n, 25, 150)) dayOf(day).rhr = Math.round(n);
@@ -285,8 +323,19 @@ window.MacroCoach = (() => {
       const rest = by.Connect, moved = sums.active[day]?.Connect;
       if (rest >= 800 && moved > 0 && rest + moved >= 1000 && rest + moved <= 12000) Object.assign(dayOf(day), { kcal: Math.round(moved) + Math.round(rest), active: Math.round(moved), phone: true });
     }
-    delete got.activity[exported]; // the day of the export is only part of a day
-    for (const n of nights(sleep)) dayOf(shift(n.end.slice(0, 10), -1)).sleep = n;
+    if (exported) {
+      delete got.activity[exported]; // the day of the export is only part of a day
+      for (const set of [got.body, got.activity, got.tape]) for (const k of Object.keys(set)) if (k > exported) delete set[k];
+      got.bp = got.bp.filter(r => r.date <= exported);
+    }
+    for (const [day, list] of Object.entries(pickCardio(workouts))) if (!exported || day <= exported) dayOf(day).cardio = list;
+    // Two sleep apps can cover the same night, so each night comes from one of them: Garmin, or else the longest
+    const byNight = {};
+    for (const [src, pieces] of Object.entries(sleep)) for (const n of nights(pieces)) {
+      const day = n.end.slice(0, 10), old = byNight[day];
+      if (!old || src === "Connect" || (old.src !== "Connect" && n.asleep > old.n.asleep)) byNight[day] = { src, n };
+    }
+    for (const { n } of Object.values(byNight)) if (!exported || n.end.slice(0, 10) <= exported) dayOf(shift(n.end.slice(0, 10), -1)).sleep = n;
     return got;
   }
 
@@ -575,5 +624,5 @@ window.MacroCoach = (() => {
     return bars;
   }
 
-  return { LB, CM_PER_IN, PARTS, validCm, validBp, countOf, mergeBp, tapeTrend, bpCategory, bpSummary, shift, daysBetween, parseHealthCsv, parseLink, parseGarminDays, readFile, analyze, weightSeries, stepSeries };
+  return { LB, CM_PER_IN, PARTS, validCm, validBp, countOf, mergeBp, tapeTrend, bpCategory, bpSummary, shift, daysBetween, parseHealthCsv, parseLink, parseGarminDays, readFile, pickCardio, analyze, weightSeries, stepSeries };
 })();

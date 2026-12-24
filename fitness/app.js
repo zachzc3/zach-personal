@@ -79,6 +79,63 @@
   });
   $("hours").addEventListener("pointerleave", e => { if (e.pointerType === "mouse") pick(null); });
 
+  // ==================== CARDIO ====================
+  // Kept on its day as activity[day].cardio: [{ at, kind, min, km, typed, unsure, gone }]. "gone" stays, so the Shortcut doesn't bring it back.
+  let shownCardio = 6;
+  const cardioOf = a => Array.isArray(a?.cardio) ? a.cardio.filter(c => c && !c.gone && c.min > 0) : [];
+  const counted = a => cardioOf(a).filter(c => c.kind !== "Walk" && !c.unsure).reduce((n, c) => n + c.min, 0);
+  const mins = m => m < 60 ? `${Math.round(m)}m` : span(m);
+
+  function changeCardio(day, change) {
+    let coach;
+    try { coach = JSON.parse(localStorage.getItem(BODY)) || { app: "coach" }; } catch { return "Your saved body data can't be read, so nothing was changed."; }
+    const old = coach.activity?.[day], list = change(Array.isArray(old?.cardio) ? old.cardio.map(c => ({ ...c })) : []);
+    coach.activity = { ...coach.activity, [day]: { steps: null, kcal: null, active: null, rhr: null, ...old, cardio: list } };
+    try { localStorage.setItem(BODY, JSON.stringify(coach)); } catch { return "This browser is out of storage space, so nothing was saved."; }
+    FitSync.changed();
+    render();
+    return "";
+  }
+
+  function drawCardio(acts, metric, today) {
+    const all = Object.keys(acts).filter(k => k <= today).sort().reverse().flatMap(day => cardioOf(acts[day]).map(c => ({ ...c, day, at: c.at || "" })).reverse())
+      .map((c, i) => ({ ...c, i })), week = [0, 1, 2, 3, 4, 5, 6].map(i => H.shift(today, -i));
+    const total = week.reduce((n, k) => n + counted(acts[k]), 0), walks = all.filter(c => c.kind === "Walk" && week.includes(c.day));
+    $("cardio-sum").innerHTML = !all.length ? "Nothing yet. Add a session below." : `<strong>${mins(total)}</strong> in the last 7 days${walks.length ? `, plus ${walks.length} walk${walks.length === 1 ? "" : "s"} (${mins(walks.reduce((n, c) => n + c.min, 0))}) that your steps already cover` : ""}. The <a href="https://www.cdc.gov/physical-activity-basics/guidelines/adults.html">CDC suggests</a> 150 minutes of moderate or 75 of hard activity a week.`;
+    $("cardio-list").innerHTML = all.slice(0, shownCardio).map(c => {
+      const name = c.unsure ? "HIIT or lifting" : c.kind, when = `${short(c.day)}${c.day.slice(0, 4) === today.slice(0, 4) ? "" : `, ${c.day.slice(0, 4)}`}${/^\d\d:\d\d$/.test(c.at) ? ` at ${clock(...c.at.split(":").map(Number))}` : ""}`;
+      const dist = c.km > 0 ? `, ${one(metric ? c.km : c.km / 1.609344)} ${metric ? "km" : "mi"}` : "";
+      return `<li><span><strong>${esc(name)}</strong> ${mins(c.min)}${dist}<small>${esc(when)}${c.unsure ? ". Not counted yet" : ""}</small></span>${c.unsure ? `<button type="button" class="link" data-count="${c.i}">Count it</button>` : ""}<button type="button" class="link" data-remove="${c.i}" aria-label="Remove ${esc(name)}, ${esc(when)}">Remove</button></li>`;
+    }).join("");
+    $("cardio-more").hidden = all.length <= shownCardio;
+    $("cardio-more").onclick = () => { shownCardio += 20; render(); };
+    $("cardio-list").onclick = e => {
+      const b = e.target.closest("button"), c = all[b?.dataset.count ?? b?.dataset.remove];
+      if (!c) return;
+      const hit = x => (x.at || "") === c.at && x.kind === c.kind && x.min === c.min && !x.gone;
+      const say = changeCardio(c.day, list => { const at = list.findIndex(hit); if (at >= 0) { if (b.dataset.count) delete list[at].unsure; else if (list[at].typed) list.splice(at, 1); else list[at].gone = true; } return list; });
+      $("cardio-note").textContent = say || (b.dataset.count ? "Counted as cardio." : "Removed.");
+    };
+    $("c-dist-label").textContent = `${metric ? "Km" : "Miles"} (optional)`;
+    $("c-day").max = today;
+    if (!$("c-day").value) $("c-day").value = today;
+  }
+  $("cardio-add").addEventListener("submit", e => {
+    e.preventDefault();
+    const metric = (read(FOOD) || {}).profile?.unitSystem === "metric", today = dayKey(new Date()), say = t => { $("cardio-note").textContent = t; };
+    const min = Number($("c-min").value), dist = $("c-dist").value.trim(), far = Number(dist.replace(",", ".")), day = $("c-day").value || today;
+    if (!(min >= 1 && min <= 1440)) return say("Type how many minutes it took. Nothing was saved.");
+    if (dist && !(far > 0 && far <= 300)) return say("That distance doesn't look right. Nothing was saved.");
+    if (!/^\d{4}-\d\d-\d\d$/.test(day) || day > today) return say("Pick today or an earlier day. Nothing was saved.");
+    const item = { at: null, kind: $("c-kind").value, min: Math.round(min), typed: true };
+    if (dist) item.km = Math.round((metric ? far : far * 1.609344) * 100) / 100;
+    const problem = changeCardio(day, list => [...list, item]);
+    if (problem) return say(problem);
+    $("c-min").value = $("c-dist").value = "";
+    $("c-day").value = today;
+    say("Added.");
+  });
+
   // ==================== WEEKLY CHECK-IN ====================
   let weeksBack = 0;
   const FULL_LOG = 800, SLEEP_MIN = 420; // Coach's rule for a fully logged day, and the CDC's 7 hours for adults
@@ -110,6 +167,8 @@
     const gap = m => Math.round(m) < 60 ? `${Math.round(m)}m` : span(m);
     $("check").innerHTML = rows.filter(r => r.a.length || r.b.length).map(r => `<tr><th scope="row">${r.label}</th>${cell(r.now, r.a.length, r)}${cell(r.then, r.b.length, r)}${r.a.length > 2 && r.b.length > 2 ? `<td>${change(r.now - r.then, r.fmt === span ? gap : r.fmt)}</td>` : `<td class="none">—</td>`}</tr>`).join("") +
       (Object.keys(trained).length ? `<tr><th scope="row">Workout days</th>${w.map((n, i) => `<td>${n}${sets[i] ? `<small>${sets[i]} sets</small>` : ""}</td>`).join("")}<td>${change(w[0] - w[1], whole)}</td></tr>` : "");
+    const moved = [now, then].map(l => l.reduce((n, k) => n + counted(acts[k]), 0));
+    if (Object.values(acts).some(a => cardioOf(a).length)) $("check").innerHTML += `<tr><th scope="row">Cardio total</th>${moved.map(m => `<td>${mins(m)}</td>`).join("")}<td>${change(moved[0] - moved[1], mins)}</td></tr>`;
     $("check-week").textContent = `${short(now[0])} to ${short(end)}`;
     $("check-prev").disabled = weeksBack >= lastWeek;
     $("check-next").disabled = !weeksBack;
@@ -121,7 +180,7 @@
     const nudge = sl.a.length > 2 && sl.now < SLEEP_MIN ? `sleep. You averaged ${span(sl.now)} over ${sl.a.length} nights, and the <a href="https://www.cdc.gov/sleep/about/index.html">CDC suggests</a> at least 7 hours for adults.`
       : ca.a.length < 4 ? `logging food. ${ca.a.length ? `${ca.a.length} of 7 days were` : "No days were"} fully logged, so the food averages don't say much yet.`
       : goal > 0 && pr.now < goal * 0.9 ? `protein. You averaged ${grams(pr.now)} against your ${grams(goal)} target.`
-      : Object.keys(trained).length && !w[0] ? "a workout. None were logged this week."
+      : Object.keys(trained).length && !w[0] && !moved[0] ? "a workout. None were logged this week."
       : st.a.length > 2 && st.b.length > 2 && st.now < st.then * 0.85 ? `steps. You averaged ${whole(st.now)} a day, down from ${whole(st.then)}.` : "";
     $("check-focus").innerHTML = weeksBack ? "" : nudge ? `<strong>One thing to work on:</strong> ${nudge}` : "Nothing stands out this week. Keep doing what you're doing.";
   }
@@ -188,6 +247,7 @@
 
     const trained = {};
     for (const x of sessions) { const k = dayKey(new Date(x.date)); trained[k] = (trained[k] || 0) + (x.exercises || []).reduce((n, e) => n + (e.sets || []).filter(y => y.done).length, 0); }
+    drawCardio(coach.activity || {}, metric, today);
     drawCheck({ food, coach, trained, allWeights, metric, today });
     const cell = v => v ? `<td>${v}</td>` : `<td class="none">—</td>`;
     $("week").innerHTML = [0, 1, 2, 3, 4, 5, 6].map(i => {

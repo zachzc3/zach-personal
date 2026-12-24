@@ -85,6 +85,31 @@ language sql stable set search_path = '' as $$
 $$;
 revoke all on function public.fit_total(jsonb, text) from public, anon, authenticated, service_role;
 
+-- What each kind of workout is called in the app. Lifting gives 'lift', and anything that isn't cardio gives nothing.
+create or replace function public.fit_kind(t text) returns text
+language sql immutable set search_path = '' as $$
+  select k from (select regexp_replace(lower(t), '[^a-z]', '', 'g') as x) q, lateral (select case
+    when x ~ 'strength' then 'lift' when x ~ 'walk' then 'Walk' when x ~ 'run' then 'Run' when x ~ 'hik' then 'Hike' when x ~ 'cycling|biking' then 'Ride'
+    when x ~ 'stair|stepmill' then 'Stairs' when x ~ 'elliptical' then 'Elliptical' when x ~ 'rowing' then 'Row' when x ~ 'swim' then 'Swim' when x ~ 'dance' then 'Dance'
+    when x ~ 'tabletennis' then 'Table tennis' when x ~ 'tennis' then 'Tennis' when x ~ 'pickleball' then 'Pickleball' when x ~ 'basketball' then 'Basketball'
+    when x ~ 'soccer' then 'Soccer' when x ~ 'volleyball' then 'Volleyball' when x ~ 'interval|hiit' then 'HIIT' when x ~ 'jumprope' then 'Jump rope' when x ~ 'mixedcardio' then 'Cardio' end as k) r
+$$;
+revoke all on function public.fit_kind(text) from public, anon, authenticated, service_role;
+
+-- Lines up each workout's type, start, end, app and distance. The app and distance are used only if every workout has one.
+create or replace function public.fit_workouts(sent jsonb, other_day date) returns table (i bigint, kind text, type text, a timestamp, b timestamp, src text, km numeric)
+language sql stable set search_path = '' as $$
+  with n as (select count(*) as n from public.fit_lines(sent, 'cardio'))
+  select t.i, public.fit_kind(t.v), t.v, case when x.v ~ '\d:\d\d' then public.fit_when(x.v, other_day) end, case when y.v ~ '\d:\d\d' then public.fit_when(y.v, other_day) end,
+    case when (select count(*) from public.fit_lines(sent, 'cardiosource')) = n.n then s.v end,
+    case when (select count(*) from public.fit_lines(sent, 'cardiodistance')) = n.n then round(
+      replace(substring(d.v from '^(\d[\d,]{0,8}(?:\.\d+)?)\s*(?:mi|km|m|yd|ft)$'), ',', '')::numeric
+      * case substring(d.v from '[a-z]+$') when 'km' then 1 when 'mi' then 1.609344 when 'm' then 0.001 when 'yd' then 0.0009144 when 'ft' then 0.0003048 end, 2) end
+  from public.fit_lines(sent, 'cardio') t full join public.fit_lines(sent, 'cardiostart') x on x.i = t.i full join public.fit_lines(sent, 'cardioend') y on y.i = coalesce(t.i, x.i) cross join n
+    left join public.fit_lines(sent, 'cardiosource') s on s.i = t.i left join public.fit_lines(sent, 'cardiodistance') d on d.i = t.i
+$$;
+revoke all on function public.fit_workouts(jsonb, date) from public, anon, authenticated, service_role;
+
 -- What arrived in some fields, shortened, so a wrong box in the Shortcut is easy to spot
 create or replace function public.fit_sent(sent jsonb, names text[]) returns text
 language sql stable set search_path = '' as $$
@@ -93,12 +118,15 @@ language sql stable set search_path = '' as $$
 $$;
 revoke all on function public.fit_sent(jsonb, text[]) from public, anon, authenticated, service_role;
 
--- Receives { key, date, steps, weight, weighed, times, counts, sys, dia, bptimes, fat, rhr, active, resting, sleep, sleepstart, sleepend }.
+-- Receives { key, date, steps, weight, weighed, times, counts, sys, dia, bptimes, fat, rhr, active, resting, sleep, sleepstart, sleepend,
+-- cardio, cardiostart, cardioend, cardiosource, cardiodistance }.
 -- Only key and date are required.
 -- weighed: when you weighed in. times and counts: one line for each piece of yesterday's steps.
 -- sys, dia and bptimes: one line for each blood pressure reading (top number, bottom number, when).
 -- fat: today's body fat percentage. rhr, active and resting: yesterday's resting heart rate and calories burned (one line per piece).
 -- sleep, sleepstart and sleepend: one line for each piece of sleep in the last 2 days (its stage, start and end).
+-- cardio, cardiostart and cardioend: one line for each workout in the last 31 days (its type, start and end).
+-- cardiosource and cardiodistance are optional: the app it came from and how far.
 -- Steps are yesterday's total; weight is today's, in pounds unless it says kg.
 -- It always answers with a sentence, because the Shortcut shows it on the phone.
 create or replace function public.fit_send(jsonb) returns text
@@ -106,6 +134,7 @@ language plpgsql security definer set search_path = '' as $$
 declare
   owner_id uuid; day date; raw text; part text[]; num numeric; quarters jsonb; pieces int; matched int; total numeric; seen timestamp; kg numeric; last_kg numeric;
   readings int; fine int; latest record; extra jsonb := '{}'; burned numeric; moved numeric; night record;
+  w record; list jsonb; added int := 0;
   item text; old jsonb; fresh jsonb; done text[] := '{}'; bad text[] := '{}';
 begin
   select k.user_id into owner_id from public.fit_key k
@@ -262,6 +291,41 @@ begin
     insert into public.fit_items as f (user_id, id, value) values (owner_id, item, fresh)
       on conflict (user_id, id) do update set value = excluded.value, deleted = false
       where f.deleted or f.value is distinct from excluded.value;
+  end if;
+
+  if concat($1->>'cardio', $1->>'cardiostart', $1->>'cardioend') ~ '\S' then
+    select count(*), count(*) filter (where c.type is not null and c.a <= c.b and c.b - c.a < interval '24 hours' and c.b::date <= day + 1) into readings, fine from public.fit_workouts($1, day) c;
+    if readings <> fine or readings > 500 then
+      bad := bad || ('Cardio was left out: the types, starts and ends didn''t line up.' || public.fit_sent($1, array['cardio', 'cardiostart', 'cardioend']))::text;
+    else
+      -- Apps copy workouts to each other, so Garmin is read first and another app's workout over the same time is skipped.
+      -- Garmin files lifting under HIIT, so its HIIT is dropped if a lifting app covers it, and otherwise waits for the person to count it.
+      for w in
+        select c.*, c.a::date as on_day, to_char(c.a, 'HH24:MI') as at, round(extract(epoch from c.b - c.a) / 60)::int as mins
+        from public.fit_workouts($1, day) c
+        where c.kind <> 'lift' and c.b - c.a >= interval '1 minute' and c.a::date between day - 31 and day and not (c.kind = 'HIIT' and exists (
+          select 1 from public.fit_workouts($1, day) l where l.kind = 'lift' and least(l.b, c.b) - greatest(l.a, c.a) > 0.5 * least(l.b - l.a, c.b - c.a)))
+        order by case c.src when 'Connect' then 0 when 'Strava' then 2 else 1 end, c.a
+      loop
+        item := 'body/activity/' || w.on_day; old := null;
+        select value into old from public.fit_items where user_id = owner_id and id = item and not deleted;
+        list := case when jsonb_typeof(old->'cardio') = 'array' then old->'cardio' else '[]' end;
+        -- Already there, removed in the app, or typed by hand that day
+        if exists (select 1 from jsonb_array_elements(list) h where case
+          when h->>'at' ~ '^\d\d:\d\d$' then (w.kind = h->>'kind' and h->>'at' = w.at) or
+            least(w.b, w.on_day + (h->>'at')::time + (h->>'min')::numeric * interval '1 minute') - greatest(w.a, w.on_day + (h->>'at')::time)
+              > 0.5 * least(w.b - w.a, (h->>'min')::numeric * interval '1 minute')
+          else w.kind = h->>'kind' end) then continue; end if;
+        select jsonb_agg(x order by x->>'at' nulls last) into list from jsonb_array_elements(list || jsonb_build_array(jsonb_strip_nulls(jsonb_build_object('at', w.at, 'kind', w.kind, 'min', w.mins,
+          'km', case when w.km > 0.05 and w.km < 500 then w.km end, 'unsure', case when w.kind = 'HIIT' and coalesce(w.src, 'Connect') = 'Connect' then true end)))) x;
+        insert into public.fit_items as f (user_id, id, value) values (owner_id, item, '{"steps":null,"kcal":null,"active":null,"rhr":null}'::jsonb || coalesce(old, '{}') || jsonb_build_object('cardio', list))
+          on conflict (user_id, id) do update set value = excluded.value, deleted = false;
+        added := added + 1;
+      end loop;
+      done := done || case added when 0 then 'cardio up to date' when 1 then '1 new cardio session or walk' else added || ' new cardio sessions or walks' end::text;
+    end if;
+  elsif $1 ?| array['cardio', 'cardiostart', 'cardioend'] then
+    bad := bad || 'No workouts arrived: the Find Workout box in the Shortcut found nothing.'::text;
   end if;
 
   if concat($1->>'sys', $1->>'dia') ~ '\S' then

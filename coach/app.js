@@ -511,6 +511,8 @@
         const walked = stepDays.filter(k => got.activity[k].steps != null), slept = stepDays.filter(k => got.activity[k].sleep);
         if (walked.length) bits.push(`steps for ${span(walked)}`);
         if (slept.length) bits.push(`sleep for ${span(slept)}`);
+        const moved = stepDays.filter(k => got.activity[k].cardio);
+        if (moved.length) bits.push(`cardio and walks for ${span(moved)}`);
         if (got.fill && stepDays.some(k => got.activity[k].rhr != null)) bits.push("resting heart rate");
         if (got.fill && stepDays.some(k => got.activity[k].kcal != null)) bits.push("calories burned");
         if (tapeDays.length) bits.push(`measurements for ${span(tapeDays)}`);

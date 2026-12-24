@@ -58,6 +58,24 @@
       <p class="more"><a href="../coach/">Charts, scale and Garmin files</a> <a href="/SETLOG/Workout_Tracker.html#body">Workout and body progress</a> <a href="../habits/">Daily Habits</a></p>
     </section>
 
+    <section class="cardio" aria-labelledby="cardio-title">
+      <h2 id="cardio-title">Cardio</h2>
+      <p id="cardio-sum"></p>
+      <ul id="cardio-list"></ul>
+      <button type="button" class="link" id="cardio-more" hidden>Show more</button>
+      <form id="cardio-add" autocomplete="off">
+        <h3>Add cardio</h3>
+        <div class="fields">
+          <label>Type<select id="c-kind"><option>Run</option><option>Walk</option><option>Ride</option><option>Stairs</option><option>Elliptical</option><option>HIIT</option><option>Hike</option><option>Row</option><option>Swim</option><option>Tennis</option><option>Pickleball</option><option>Basketball</option><option>Dance</option><option>Cardio</option></select></label>
+          <label>Minutes<input id="c-min" inputmode="numeric" /></label>
+          <label><span id="c-dist-label">Miles (optional)</span><input id="c-dist" inputmode="decimal" /></label>
+          <label>Day<input id="c-day" type="date" /></label>
+        </div>
+        <button class="btn">Add cardio</button>
+        <p id="cardio-note" role="status"></p>
+      </form>
+    </section>
+
     <section class="check" id="check-section" aria-labelledby="check-title" hidden>
       <h2 id="check-title">Weekly check-in</h2>
       <div class="days"><button type="button" id="check-prev" aria-label="Earlier week">‹</button><strong id="check-week"></strong><button type="button" id="check-next" aria-label="Later week">›</button></div>

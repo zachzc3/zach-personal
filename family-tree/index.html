@@ -2904,6 +2904,10 @@ button {
 /* The private edition runs this same app on unlocked data */
 [data-edition=private] a[href="private.html"]{display:none!important}
 .life.open{stroke-dasharray:5 4;stroke-linecap:butt}
+/* Names sit on the page colour so links pass behind them */
+.tree-canvas[data-level=names] .node-name{line-height:1.18;overflow:visible;text-overflow:clip}
+.tree-canvas[data-level=names] .node-name span{background:color-mix(in srgb,var(--bg) 88%,transparent);box-decoration-break:clone;-webkit-box-decoration-break:clone;padding:0 calc(var(--k)*2px)}
+.tree-canvas[data-level=cards] .node-name{line-height:1.12}
 /* Starburst */
 .star-ring{fill:none;stroke:var(--ink);opacity:.13;stroke-width:calc(var(--k)*1px)}
 .dot-edges .tree-edge{vector-effect:none;stroke-width:calc(var(--k)*1.1px)}
@@ -4764,6 +4768,14 @@ function grandparentSides(members,near,first){
  for(const p of queue)for(const b of near([...p.children,...p.spouses,...p.parents]))if(!side.has(b)){side.set(b,side.get(p));queue.push(b)}
  return {root,sides:[root,...heads].map(h=>({head:h,members:members.filter(p=>side.get(p)===h)})).filter(x=>x.members.length)};
 }
+// A grandparent's own family name: their father's, since records often give
+// women their married name.
+function birthSurname(p,near){
+ const father=near(p.parents).find(a=>a.sex==='M');if(p.sex!=='F')return surname(p);
+ if(father)return surname(father);
+ const words=p.name.replace(/\(.*?\)/g,' ').trim().split(/\s+/),married=near(p.spouses).some(m=>surname(m).toLowerCase()===surname(p).toLowerCase());
+ return married&&words.length>2?words[words.length-2]:surname(p);
+}
 function familyLines(people){
  const byId=new Map(people.map(p=>[p.id,p])),near=ids=>(ids||[]).map(i=>byId.get(i)).filter(Boolean);
  const seen=new Set(),lines=[];
@@ -4790,7 +4802,7 @@ function familyLines(people){
   if(split){
    for(const {head,members:some} of split.sides){
     const own=new Set(some);
-    lines.push({id:head===split.root?p.id:'side:'+head.id,block:p.id,root:split.root.id,name:head===split.root?'Closest family':surname(head),count:some.length,ids:some.map(a=>a.id),rows:rows.filter(a=>own.has(a)&&(a.birthYear||a.deathYear))});
+    lines.push({id:head===split.root?p.id:'side:'+head.id,block:p.id,root:split.root.id,name:head===split.root?'Closest family':birthSurname(head,near),count:some.length,ids:some.map(a=>a.id),rows:rows.filter(a=>own.has(a)&&(a.birthYear||a.deathYear))});
    }
    continue;
   }
@@ -5260,6 +5272,66 @@ function getLineageSet(personId) {
   return set;
 }
 
+// ---------------- NAMES IN THE TREE ----------------
+// Fit each name to the space around it: in full on up to two lines, then with
+// middle names as initials, then first and last name.
+const nameWidths=new Map(),nameInk=document.createElement('canvas').getContext('2d');
+function textWidth(text,font){
+ const key=font+text;let w=nameWidths.get(key);
+ if(w==null){nameInk.font=font;w=nameInk.measureText(text).width;nameWidths.set(key,w)}
+ return w;
+}
+function shorterNames(name){
+ const plain=name.replace(/\(.*?\)|["“].*?["”]/g,' ').replace(/,.*$/,'').replace(/\s+x*\*+\s*$/,'').replace(/\s+/g,' ').trim()||name,w=plain.split(' ');
+ let at=w.length-1;
+ if(at>1&&/^(jr|sr|i{2,3}|iv)\.?$/i.test(w[at]))at--;
+ const dit=w.findIndex(x=>/^dit$/i.test(x));if(dit>1)at=dit-1;
+ while(at>1&&/^(de|del|la|le|van|von|der|st\.?)$/i.test(w[at-1]))at--;
+ const last=w.slice(at).join(' '),mid=w.slice(1,at);
+ const main=dit>1?w[dit-1]:last,out=[name,plain];
+ if(mid.length&&mid.length<3)out.push([w[0],...mid.map(x=>x.length>2?x[0].toUpperCase()+'.':x),last].join(' '));
+ if(at)out.push(w[0]+' '+last,w[0]+' '+main,w[0][0]+'. '+main);
+ return [...new Set(out)];
+}
+function wrapName(text,width,lines,font){
+ if(textWidth(text,font)<=width)return [text];
+ if(lines<2)return null;
+ // Of the breaks that fit, take the most even one.
+ const w=text.split(' ');let best=null,least=Infinity;
+ for(let i=1;i<w.length;i++){
+  const two=[w.slice(0,i).join(' '),w.slice(i).join(' ')],most=Math.max(...two.map(t=>textWidth(t,font)));
+  if(most<=width&&most<least){least=most;best=two}
+ }
+ return best;
+}
+function fitName(name,width,lines,font){
+ const options=shorterNames(name);
+ for(const o of options){const fit=wrapName(o,width,lines,font);if(fit)return fit}
+ let t=options.at(-1);while(t.length>4&&textWidth(t+'…',font)>width)t=t.slice(0,-1);
+ return [t+'…'];
+}
+let namesKey='';
+function paintNames(){
+ const canvas=$('#treeCanvas'),level=canvas.dataset.level;if(level==='dots')return;
+ const scale=level==='cards'?1:Math.exp(Math.floor(Math.log(state.treeTransform.scale)/.04)*.04),key=level+scale;
+ if(key===namesKey)return;namesKey=key;
+ const nodes=[...document.querySelectorAll('#treeNodes .person-node')];
+ if(level==='cards'){
+  const probe=nodes[0]?.querySelector('.node-name');if(!probe)return;
+  const css=getComputedStyle(probe),font=`${css.fontWeight} ${css.fontSize} ${css.fontFamily}`,CARD_NAME=probe.clientWidth-1;
+  for(const n of nodes)setName(n,fitName(n.title,CARD_NAME,2,font));
+  return;
+ }
+ const font='500 11px '+getComputedStyle(document.body).getPropertyValue('--font-sans'),LINE=13,dot=Math.max(5.6,Math.min(12,47*scale));
+ const at=nodes.map(n=>[parseFloat(n.style.left)*scale,parseFloat(n.style.top)*scale]);
+ nodes.forEach((n,i)=>{
+  const [x,y]=at[i];let lines=2,width=170;
+  for(const [a,b] of at)if(b>y+1&&Math.abs(a-x)<60&&b-y<dot+2*LINE+3)lines=1;
+  for(const [a,b] of at){const dx=Math.abs(a-x);if(dx>24&&Math.abs(b-y)<dot+lines*LINE)width=Math.min(width,dx-7)}
+  setName(n,fitName(n.title,width,lines,font));
+ });
+}
+function setName(node,lines){node.querySelector('.node-name').innerHTML=`<span>${lines.map(esc).join('<br>')}</span>`}
 function applyTreeTransform() {
   const canvas = $("#treeCanvas");
   const { x, y, scale } = state.treeTransform;
@@ -5267,6 +5339,7 @@ function applyTreeTransform() {
   canvas.style.setProperty("--k", 1 / scale);
   canvas.style.setProperty("--dot", Math.max(5.6, Math.min(12, 94 * scale * .5)).toFixed(2));
   canvas.dataset.level = treeLevel(scale);
+  paintNames();
 }
 
 function zoomTree(delta,event) {
@@ -5385,7 +5458,7 @@ function renderTreeView() {
     const sexCls = p.sex === "F" ? "f" : p.sex === "M" ? "m" : "";
     return `
       <div class="person-node ${star?.centre === p.id ? "centre" : ""} ${isSel ? "selected" : ""} ${isAnc ? "ancestor" : ""} ${isDim ? "dimmed" : ""}"
-           tabindex="0" role="button" aria-label="${esc(p.name)}" data-person-id="${esc(p.id)}"
+           tabindex="0" role="button" aria-label="${esc(p.name)}" title="${esc(p.name)}" data-person-id="${esc(p.id)}"
            style="left:${pos.x}px; top:${pos.y}px; --c:${colors.get(p.id)}">
         <div class="node-avatar ${sexCls}">${esc(initials(p))}</div>
         <div class="node-body">
@@ -5408,6 +5481,7 @@ function renderTreeView() {
     });
   });
 
+  namesKey = '';
   applyTreeTransform();
   
 }

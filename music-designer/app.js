@@ -13,13 +13,17 @@ function settings() {
   return {
     mode: $('mode').value, mood: $('mood').value / 100, tempo: +$('tempo').value, energy: $('energy').value / 100, texture: $('texture').value / 100,
     seed: $('seed').value.trim() || 'chill',
-    trivia: { on: $('tvOn').checked, first: +$('tvFirst').value, question: +$('tvQ').value, answer: +$('tvA').value, qChime: $('tvQc').checked, aChime: $('tvAc').checked, duck: $('tvDuck').value / 100, chimeVol: $('tvVol').value / 100, sync: $('tvSync').checked, count: +$('tvCount').value, countStyle: $('tvStyle').value, reveal: $('tvReveal').checked, read: +$('tvRead').value, readDuck: $('tvReadDuck').value / 100 }
+    trivia: { on: $('tvOn').checked, first: +$('tvFirst').value, question: +$('tvQ').value, answer: +$('tvA').value, qChime: $('tvQc').checked, aChime: $('tvAc').checked, duck: $('tvDuck').value / 100, chimeVol: $('tvVol').value / 100, sync: $('tvSync').checked, count: +$('tvCount').value, countStyle: $('tvStyle').value, reveal: $('tvReveal').checked, read: +$('tvRead').value, readDuck: $('tvReadDuck').value / 100,
+      ep: $('epOn').checked, rounds: +$('epRounds').value, perRound: +$('epPer').value, brk: +$('epBreak').value, finalQ: +$('epFinal').value, outro: +$('epOutro').value }
   };
 }
-function lengthMin() { const v = $('len').value; return v === 'custom' ? Math.max(1, Math.min(60, Math.round(+$('customLen').value || 1))) : +v; }
-// Round settings travel as one part, e.g. r8-20-5-1-1-45-70-1-5-0-1-7-35 (decimal points become _ because parts split on dots).
+const MAX_MIN = 60;
+function episodeOf(s) { return s.trivia.on && s.trivia.ep ? ME.episode(ME.normalize(s)) : null; }
+function lengthMin() { const ep = episodeOf(settings()); if (ep) return Math.min(MAX_MIN, ep.total / 60); const v = $('len').value; return v === 'custom' ? Math.max(1, Math.min(60, Math.round(+$('customLen').value || 1))) : +v; }
+// Round settings travel as one part, e.g. r8-20-5-1-1-45-70-1-5-0-1-7-35-1-3-10-15-40-20 (decimal points become _ because parts split on dots).
 const COUNT_STYLES = ['both', 'notes', 'ticks'];
-const roundsOf = v => 'r' + [v.first, v.question, v.answer, +v.qChime, +v.aChime, Math.round(v.duck * 100), Math.round(v.chimeVol * 100), +v.sync, v.count, COUNT_STYLES.indexOf(v.countStyle), +v.reveal, v.read, Math.round(v.readDuck * 100)].join('-').replace(/\./g, '_');
+const roundsOf = v => 'r' + [v.first, v.question, v.answer, +v.qChime, +v.aChime, Math.round(v.duck * 100), Math.round(v.chimeVol * 100), +v.sync, v.count, COUNT_STYLES.indexOf(v.countStyle), +v.reveal, v.read, Math.round(v.readDuck * 100), +v.ep, v.rounds, v.perRound, v.brk, v.finalQ, v.outro].join('-').replace(/\./g, '_');
+const lengthName = min => Number.isInteger(min) ? `${min} minute${min > 1 ? 's' : ''}` : fmt(Math.round(min * 60));
 const recipeOf = s => [s.mode, 'm' + Math.round(s.mood * 100), 't' + s.tempo, 'e' + Math.round(s.energy * 100), 'x' + Math.round(s.texture * 100), ...(s.trivia.on ? [roundsOf(s.trivia)] : []), s.seed].join('.');
 function applyRecipe(txt) {
   const p = txt.trim().split('.'); if (p.length < 6 || !ME.MODES[p[0]]) return false;
@@ -28,13 +32,14 @@ function applyRecipe(txt) {
   if (Object.values(vals).some(isNaN)) return false;
   setMode(p[0], false);
   for (const k of SLIDERS) $(k).value = vals[k];
-  const rounds = p.length > 6 && /^r[\d_]+(-[\d_]+){7}(-(0|3|5|10)-[012]-[01](-[\d_]+-\d+)?)?$/.test(p[5]) ? p[5].slice(1).split('-').map(x => +x.replace('_', '.')) : null;
+  const rounds = p.length > 6 && /^r[\d_]+(-[\d_]+){7}(-(0|3|5|10)-[012]-[01](-[\d_]+-\d+(-[01](-[\d_]+){5})?)?)?$/.test(p[5]) ? p[5].slice(1).split('-').map(x => +x.replace('_', '.')) : null;
   $('tvOn').checked = !!rounds;
   if (rounds) {
     if (rounds.length < 11) rounds.push(0, 0, 0); // codes from before the countdown existed
     if (rounds.length < 13) rounds.push(0, 35); // and from before the voiceover dip
+    if (rounds.length < 19) rounds.push(0, 3, 10, 15, 40, 20); // and from before episodes
     rounds[9] = COUNT_STYLES[rounds[9]];
-    ['tvFirst', 'tvQ', 'tvA', 'tvQc', 'tvAc', 'tvDuck', 'tvVol', 'tvSync', 'tvCount', 'tvStyle', 'tvReveal', 'tvRead', 'tvReadDuck'].forEach((id, k) => { const e = $(id); if (e.type === 'checkbox') e.checked = !!rounds[k]; else e.value = rounds[k]; });
+    ['tvFirst', 'tvQ', 'tvA', 'tvQc', 'tvAc', 'tvDuck', 'tvVol', 'tvSync', 'tvCount', 'tvStyle', 'tvReveal', 'tvRead', 'tvReadDuck', 'epOn', 'epRounds', 'epPer', 'epBreak', 'epFinal', 'epOutro'].forEach((id, k) => { const e = $(id); if (e.type === 'checkbox') e.checked = !!rounds[k]; else e.value = rounds[k]; });
   }
   $('seed').value = p.slice(rounds ? 6 : 5).join('.');
   return true;
@@ -64,14 +69,19 @@ function labels() {
     : nt.read < s.trivia.read ? `Shortened to ${+nt.read.toFixed(1)} seconds so the music can come back before the answer.`
     : nt.count && nt.read > nt.question - nt.count ? 'Your reading runs into the countdown. Shorten one of them for a cleaner build.'
     : 'The music dips as each question appears, then comes back when you finish reading.';
+  const ep = episodeOf(s);
   const fit = s.trivia.on && s.trivia.sync ? ME.fitRounds(ME.normalize(s).tempo, ME.normalize(s).trivia) : null;
-  $('syncOut').textContent = fit ? `${fit.rounds > 1 ? `Every ${fit.rounds} rounds are` : 'Each round is'} ${fit.bars} bar${fit.bars > 1 ? 's' : ''} at ${+fit.bpm.toFixed(1)} bpm (you chose ${s.tempo}). ` + (fit.rounds === 1 ? 'Every question lands on a downbeat.' : 'Every question lands on a beat.') + ' New sections start only with a question.' : 'Off: the music runs on its own, separate from your questions.';
-  $('customLen').closest('div').classList.toggle('off', $('len').value !== 'custom');
+  $('syncOut').textContent = fit ? `${fit.rounds > 1 ? `Every ${fit.rounds} questions fill` : 'Each question fills'} ${fit.bars} bar${fit.bars > 1 ? 's' : ''} at ${+fit.bpm.toFixed(1)} bpm (you chose ${s.tempo}). ` + (fit.rounds === 1 ? 'Every question lands on a downbeat.' : 'Every question lands on a beat.') + (ep ? ' New sections start only with a question or a new part of the episode.' : ' New sections start only with a question.') : 'Off: the music runs on its own, separate from your questions.';
+  $('epBox').hidden = !s.trivia.ep;
+  $('customLen').closest('div').classList.toggle('off', !!ep || $('len').value !== 'custom');
+  $('len').closest('div').classList.toggle('off', !!ep); $('len').disabled = !!ep; $('customLen').disabled = !!ep;
+  $('epOut').textContent = !ep ? '' : `${ep.cues.length} questions, ${fmt(ep.total)} long. ` + ep.blocks.map(b => `${b.label} ${fmt(b.t)}`).join(' · ')
+    + (ep.total > MAX_MIN * 60 ? '. This is over an hour, so the export will stop at 1:00:00. Use fewer questions or rounds, or split it into two exports.' : '. The export length is set for you.');
   if (document.activeElement !== $('recipe')) $('recipe').value = recipeOf(s);
   const min = lengthMin(), sr = +$('rate').value, bytes = sr * 4 * 60 * min + 44;
   $('size').innerHTML = '';
   const b = document.createElement('b'); b.textContent = fmtMB(bytes);
-  $('size').append('File size: ', b, ` for ${min} minute${min > 1 ? 's' : ''} (about ${fmtMB(sr * 4 * 60)} a minute, ${fmtMB(sr * 4 * 3600)} for a full hour).`);
+  $('size').append('File size: ', b, ` for ${lengthName(min)} (about ${fmtMB(sr * 4 * 60)} a minute, ${fmtMB(sr * 4 * 3600)} for a full hour).`);
 }
 function save() { try { const o = {}; document.querySelectorAll('input,select').forEach(e => { if (e.id) o[e.id] = e.type === 'checkbox' ? e.checked : e.value; }); localStorage.setItem(STORE, JSON.stringify(o)); } catch (e) { } }
 function load() {
@@ -100,8 +110,8 @@ function drawTimeline() {
       p.style.height = h + '%'; p.style.flex = String(Math.min(ph.end, dur) - ph.t); p.style.background = 'rgba(255,255,255,.13)';
       d.append(p);
     }
-    if (w > 7) { const lab = document.createElement('i'); lab.textContent = `${sec.keyName} · ${Math.round(sec.bpm)}`; d.append(lab); }
-    d.title = `${fmt(sec.t)}  ${sec.keyName}, ${Math.round(sec.bpm)} bpm, ${sec.prog}`;
+    if (w > 7) { const lab = document.createElement('i'); lab.textContent = sec.label || `${sec.keyName} · ${Math.round(sec.bpm)}`; d.append(lab); }
+    d.title = `${fmt(sec.t)}  ${sec.label ? sec.label + ', ' : ''}${sec.keyName}, ${Math.round(sec.bpm)} bpm, ${sec.prog}`;
     tl.append(d);
   }
   for (const c of score.cues) {
@@ -110,11 +120,11 @@ function drawTimeline() {
   const sc = $('scale'); sc.replaceChildren();
   for (let k = 0; k <= 4; k++) { const sp = document.createElement('span'); sp.textContent = fmt(dur * k / 4); sc.append(sp); }
   const n = score.sections.filter(x => x.t < dur).length;
-  $('secList').textContent = `${n} section${n > 1 ? 's' : ''} in ${lengthMin()} minute${lengthMin() > 1 ? 's' : ''}. Each brings its own chords and groove, and ${score.fit ? 'the key drifts slowly between them while the tempo stays locked to your rounds' : 'key and tempo drift slowly between them'}. Taller blocks are busier passages; dips are short breaks.`;
+  $('secList').textContent = `${n} section${n > 1 ? 's' : ''} in ${lengthName(lengthMin())}. Each brings its own chords and groove, and ${score.fit ? 'the key drifts slowly between them while the tempo stays locked to your questions' : 'key and tempo drift slowly between them'}. Taller blocks are busier passages; dips are short breaks.`;
   const tv = s.trivia;
   if (tv.on) {
     const cues = score.cues;
-    $('cues').textContent = cues.length ? `${cues.length} rounds. ` + cues.slice(0, 4).map(c => `Q${c.n} ${fmt(c.q)}, answer ${fmt(c.a)}`).join(' · ') + (cues.length > 4 ? ' …' : '') : 'No rounds fit in this length.';
+    $('cues').textContent = cues.length ? `${cues.length} question${cues.length > 1 ? 's' : ''}. ` + cues.slice(0, 4).map(c => `Q${c.n} ${fmt(c.q)}, answer ${fmt(c.a)}`).join(' · ') + (cues.length > 4 ? ' …' : '') : 'No questions fit in this length.';
   }
 }
 
@@ -125,8 +135,9 @@ function readout() {
   if (!player.playing || !player.comp) return;
   const t = player.now(), sec = player.comp.sectionAt(Math.max(0, t));
   $('clock').textContent = fmt(t);
-  if (sec) { $('nowKey').textContent = `${sec.keyName} major · ${Math.round(sec.bpm)} bpm`; $('nowInfo').textContent = `${sec.prog} · ${sec.drums.toLowerCase()} · ${sec.keys === 'ep' ? 'electric piano' : sec.keys === 'warm' ? 'warm organ' : 'soft piano'}, ${sec.mel}`; }
+  if (sec) { $('nowKey').textContent = `${sec.keyName} major · ${Math.round(sec.bpm)} bpm`; $('nowInfo').textContent = `${sec.label ? sec.label + ' · ' : ''}${sec.prog} · ${sec.drums.toLowerCase()} · ${sec.keys === 'ep' ? 'electric piano' : sec.keys === 'warm' ? 'warm organ' : 'soft piano'}, ${sec.mel}`; }
   const dur = lengthMin() * 60, head = $('head');
+  if (player.comp.ep && t >= player.comp.ep.total) { stop(); return; }
   if (t < dur) { head.style.display = 'block'; head.style.left = (t / dur * 100) + '%'; } else head.style.display = 'none';
 }
 async function play(from) {
@@ -232,7 +243,7 @@ async function renderWav() {
       }
     });
     const wav = new Blob([r.header, ...r.pieces], { type: 'audio/wav' });
-    const base = `chill-${s.mode}-${s.seed.replace(/[^a-z0-9-]+/gi, '-')}-${min}min`;
+    const base = `chill-${s.mode}-${s.seed.replace(/[^a-z0-9-]+/gi, '-')}-${Number.isInteger(min) ? min + 'min' : fmt(dur).replace(/:/g, 'm') + 's'}`;
     const took = (performance.now() - t0) / 1000;
     const loud = 20 * Math.log10(r.stats.rms || 1e-9), pk = 20 * Math.log10(r.stats.peak || 1e-9);
     result = { wav, base, url: URL.createObjectURL(wav), cues: r.cues };
@@ -281,7 +292,11 @@ $('recipe').addEventListener('change', () => { if (applyRecipe($('recipe').value
 $('newSeed').addEventListener('click', () => { const r = () => Math.floor(Math.random() * 1e6); $('seed').value = `${ADJ[r() % ADJ.length]}-${NOUN[r() % NOUN.length]}-${r() % 90 + 10}`; changed(); });
 $('copyRecipe').addEventListener('click', async () => { try { await navigator.clipboard.writeText($('recipe').value); $('copyRecipe').textContent = 'Copied'; } catch (e) { $('recipe').select(); $('copyRecipe').textContent = 'Select and copy'; } setTimeout(() => $('copyRecipe').textContent = 'Copy', 1600); });
 $('copyCues').addEventListener('click', async () => {
-  const txt = (score ? score.cues : []).map(c => `Q${c.n}\t${fmt(c.q)}\tanswer\t${fmt(c.a)}`).join('\n');
+  const line = c => `Q${c.n}\t${fmt(c.q)}\tanswer\t${fmt(c.a)}`, cs = score ? score.cues : [];
+  // Episodes also list where each part starts, in time order.
+  const txt = (score && score.ep
+    ? score.ep.blocks.flatMap(b => [`${b.label}\t${fmt(b.t)}`, ...cs.filter(c => c.q >= b.t && c.q < b.end).map(line)]).concat(`End\t${fmt(score.ep.total)}`)
+    : cs.map(line)).join('\n');
   try { await navigator.clipboard.writeText(txt); $('copyCues').textContent = 'Copied'; } catch (e) { $('copyCues').textContent = 'Copy blocked'; }
   setTimeout(() => $('copyCues').textContent = 'Copy cue times', 1600);
 });

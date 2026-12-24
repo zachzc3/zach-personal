@@ -99,12 +99,18 @@ function normalize(s) {
   s.texture = clamp(s.texture == null ? 0.4 : +s.texture, 0, 1);
   s.tempo = clamp(+s.tempo || MODES[s.mode].tempo, 50, 150);
   s.seed = String(s.seed == null ? 'chill' : s.seed);
-  const tv = Object.assign({ on: false, first: 8, question: 20, answer: 5, qChime: true, aChime: true, duck: 0.45, chimeVol: 0.7, sync: false, count: 0, countStyle: 'both', reveal: false, read: 0, readDuck: 0.35 }, s.trivia || {});
+  const tv = Object.assign({ on: false, first: 8, question: 20, answer: 5, qChime: true, aChime: true, duck: 0.45, chimeVol: 0.7, sync: false, count: 0, countStyle: 'both', reveal: false, read: 0, readDuck: 0.35, ep: false, rounds: 3, perRound: 10, brk: 15, finalQ: 40, outro: 20 }, s.trivia || {});
   tv.first = clamp(+tv.first || 0, 0, 600);
   tv.question = clamp(+tv.question || 1, 1, 600);
   tv.answer = clamp(+tv.answer || 0, 0, 600);
-  tv.count = Math.floor(Math.min(clamp(+tv.count || 0, 0, 10), tv.question * 0.6)); // leave some calm thinking time
-  tv.read = Math.min(clamp(+tv.read || 0, 0, 600), tv.question - 1.5); // room to come back up before the answer
+  const some = (x, lo, hi) => +x > 0 ? clamp(+x, lo, hi) : 0; // 0 means leave it out
+  tv.ep = !!tv.ep;
+  tv.rounds = clamp(Math.round(+tv.rounds) || 1, 1, 20);
+  tv.perRound = clamp(Math.round(+tv.perRound) || 1, 1, 50);
+  tv.brk = some(tv.brk, 4, 300); tv.finalQ = some(tv.finalQ, 5, 600); tv.outro = clamp(+tv.outro || 0, 4, 120);
+  const shortest = tv.ep && tv.finalQ ? Math.min(tv.question, tv.finalQ) : tv.question;
+  tv.count = Math.floor(Math.min(clamp(+tv.count || 0, 0, 10), shortest * 0.6)); // leave some calm thinking time
+  tv.read = Math.min(clamp(+tv.read || 0, 0, 600), shortest - 1.5); // room to come back up before the answer
   if (tv.read < 1) tv.read = 0;
   tv.readDuck = clamp(+tv.readDuck, 0, 1);
   tv.duck = clamp(+tv.duck, 0, 1);
@@ -135,6 +141,33 @@ function fitRounds(tempo, tv) {
 }
 /* Split a run of bars into phrases of 8, letting the last one stretch rather than leaving a stub. */
 function phraseBars(n) { const a = []; while (n >= 12) { a.push(8); n -= 8; } if (n > 0) a.push(n); return a; }
+
+/* ---------- episode ---------- */
+/* Lay out intro, rounds, breaks, final question and outro in seconds. Each block carries the bar length
+   its music uses; intro and breaks count back from the question that follows, the rest run forward. */
+function episode(S) {
+  const tv = S.trivia, cues = [], blocks = [];
+  const fit = fitRounds(S.tempo, tv), last = tv.finalQ ? fitRounds(S.tempo, { question: tv.finalQ, answer: tv.answer }) : null;
+  let t = tv.first, n = 0;
+  if (t > 0) blocks.push({ kind: 'intro', label: 'Intro', t: 0, end: t, bar: fit.bar });
+  const pause = bar => { if (tv.brk) { blocks.push({ kind: 'break', label: 'Break', t, end: t + tv.brk, bar }); t += tv.brk; } };
+  for (let r = 1; r <= tv.rounds; r++) {
+    if (r > 1) pause(fit.bar);
+    const from = t, at = k => from + k * (tv.question + tv.answer);
+    for (let k = 0; k < tv.perRound; k++) cues.push({ n: ++n, round: r, k: k + 1, q: at(k), a: at(k) + tv.question, end: at(k + 1) });
+    t = at(tv.perRound);
+    blocks.push({ kind: 'round', label: 'Round ' + r, t: from, end: t, bar: fit.bar, fit, count: tv.perRound });
+  }
+  if (last) {
+    pause(last.bar);
+    cues.push({ n: ++n, final: true, q: t, a: t + tv.finalQ, end: t + tv.finalQ + tv.answer });
+    blocks.push({ kind: 'final', label: 'Final question', t, end: cues[n - 1].end, bar: last.bar });
+    t = cues[n - 1].end;
+  }
+  const total = Math.ceil(t + tv.outro - 1e-6);
+  blocks.push({ kind: 'outro', label: 'Outro', t, end: total, bar: (last || fit).bar });
+  return { cues, blocks, total };
+}
 
 /* ---------- composer ---------- */
 const LOFI_DRUMS = [
@@ -173,7 +206,8 @@ class Composer {
     this.key = 0; this.bpmOff = 0;
     const tv = this.s.trivia;
     this.fit = tv.on && tv.sync ? fitRounds(this.s.tempo, tv) : null;
-    if (this.fit) {
+    this.ep = tv.on && tv.ep ? episode(this.s) : null; this.bi = 0; this.used = 0;
+    if (this.fit && !this.ep) {
       // Count back from the first question in whole bars; the opening bar may start before 0:00.
       this.lead = Math.ceil(tv.first / this.fit.bar - 1e-6); this.round = 0;
       this.end = this.lead ? tv.first - this.lead * this.fit.bar : tv.first;
@@ -185,6 +219,7 @@ class Composer {
   rng(name, i) { return new Rng(hash(this.seed + '|' + name + '|' + i)); }
   until(T) {
     while (this.end < T) {
+      if (this.ep && this.fit && this.bi >= this.ep.blocks.length) { this.end = Infinity; break; } // the episode is over
       const from = this.end, batch = [];
       this.section(batch);
       this.texture(batch, from, this.end);
@@ -216,12 +251,48 @@ class Composer {
     return { lens, end: at() };
   }
 
+  /* Next synced section of an episode: one block, or part of a long round split where a question starts. */
+  episodePhrases(target) {
+    const B = this.ep.blocks[this.bi], span = B.end - B.t, whole = x => Math.ceil(x / B.bar - 1e-6);
+    let lens = [], start = B.t, end = B.end, grid = B.t;
+    if (B.kind === 'round') {
+      const len = this.s.trivia.question + this.s.trivia.answer, f = B.fit, left = B.count - this.used;
+      let n = Math.max(1, Math.round(target / (len * f.rounds))) * f.rounds;
+      if (left < n * 1.5) n = left;
+      start = grid = B.t + this.used * len; this.used += n;
+      if (this.used >= B.count) { this.bi++; this.used = 0; } else end = B.t + this.used * len;
+      const units = Math.ceil(n / f.rounds);
+      if (f.bars >= 8) for (let u = 0; u < units; u++) lens.push(...phraseBars(f.bars));
+      else { const g = Math.floor(8 / f.bars); for (let u = 0; u < units; u += g) lens.push(Math.min(g, units - u) * f.bars); }
+      // An uneven last group of short questions can leave spare bars: drop them.
+      let spare = lens.reduce((x, y) => x + y, 0) - whole(end - start);
+      while (spare > 0) { const cut = Math.min(spare, lens[lens.length - 1]); lens[lens.length - 1] -= cut; spare -= cut; if (!lens[lens.length - 1]) lens.pop(); }
+    } else {
+      this.bi++;
+      const n = B.kind === 'outro' ? Math.max(1, Math.floor(span / B.bar + 1e-6)) : whole(span);
+      if (B.kind === 'intro' || B.kind === 'break') {
+        grid = B.end - n * B.bar;
+        if (n % 8) lens.push(n % 8);
+        for (let k = 0; k < Math.floor(n / 8); k++) lens.push(8);
+      } else lens = phraseBars(n);
+    }
+    return { lens, start, end, grid, kind: B.kind, label: B.label };
+  }
+
   /* What the answer reveal asks of the bar at tb: 'V' leans into the answer, 'I' is home just after it.
      at = answer time when it falls inside this bar. */
   cadence(tb, bar) {
     const tv = this.s.trivia, len = tv.question + tv.answer;
-    if (!tv.on || !tv.reveal || tv.answer < 1 || len < bar * 3) return null;
+    if (!tv.on || !tv.reveal || tv.answer < 1) return null;
     const a0 = tv.first + tv.question, beat = bar / 4, e = 1e-6;
+    if (this.ep) {
+      const cs = this.ep.cues, i = cs.findIndex(c => c.a >= tb - e), ok = c => c && c.end - c.q >= bar * 3 - e;
+      const nx = i < 0 ? null : cs[i], pv = i < 0 ? cs[cs.length - 1] : cs[i - 1];
+      if (ok(nx) && nx.a < tb + bar - e) return { tag: 'V', at: nx.a };
+      if (ok(pv) && tb - pv.a < Math.min(tv.answer, bar * 2) - e) return { tag: 'I', soon: tb - pv.a < beat };
+      return ok(nx) && nx.a < tb + bar + beat * 1.5 ? { tag: 'V' } : null;
+    }
+    if (len < bar * 3) return null;
     const next = a0 + Math.max(0, Math.ceil((tb - a0 - e) / len)) * len; // first answer at or after this bar line
     if (next < tb + bar - e) return { tag: 'V', at: next };
     const prev = next - len;
@@ -231,11 +302,13 @@ class Composer {
   }
 
   /* Countdown and reveal sounds between t0 and t1, in this section's key. */
-  countdown(out, t0, t1, key, bar, keys) {
+  countdown(out, start, t0, t1, key, bar, keys) {
     const tv = this.s.trivia; if (!tv.on || (!tv.count && !tv.reveal)) return;
-    const len = tv.question + tv.answer, N = tv.count, from = Math.max(0, t0);
-    for (let k = Math.max(0, Math.floor((from - tv.first) / len) - 1); tv.first + k * len < t1; k++) {
-      const a = tv.first + k * len + tv.question, inside = t => t >= from && t < t1;
+    const len = tv.question + tv.answer, N = tv.count, from = Math.max(0, start), answers = [];
+    if (this.ep) { for (const c of this.ep.cues) if (c.q < t1 && c.end > from) answers.push(c.a); }
+    else for (let k = Math.max(0, Math.floor((from - tv.first) / len) - 1); tv.first + k * len < t1; k++) answers.push(tv.first + k * len + tv.question);
+    for (const a of answers) {
+      const inside = t => t >= from && t < t1;
       for (let n = N; n >= 1; n--) {
         const t = a - n; if (!inside(t)) continue;
         const v = tv.chimeVol * (0.45 + 0.55 * (N - n + 1) / N);
@@ -260,16 +333,17 @@ class Composer {
       this.key = (this.key + H.w([[0, 3], [5, 2], [7, 2], [2, 1], [10, 1], [3, 1], [9, 1]])) % 12;
       this.bpmOff = clamp(this.bpmOff + H.r(-3.5, 3.5), -P.drift, P.drift);
     }
-    const key = this.key, fit = this.fit, bpm = fit ? fit.bpm : Math.round((S.tempo + this.bpmOff) * 10) / 10;
+    const key = this.key, fit = this.fit, epi = fit && this.ep, bpm = epi ? 240 / epi.blocks[this.bi].bar : fit ? fit.bpm : Math.round((S.tempo + this.bpmOff) * 10) / 10;
     const beat = 60 / bpm, bar = beat * 4, step = beat / 4;
-    const target = H.r(P.secMin, P.secMax), synced = fit ? this.syncedPhrases(target) : null;
+    const target = H.r(P.secMin, P.secMax), synced = epi ? this.episodePhrases(target) : fit ? this.syncedPhrases(target) : null;
+    const kind = epi ? synced.kind : '';
     const nPh = fit ? synced.lens.length : clamp(Math.round(target / (bar * 8)), 3, 9);
     const lens = fit ? synced.lens : Array(nPh).fill(8), starts = [];
     let nBars = 0; for (const n of lens) { starts.push(nBars); nBars += n; }
-    const progW = PROGS.map((p, k) => [k, 0.12 + Math.pow(1 - Math.abs(p.b - S.mood), 2.2)]);
+    const progW = PROGS.map((p, k) => [k, 0.12 + Math.pow(1 - Math.abs(p.b - (kind === 'final' ? S.mood * 0.3 : S.mood)), 2.2)]);
     const A = PROGS[H.w(progW)];
     let B = PROGS[H.w(progW)]; if (B === A) B = PROGS[H.w(progW)];
-    const t0 = this.end;
+    const t0 = epi ? synced.grid : this.end, start = epi ? synced.start : t0; // t0 = bar grid, start = where it is heard
     const mode = S.mode;
     const swing = mode === 'jazz' ? R.r(0.6, 0.67) : mode === 'lofi' ? R.r(0.54, 0.62) : 0.5;
     const drum = LOFI_DRUMS[R.i(0, LOFI_DRUMS.length - 1)];
@@ -306,7 +380,7 @@ class Composer {
 
     // phrase plan
     let breakP = nPh >= 4 && H.p(0.55) ? H.i(2, nPh - 2) : -1;
-    if (breakP >= 0 && lens[breakP] < 4) breakP = -1;
+    if (breakP >= 0 && (lens[breakP] < 4 || (epi && kind !== 'round'))) breakP = -1;
     const plan = [];
     for (let p = 0; p < nPh; p++) {
       let drums = E < 0.28 ? 1 : 2;
@@ -316,6 +390,9 @@ class Composer {
       pl.pad = mode === 'ambient' ? true : R.p(0.15 + 0.3 * (1 - E));
       if (pl.brk) { pl.drums = mode === 'ambient' ? 0 : R.pick([0, 1]); pl.bass = R.p(0.4); pl.mel = M.p(0.5); }
       if (mode === 'ambient') { pl.drums = E > 0.45 && p > 0 && !pl.brk && (p % 3 !== 0 || E > 0.75) ? 1 : 0; pl.bass = p > 0 && R.p(0.75); }
+      if (kind === 'break') { pl.intro = p ? 0 : 1; pl.mel = true; if (mode !== 'ambient') pl.drums = 2; }
+      if (kind === 'final') { pl.mel = false; pl.pad = true; }
+      if (kind === 'outro') { pl.intro = 0; pl.mel = p < nPh - 1 || nPh === 1; }
       plan.push(pl);
     }
 
@@ -329,7 +406,9 @@ class Composer {
     const push = e => out.push(e);
     const filt = this.auto.filt, base = this.cutBase, low = base * 0.4;
     const tEnd = fit ? synced.end : t0 + nBars * bar;
-    if (i > 0) { filt.push({ t: t0, v: low }); filt.push({ t: t0 + bar * 2, v: base }); }
+    const brief = epi && tEnd - start < bar * 4;
+    if (epi) { if (i > 0) filt.push({ t: start, v: low }); filt.push({ t: brief ? (start + tEnd) / 2 : start + bar * 2, v: base }); }
+    else if (i > 0) { filt.push({ t: t0, v: low }); filt.push({ t: t0 + bar * 2, v: base }); }
     else { filt.push({ t: Math.min(bar * 4, 8), v: base }); }
 
     let prevRootLow = null;
@@ -338,7 +417,7 @@ class Composer {
       const pt = t0 + starts[p] * bar, len = lens[p];
       const cads = [], chords = [];
       for (let b = 0; b < len; b++) {
-        const c = cads[b] = this.cadence(pt + b * bar, bar), was = b ? cads[b - 1] : null;
+        const c = cads[b] = kind === 'outro' && starts[p] + b === nBars - 1 ? { tag: 'I' } : this.cadence(pt + b * bar, bar), was = b ? cads[b - 1] : null;
         chords.push({
           ch: c ? (c.tag === 'V' ? [7, 'sus'] : [0, 'maj9']) : prog.c[Math.floor(b / cb) % prog.c.length],
           start: b % cb === 0 || (c && c.tag) !== (was && was.tag)
@@ -361,9 +440,9 @@ class Composer {
           if (chordStart) {
             const notes = voice(key, ch, this.center, 48, 74, false);
             this.center = clamp(notes.reduce((a, c) => a + c, 0) / notes.length * 0.6 + 61 * 0.4, 56, 66);
-            const d = Math.min(hold * bar + 1.2, 10), att = R.r(1.2, 2.6);
+            const d = Math.min(hold * bar + 1.2, epi ? 18 : 10), att = R.r(1.2, 2.6);
             notes.forEach((m, k) => push({ t: tb + k * 0.03, k: padType, m, v: 0.6, d, a: att, pan: (k / (notes.length - 1 || 1) - 0.5) * 0.7 }));
-            if (bassOn) push({ t: tb, k: 'sub', m: chordRoot(key, ch, 36), v: 0.7, d: Math.min(hold * bar, 9.5) });
+            if (bassOn) push({ t: tb, k: 'sub', m: chordRoot(key, ch, 36), v: 0.7, d: Math.min(hold * bar, epi ? 17 : 9.5) });
           }
           // sparse keys/bells
           const dens = (0.08 + 0.22 * E) * (pl.intro && b < 2 ? 0.5 : 1);
@@ -486,8 +565,21 @@ class Composer {
         }
       }
     }
-    this.countdown(out, t0, tEnd, key, bar, keysType);
-    if (fit && t0 < 0.01) {
+    this.countdown(out, start, t0, tEnd, key, bar, keysType);
+    if (epi) {
+      // Trim the bar grid to the block: a cut opening bar keeps what still rings, nothing spills past the end.
+      const early = t0 < start - 0.01 || start === 0, late = t0 + nBars * bar > tEnd + 0.01;
+      for (const e of early || late ? out.splice(0) : []) {
+        if (early && e.t < start) {
+          if (e.t > start - 0.03) e.t = start;
+          else if (e.d && e.t + e.d > start + 0.4) { e.d += e.t - start; e.t = start; }
+          else continue;
+        }
+        if (late && e.t >= tEnd - 0.02) continue;
+        if (late && e.d && e.t + e.d > tEnd) e.d = tEnd - e.t;
+        out.push(e);
+      }
+    } else if (fit && t0 < 0.01) {
       // Opening bar cut by 0:00: keep what is still ringing, drop the rest.
       const cut = out.splice(0);
       for (const e of cut) {
@@ -497,8 +589,8 @@ class Composer {
       }
     }
     // section close: filter down into next section
-    filt.push({ t: tEnd - bar, v: base }); filt.push({ t: tEnd, v: low });
-    this.sections.push({ i, t: Math.max(0, t0), end: tEnd, key, keyName: KEYS[key], bpm, prog: progLabel(A), progB: progLabel(B), drums: mode === 'lofi' ? drum.n : mode === 'jazz' ? 'Brushes and ride' : 'Pads', keys: keysType, mel: melType, plan: plan.map((pl, p) => ({ t: Math.max(0, t0 + starts[p] * bar), end: t0 + (starts[p] + lens[p]) * bar, drums: pl.drums, mel: pl.mel, brk: pl.brk })) });
+    if (!brief) filt.push({ t: tEnd - bar, v: base }); filt.push({ t: tEnd, v: low });
+    this.sections.push({ i, label: epi ? synced.label : '', t: Math.max(0, start), end: tEnd, key, keyName: KEYS[key], bpm, prog: progLabel(A), progB: progLabel(B), drums: mode === 'lofi' ? drum.n : mode === 'jazz' ? 'Brushes and ride' : 'Pads', keys: keysType, mel: melType, plan: plan.map((pl, p) => ({ t: Math.max(0, start, t0 + starts[p] * bar), end: epi && p === nPh - 1 ? tEnd : t0 + (starts[p] + lens[p]) * bar, drums: pl.drums, mel: pl.mel, brk: pl.brk })) });
     this.end = tEnd;
   }
 
@@ -518,11 +610,13 @@ class Composer {
     const reading = tv.read > 0 && tv.readDuck < 0.999, answerDip = tv.answer >= 1 && tv.duck < 0.999;
     const dipInto = t => { if (t > 0.4) D.push({ t: t - 0.4, v: 1 }); D.push({ t, v: tv.readDuck }); };
     while (true) {
-      const q = tv.first + this.cueN * len;
+      const c = this.ep ? this.ep.cues[this.cueN] : null, nx = this.ep ? this.ep.cues[this.cueN + 1] : null;
+      if (this.ep && !c) break;
+      const q = c ? c.q : tv.first + this.cueN * len;
       if (q >= to) break;
-      const a = q + tv.question, sec = this.sectionAt(q), key = sec ? sec.key : 0;
+      const a = c ? c.a : q + tv.question, runsOn = !c || (nx && nx.q - c.end < 0.4), sec = this.sectionAt(q), key = sec ? sec.key : 0;
       const root = 72 + key;
-      this.cues.push({ n: this.cueN + 1, q, a, end: q + len });
+      this.cues.push(c || { n: this.cueN + 1, q, a, end: q + len });
       if (tv.qChime && tv.chimeVol > 0) [0, 7, 12].forEach((iv, k) => out.push({ t: q + k * 0.085, k: 'chime', m: root + iv, v: tv.chimeVol * (k === 2 ? 0.8 : 0.65), d: 1.6 }));
       if (reading) {
         if (this.cueN === 0) dipInto(q);
@@ -533,10 +627,10 @@ class Composer {
         if (answerDip) {
           const late = tv.reveal && tv.answer >= 2 ? 1 : 0; // let the home chord speak before the dip
           D.push({ t: late ? a + 0.4 : a - 0.3, v: 1 }); D.push({ t: late ? a + 1.2 : a + 0.2, v: tv.duck });
-          D.push({ t: a + tv.answer - 0.45, v: tv.duck }); D.push({ t: a + tv.answer, v: reading ? tv.readDuck : 1 }); // straight from one dip into the next
+          D.push({ t: a + tv.answer - 0.45, v: tv.duck }); D.push({ t: a + tv.answer, v: reading && runsOn ? tv.readDuck : 1 }); // straight from one dip into the next
         }
       }
-      if (reading && !answerDip) dipInto(tv.first + (this.cueN + 1) * len);
+      if (reading && !(answerDip && runsOn) && (!c || nx)) dipInto(c ? nx.q : tv.first + (this.cueN + 1) * len);
       this.cueN++;
     }
   }
@@ -911,7 +1005,7 @@ function play(G, e, off) { const f = INST[e.k]; if (f) f(G, e, e.t + off); }
 function scoreFor(settings, duration) {
   const S = normalize(settings), comp = new Composer(S).until(duration + 1);
   const fadeIn = comp.fit ? clamp(S.trivia.first, 0.01, 1.2) : 1.2; // never fade over question 1's chime
-  comp.auto.master = [{ t: 0, v: 0 }, { t: fadeIn, v: 1 }, { t: Math.max(1.3, duration - 6), v: 1 }, { t: duration, v: 0 }];
+  comp.auto.master = [{ t: 0, v: 0 }, { t: fadeIn, v: 1 }, { t: Math.max(1.3, duration - (comp.ep && duration >= comp.ep.total ? Math.min(6, S.trivia.outro * 0.5) : 6)), v: 1 }, { t: duration, v: 0 }];
   comp.cues = comp.cues.filter(c => c.q < duration - 4);
   return { S, comp };
 }
@@ -989,6 +1083,7 @@ class Player {
     if (ctx.state === 'suspended') await ctx.resume();
     const comp = this.comp = new Composer(S).until((from || 0) + 30);
     comp.auto.master = [{ t: from || 0, v: 0 }, { t: (from || 0) + 0.8, v: 1 }];
+    if (comp.ep) { const z = comp.ep.total, f = z - Math.min(6, S.trivia.outro * 0.5); if (f > (from || 0) + 0.8) comp.auto.master.push({ t: f, v: 1 }, { t: z, v: 0 }); }
     this.S = S; this.from = from || 0;
     this.off = ctx.currentTime + 0.15 - this.from;
     this.G = buildGraph(ctx, S, comp, this.off, this.from, comp.end);
@@ -1026,6 +1121,6 @@ class Player {
   }
 }
 
-const API = { Composer, Rng, hash, normalize, MODES, KEYS, render, scoreFor, fitRounds, Player, wavHeader, soft, buildGraph, play, PROGS, progLabel };
+const API = { Composer, Rng, hash, normalize, MODES, KEYS, render, scoreFor, fitRounds, episode, Player, wavHeader, soft, buildGraph, play, PROGS, progLabel };
 if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.MusicEngine = API;
 })(typeof window !== 'undefined' ? window : globalThis);

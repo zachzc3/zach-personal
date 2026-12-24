@@ -71,6 +71,8 @@ audio{width:100%;margin-top:12px}
 .off{opacity:.45;pointer-events:none}
 footer{max-width:1240px;margin:0 auto;padding-bottom:40px;color:var(--mute);font-size:14px}
 @media(prefers-reduced-motion:reduce){.bar div{transition:none}}
+[hidden]{display:none!important}
+.grid3{align-items:end}
 </style>
 </head>
 <body>
@@ -131,7 +133,7 @@ footer{max-width:1240px;margin:0 auto;padding-bottom:40px;color:var(--mute);font
         <div class="inline"><input type="text" id="seed" value="paper-lantern-27" autocomplete="off" spellcheck="false"><button id="newSeed">New seed</button></div></div>
       <div class="field" style="margin-top:12px"><label for="recipe">Recipe code (style, sliders, rounds and seed in one line)</label>
         <div class="inline"><input type="text" id="recipe" autocomplete="off" spellcheck="false"><button id="copyRecipe">Copy</button></div></div>
-      <p class="hint">The same recipe code always gives the same soundtrack, including your trivia rounds. Length is set separately.</p>
+      <p class="hint">The same recipe code always gives the same soundtrack, including your trivia rounds. Length is set separately, except for full episodes.</p>
     </section>
 
     <section>
@@ -142,7 +144,21 @@ footer{max-width:1240px;margin:0 auto;padding-bottom:40px;color:var(--mute);font
           <div><label for="tvQ">Question time (s)</label><input type="number" id="tvQ" min="1" max="600" value="20" inputmode="numeric"></div>
           <div><label for="tvA">Answer time (s)</label><input type="number" id="tvA" min="0" max="600" value="5" inputmode="numeric"></div>
         </div>
-        <label class="check"><input type="checkbox" id="tvSync" checked> Match the music to the rounds</label>
+        <label class="check"><input type="checkbox" id="epOn"> Build a full episode with rounds and breaks</label>
+        <div id="epBox" hidden>
+          <div class="grid3">
+            <div><label for="epRounds">Rounds</label><input type="number" id="epRounds" min="1" max="20" value="3" inputmode="numeric"></div>
+            <div><label for="epPer">Questions each</label><input type="number" id="epPer" min="1" max="50" value="10" inputmode="numeric"></div>
+            <div><label for="epBreak">Break (s)</label><input type="number" id="epBreak" min="0" max="300" value="15" inputmode="numeric"></div>
+          </div>
+          <div class="grid3" style="grid-template-columns:repeat(2,minmax(0,1fr))">
+            <div><label for="epFinal">Final question (s)</label><input type="number" id="epFinal" min="0" max="600" value="40" inputmode="numeric"></div>
+            <div><label for="epOutro">Outro (s)</label><input type="number" id="epOutro" min="4" max="120" value="20" inputmode="numeric"></div>
+          </div>
+          <p class="hint" style="margin:6px 0 0">The intro lasts until your first question. Use 0 for no breaks or no final question.</p>
+          <p class="cues" id="epOut"></p>
+        </div>
+        <label class="check"><input type="checkbox" id="tvSync" checked> Match the music to the questions</label>
         <p class="hint" id="syncOut" style="margin:2px 0 0"></p>
         <div class="grid3" style="grid-template-columns:repeat(2,minmax(0,1fr))">
           <div><label for="tvCount">Countdown</label><select id="tvCount"><option value="0">Off</option><option value="3">3 seconds</option><option value="5" selected>5 seconds</option><option value="10">10 seconds</option></select></div>

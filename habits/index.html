@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Daily Habits</title>
+<style>
+:root{--bg:#0f1117;--card:#181b24;--card2:#1f2330;--text:#e8eaf0;--muted:#8a90a2;--accent:#5b8cff;--good:#3ecf8e;--bad:#ff6b6b;--border:#2a2f3d}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text)}
+.app{max-width:720px;margin:0 auto;padding:24px 16px 80px}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:20px;flex-wrap:wrap}
+h1{font-size:22px;margin:0}
+h2{font-size:16px;margin:0 0 12px}
+nav{display:flex;gap:4px;background:var(--card);padding:4px;border-radius:10px;border:1px solid var(--border)}
+nav button{background:none;border:0;color:var(--muted);padding:8px 14px;border-radius:8px;cursor:pointer;font-size:14px}
+nav button.active{background:var(--card2);color:var(--text)}
+.card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:16px;margin-bottom:12px}
+.datebar{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.datebar .date{text-align:center}
+.big{font-size:20px;font-weight:600}
+.muted{color:var(--muted);font-size:13px}
+.link{background:none;border:0;color:var(--accent);cursor:pointer;font-size:13px;padding:0}
+.icon{background:var(--card);border:1px solid var(--border);color:var(--text);width:40px;height:40px;border-radius:10px;font-size:20px;cursor:pointer}
+.icon:disabled{opacity:.3;cursor:default}
+.bar{height:10px;background:var(--card2);border-radius:99px;overflow:hidden;margin-top:10px}
+.bar>div{height:100%;background:linear-gradient(90deg,var(--accent),var(--good));border-radius:99px;transition:width .3s}
+.habit{display:flex;align-items:center;gap:14px;background:var(--card);border:1px solid var(--border);border-radius:14px;padding:14px 16px;margin-bottom:10px;transition:background .2s,border-color .2s}
+.habit.done{border-color:#2c5e48;background:#14201b}
+.emoji{font-size:26px;width:36px;text-align:center;flex-shrink:0}
+.info{flex:1;min-width:0}
+.name{font-weight:600}
+.habit.done .name{color:var(--muted)}
+.sub{color:var(--muted);font-size:12.5px;margin-top:2px}
+.mini{height:5px;background:var(--card2);border-radius:99px;margin-top:8px;overflow:hidden}
+.mini>div{height:100%;background:var(--accent);transition:width .3s}
+.habit.done .mini>div{background:var(--good)}
+.check{width:42px;height:42px;border-radius:12px;border:2px solid var(--border);background:transparent;color:#fff;font-size:20px;cursor:pointer;flex-shrink:0}
+.check:hover{border-color:var(--accent)}
+.check.on{background:var(--good);border-color:var(--good)}
+.counter{display:flex;align-items:center;gap:6px;flex-shrink:0}
+.counter button{width:34px;height:34px;border-radius:10px;border:1px solid var(--border);background:var(--card2);color:var(--text);font-size:18px;cursor:pointer}
+.counter span{min-width:52px;text-align:center;font-variant-numeric:tabular-nums;font-weight:600}
+.btn{background:var(--accent);color:#fff;border:0;padding:10px 16px;border-radius:10px;cursor:pointer;font-size:14px;font-weight:500}
+.btn.ghost{background:var(--card2);color:var(--text);border:1px solid var(--border)}
+.btn.danger{background:transparent;color:var(--bad);border:1px solid #4a2a2a}
+.btn.sm{padding:6px 10px;font-size:13px}
+.btns{display:flex;gap:8px;flex-wrap:wrap}
+.row{display:flex;gap:10px;margin-bottom:12px;flex-wrap:wrap}
+label.f{display:flex;flex-direction:column;gap:6px;font-size:13px;color:var(--muted);flex:1;min-width:120px}
+input[type=text],input[type=number],input[type=time],select{background:var(--card2);border:1px solid var(--border);color:var(--text);padding:10px;border-radius:10px;font-size:14px;font-family:inherit}
+.days{display:flex;gap:6px;flex-wrap:wrap}
+.day input{display:none}
+.day span{display:inline-block;padding:8px 10px;border-radius:8px;background:var(--card2);border:1px solid var(--border);cursor:pointer;font-size:13px;color:var(--muted);user-select:none}
+.day input:checked+span{background:var(--accent);border-color:var(--accent);color:#fff}
+.hrow{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--border)}
+.hrow:last-child{border-bottom:0}
+.heatwrap{display:flex;gap:6px}
+.heatdays{display:grid;grid-template-rows:repeat(7,14px);gap:4px;font-size:10px;color:var(--muted);line-height:14px}
+.heat{display:grid;grid-template-rows:repeat(7,14px);grid-auto-flow:column;grid-auto-columns:14px;gap:4px;overflow-x:auto;padding-bottom:4px}
+.cell{width:14px;height:14px;border-radius:3px;background:var(--card2);cursor:pointer;border:0;padding:0}
+.cell.none{background:transparent;outline:1px dashed #2a2f3d;outline-offset:-1px}
+.cell.future{visibility:hidden}
+.l0{background:#262b39}.l1{background:#1e4a3a}.l2{background:#23704f}.l3{background:#2ea36a}.l4{background:#3ecf8e}
+.cell.today{outline:2px solid var(--accent);outline-offset:0}
+.legend{display:flex;align-items:center;gap:4px;margin-top:10px}
+.legend .cell{cursor:default}
+.statbig{font-size:40px;font-weight:700;line-height:1.1}
+.up{color:var(--good)}.down{color:var(--bad)}
+.chart{display:flex;gap:8px;height:130px;margin-top:14px}
+.col{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px}
+.track{flex:1;width:100%;display:flex;align-items:flex-end;background:var(--card2);border-radius:6px;overflow:hidden}
+.b{width:100%;background:linear-gradient(180deg,var(--good),var(--accent));min-height:2px;transition:height .3s}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.toast{position:fixed;bottom:20px;left:50%;transform:translate(-50%,200%);background:var(--card2);border:1px solid var(--accent);padding:14px 18px;border-radius:12px;transition:transform .3s;box-shadow:0 10px 30px #0008;max-width:90%;z-index:10}
+.toast.show{transform:translate(-50%,0)}
+.empty{text-align:center;padding:30px 16px}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>✅ Daily Habits</h1>
+    <nav id="nav">
+      <button data-action="nav" data-view="today">Today</button>
+      <button data-action="nav" data-view="history">History</button>
+      <button data-action="nav" data-view="stats">Stats</button>
+      <button data-action="nav" data-view="habits">Habits</button>
+    </nav>
+  </header>
+  <main id="main"></main>
+</div>
+<div class="toast" id="toast"></div>
+<input type="file" id="importFile" accept="application/json" hidden>
+
+<script>
+/* ---------- Data ---------- */
+const LS_KEY = 'habitTracker.v1';
+const DAYS = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+const DAY_ORDER = [1,2,3,4,5,6,0]; // Mon..Sun for display
+const HEAT_WEEKS = 20;
+
+function key(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+function parseKey(k){const [y,m,d]=k.split('-').map(Number);return new Date(y,m-1,d);}
+function addDays(d,n){const x=new Date(d);x.setDate(x.getDate()+n);return x;}
+const todayKey = () => key(new Date());
+function uid(){return Math.random().toString(36).slice(2,10);}
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function fmtTime(t){const [h,m]=t.split(':').map(Number);return new Date(2000,0,1,h,m).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});}
+
+function seed(){
+  const t = todayKey();
+  return {habits:[
+    {id:uid(),name:'Drink water',emoji:'💧',goal:8,unit:'glasses',days:[0,1,2,3,4,5,6],reminder:'',created:t},
+    {id:uid(),name:'Workout',emoji:'🏋️',goal:1,unit:'',days:[1,3,5],reminder:'',created:t},
+    {id:uid(),name:'Read 20 minutes',emoji:'📖',goal:1,unit:'',days:[0,1,2,3,4,5,6],reminder:'21:00',created:t},
+  ],log:{}};
+}
+function load(){try{const s=JSON.parse(localStorage.getItem(LS_KEY));if(s&&Array.isArray(s.habits))return s;}catch(e){}return seed();}
+function save(){localStorage.setItem(LS_KEY,JSON.stringify(state));}
+
+let state = load(); save();
+let view = 'today', viewDate = new Date(), editingId = null, historyHabit = 'all';
+
+/* ---------- Logic ---------- */
+const scheduled = (h,date) => h.days.includes(date.getDay()) && key(date) >= h.created;
+const getCount = (h,k) => (state.log[k] && state.log[k][h.id]) || 0;
+const isDone = (h,k) => getCount(h,k) >= h.goal;
+const habitPct = (h,k) => Math.min(getCount(h,k)/h.goal, 1);
+function setCount(h,k,v){
+  v = Math.max(0,v);
+  state.log[k] = state.log[k] || {};
+  if (v) state.log[k][h.id] = v; else delete state.log[k][h.id];
+  if (!Object.keys(state.log[k]).length) delete state.log[k];
+  save();
+}
+function dayPct(date, habits){
+  const k = key(date);
+  const list = (habits || state.habits).filter(h => scheduled(h,date));
+  if (!list.length) return null;
+  return list.reduce((a,h) => a + habitPct(h,k), 0) / list.length;
+}
+// Current streak: consecutive scheduled days completed. An unfinished *today* doesn't break it.
+function streak(h){
+  let n = 0, d = new Date(); const tk = todayKey();
+  for (let i=0; i<3650; i++, d=addDays(d,-1)){
+    const k = key(d);
+    if (k < h.created) break;
+    if (!scheduled(h,d)) continue;
+    if (isDone(h,k)) n++; else if (k !== tk) break;
+  }
+  return n;
+}
+function bestStreak(h){
+  let best = 0, run = 0, d = parseKey(h.created); const tk = todayKey();
+  while (key(d) <= tk){
+    const k = key(d);
+    if (scheduled(h,d)){ if (isDone(h,k)){ run++; best = Math.max(best,run); } else if (k !== tk) run = 0; }
+    d = addDays(d,1);
+  }
+  return best;
+}
+function rangeStats(h, days){ // last N days incl. today
+  let sched = 0, done = 0, d = new Date();
+  for (let i=0;i<days;i++, d=addDays(d,-1)){ if (scheduled(h,d)){ sched++; if (isDone(h,key(d))) done++; } }
+  return {sched, done, pct: sched ? done/sched : null};
+}
+function avgPct(fromOffset, days){ // average daily completion over a window
+  let sum = 0, n = 0;
+  for (let i=fromOffset;i<fromOffset+days;i++){ const p = dayPct(addDays(new Date(),-i)); if (p!==null){ sum+=p; n++; } }
+  return n ? sum/n : null;
+}
+function daysLabel(days){
+  const s = [...days].sort().join(',');
+  if (days.length===7) return 'Every day';
+  if (s==='1,2,3,4,5') return 'Weekdays';
+  if (s==='0,6') return 'Weekends';
+  return DAY_ORDER.filter(d=>days.includes(d)).map(d=>DAYS[d]).join(', ');
+}
+const pctStr = p => p===null ? '—' : Math.round(p*100)+'%';
+
+/* ---------- Views ---------- */
+function renderToday(){
+  const d = viewDate, k = key(d), isToday = k === todayKey();
+  const list = state.habits.filter(h => scheduled(h,d));
+  const off = state.habits.filter(h => !scheduled(h,d));
+  const done = list.filter(h => isDone(h,k)).length;
+  const p = dayPct(d) || 0;
+  let html = `<div class="datebar">
+    <button class="icon" data-action="prevDay" title="Previous day">‹</button>
+    <div class="date"><div class="big">${isToday ? 'Today' : d.toLocaleDateString(undefined,{weekday:'long'})}</div>
+      <div class="muted">${d.toLocaleDateString(undefined,{month:'long',day:'numeric',year:'numeric'})}
+      ${isToday ? '' : ` · <button class="link" data-action="goToday">Back to today</button>`}</div></div>
+    <button class="icon" data-action="nextDay" ${isToday?'disabled':''} title="Next day">›</button></div>`;
+
+  if (!state.habits.length){
+    return html + `<div class="card empty"><div class="big">No habits yet</div><p class="muted">Add your first daily habit to get started.</p>
+      <button class="btn" data-action="new">+ Add habit</button></div>`;
+  }
+  html += `<div class="card"><div style="display:flex;justify-content:space-between;align-items:baseline">
+      <strong>${list.length && done===list.length ? '🎉 All done!' : `${done} of ${list.length} done`}</strong>
+      <span class="muted">${list.length ? Math.round(p*100)+'%' : ''}</span></div>
+      <div class="bar"><div style="width:${p*100}%"></div></div></div>`;
+
+  if (!list.length) html += `<div class="card empty muted">Nothing scheduled ${isToday?'today':'this day'}. Enjoy the break 😌</div>`;
+
+  html += list.map(h => {
+    const c = getCount(h,k), dn = c >= h.goal, s = streak(h);
+    const ctrl = h.goal === 1
+      ? `<button class="check ${dn?'on':''}" data-action="toggle" data-id="${h.id}" title="Mark done">${dn?'✓':''}</button>`
+      : `<div class="counter"><button data-action="dec" data-id="${h.id}">−</button><span>${c}/${h.goal}</span><button data-action="inc" data-id="${h.id}">+</button></div>`;
+    const bits = [];
+    if (h.goal > 1) bits.push(`${h.goal} ${esc(h.unit)}`);
+    bits.push(s ? `🔥 ${s} streak` : 'No streak yet');
+    if (h.reminder) bits.push(`⏰ ${fmtTime(h.reminder)}`);
+    return `<div class="habit ${dn?'done':''}"><div class="emoji">${esc(h.emoji||'•')}</div>
+      <div class="info"><div class="name">${esc(h.name)}</div><div class="sub">${bits.join(' · ')}</div>
+      ${h.goal>1 ? `<div class="mini"><div style="width:${habitPct(h,k)*100}%"></div></div>` : ''}</div>${ctrl}</div>`;
+  }).join('');
+
+  if (off.length) html += `<p class="muted" style="margin-top:14px">Not scheduled ${isToday?'today':'this day'}: ${off.map(h=>esc(h.emoji+' '+h.name)).join(', ')}</p>`;
+  return html;
+}
+
+function renderHistory(){
+  const today = new Date(), tk = key(today);
+  const start = addDays(addDays(today,-today.getDay()), -(HEAT_WEEKS-1)*7);
+  const habit = state.habits.find(h => h.id === historyHabit);
+  let cells = '', perfect = 0, tracked = 0;
+  for (let i=0;i<HEAT_WEEKS*7;i++){
+    const d = addDays(start,i), k = key(d);
+    if (k > tk){ cells += `<div class="cell future"></div>`; continue; }
+    const p = habit ? (scheduled(habit,d) ? habitPct(habit,k) : null) : dayPct(d);
+    let cls = 'none', label = 'Nothing scheduled';
+    if (p !== null){
+      tracked++; if (p >= 1) perfect++;
+      cls = p<=0 ? 'l0' : p<0.34 ? 'l1' : p<0.67 ? 'l2' : p<1 ? 'l3' : 'l4';
+      label = Math.round(p*100)+'% complete';
+    }
+    const title = d.toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'})+' — '+label;
+    cells += `<button class="cell ${cls} ${k===tk?'today':''}" data-action="day" data-date="${k}" title="${title}"></button>`;
+  }
+  const opts = `<option value="all">All habits</option>` + state.habits.map(h=>`<option value="${h.id}" ${h.id===historyHabit?'selected':''}>${esc(h.emoji+' '+h.name)}</option>`).join('');
+  return `<div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px">
+      <h2 style="margin:0">Last ${HEAT_WEEKS} weeks</h2><select id="historySelect">${opts}</select></div>
+    <div class="heatwrap"><div class="heatdays">${DAYS.map((d,i)=>`<div>${i%2?d:''}</div>`).join('')}</div><div class="heat">${cells}</div></div>
+    <div class="legend muted">Less <div class="cell l0"></div><div class="cell l1"></div><div class="cell l2"></div><div class="cell l3"></div><div class="cell l4"></div> More
+      <span style="margin-left:auto">Click a day to view or edit it</span></div></div>
+    <div class="grid2">
+      <div class="card"><div class="muted">${habit?'Days completed':'Perfect days'}</div><div class="statbig">${perfect}</div></div>
+      <div class="card"><div class="muted">Days tracked</div><div class="statbig">${tracked}</div></div>
+    </div>`;
+}
+
+function renderStats(){
+  if (!state.habits.length) return `<div class="card empty muted">Add some habits to see stats.</div>`;
+  const thisWeek = avgPct(0,7), lastWeek = avgPct(7,7);
+  let delta = '';
+  if (thisWeek!==null && lastWeek!==null){
+    const diff = Math.round((thisWeek-lastWeek)*100);
+    delta = diff===0 ? `<span class="muted">Same as last week</span>` : `<span class="${diff>0?'up':'down'}">${diff>0?'▲':'▼'} ${Math.abs(diff)}% vs last week</span>`;
+  }
+  let bars = '';
+  for (let i=6;i>=0;i--){
+    const d = addDays(new Date(),-i), p = dayPct(d);
+    bars += `<div class="col" title="${pctStr(p)}"><div class="track"><div class="b" style="height:${(p||0)*100}%"></div></div>
+      <div class="muted">${i===0?'Today':DAYS[d.getDay()]}</div></div>`;
+  }
+  const rows = state.habits.map(h => {
+    const w = rangeStats(h,7), m = rangeStats(h,30);
+    return `<div class="hrow"><div class="emoji">${esc(h.emoji||'•')}</div>
+      <div class="info"><div class="name">${esc(h.name)}</div>
+        <div class="sub">This week ${w.done}/${w.sched} · 30 days ${pctStr(m.pct)} · 🔥 ${streak(h)} now · 🏆 ${bestStreak(h)} best</div>
+        <div class="mini"><div style="width:${(w.pct||0)*100}%;background:var(--good)"></div></div></div>
+      <strong>${pctStr(w.pct)}</strong></div>`;
+  }).join('');
+  return `<div class="card"><div class="muted">Last 7 days</div><div class="statbig">${pctStr(thisWeek)}</div>${delta}
+      <div class="chart">${bars}</div></div>
+    <div class="card"><h2>By habit</h2>${rows}</div>`;
+}
+
+function habitForm(h){
+  const isNew = !h; h = h || {name:'',emoji:'',goal:1,unit:'',days:[0,1,2,3,4,5,6],reminder:''};
+  return `<form class="card" id="habitForm"><h2>${isNew?'New habit':'Edit habit'}</h2>
+    <div class="row">
+      <label class="f" style="flex:0 0 80px;min-width:80px">Emoji<input type="text" name="emoji" maxlength="4" value="${esc(h.emoji)}" placeholder="⭐"></label>
+      <label class="f">Name<input type="text" name="name" required value="${esc(h.name)}" placeholder="e.g. Meditate"></label>
+    </div>
+    <div class="row">
+      <label class="f">Daily goal (1 = simple checkbox)<input type="number" name="goal" min="1" max="999" value="${h.goal}"></label>
+      <label class="f">Unit (optional)<input type="text" name="unit" value="${esc(h.unit)}" placeholder="glasses, pages, min…"></label>
+      <label class="f">Reminder (optional)<input type="time" name="reminder" value="${esc(h.reminder)}"></label>
+    </div>
+    <div class="f muted" style="margin-bottom:6px;font-size:13px">Repeat on</div>
+    <div class="days" style="margin-bottom:16px">${DAY_ORDER.map(d=>`<label class="day"><input type="checkbox" name="day" value="${d}" ${h.days.includes(d)?'checked':''}><span>${DAYS[d]}</span></label>`).join('')}</div>
+    <div class="btns"><button class="btn" type="submit">${isNew?'Add habit':'Save'}</button><button class="btn ghost" type="button" data-action="cancel">Cancel</button></div>
+  </form>`;
+}
+
+function renderHabits(){
+  let html = '';
+  if (editingId) html += habitForm(editingId==='new' ? null : state.habits.find(h=>h.id===editingId));
+  else html += `<div style="margin-bottom:12px"><button class="btn" data-action="new">+ Add habit</button></div>`;
+  html += `<div class="card"><h2>Your habits</h2>` + (state.habits.length ? state.habits.map((h,i)=>`
+    <div class="hrow"><div class="emoji">${esc(h.emoji||'•')}</div>
+      <div class="info"><div class="name">${esc(h.name)}</div>
+        <div class="sub">${daysLabel(h.days)}${h.goal>1?` · ${h.goal} ${esc(h.unit)}`:''}${h.reminder?` · ⏰ ${fmtTime(h.reminder)}`:''}</div></div>
+      <div class="btns">
+        <button class="btn ghost sm" data-action="up" data-id="${h.id}" ${i===0?'disabled':''} title="Move up">↑</button>
+        <button class="btn ghost sm" data-action="down" data-id="${h.id}" ${i===state.habits.length-1?'disabled':''} title="Move down">↓</button>
+        <button class="btn ghost sm" data-action="edit" data-id="${h.id}">Edit</button>
+        <button class="btn danger sm" data-action="delete" data-id="${h.id}">Delete</button></div></div>`).join('')
+    : `<p class="muted">No habits yet.</p>`) + `</div>`;
+
+  const perm = !('Notification' in window) ? 'unsupported' : Notification.permission;
+  html += `<div class="card"><h2>Reminders</h2>
+    <p class="muted">Reminders pop up while this page is open in a browser tab.
+    ${perm==='granted' ? 'Desktop notifications are <strong>on</strong>.' : perm==='denied' ? 'Desktop notifications are blocked in your browser settings, so you\'ll see in-page alerts instead.' : perm==='unsupported' ? 'This browser doesn\'t support desktop notifications, so you\'ll see in-page alerts.' : ''}</p>
+    ${perm==='default' ? `<button class="btn ghost" data-action="notify">Enable desktop notifications</button>` : ''}
+    <button class="btn ghost" data-action="testReminder">Test reminder</button></div>
+    <div class="card"><h2>Backup</h2><p class="muted">Your data is saved in this browser only. Export a backup now and then.</p>
+    <div class="btns"><button class="btn ghost" data-action="export">Export backup</button><button class="btn ghost" data-action="import">Import backup</button></div></div>`;
+  return html;
+}
+
+function render(){
+  document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('active', b.dataset.view===view));
+  $('#main').innerHTML = {today:renderToday, history:renderHistory, stats:renderStats, habits:renderHabits}[view]();
+}
+const $ = s => document.querySelector(s);
+
+/* ---------- Events ---------- */
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-action]'); if (!b || b.disabled) return;
+  const a = b.dataset.action, id = b.dataset.id, h = state.habits.find(x => x.id === id), k = key(viewDate);
+  switch (a){
+    case 'nav': view = b.dataset.view; editingId = null; if (view==='today') viewDate = new Date(); break;
+    case 'prevDay': viewDate = addDays(viewDate,-1); break;
+    case 'nextDay': if (k < todayKey()) viewDate = addDays(viewDate,1); break;
+    case 'goToday': viewDate = new Date(); break;
+    case 'toggle': setCount(h,k, isDone(h,k) ? 0 : 1); break;
+    case 'inc': setCount(h,k, getCount(h,k)+1); break;
+    case 'dec': setCount(h,k, getCount(h,k)-1); break;
+    case 'day': viewDate = parseKey(b.dataset.date); view = 'today'; break;
+    case 'new': editingId = 'new'; view = 'habits'; break;
+    case 'edit': editingId = id; break;
+    case 'cancel': editingId = null; break;
+    case 'up': case 'down': {
+      const i = state.habits.indexOf(h), j = a==='up' ? i-1 : i+1;
+      if (j>=0 && j<state.habits.length){ [state.habits[i],state.habits[j]] = [state.habits[j],state.habits[i]]; save(); }
+      break;
+    }
+    case 'delete':
+      if (!confirm(`Delete "${h.name}"? Its history will be removed too.`)) return;
+      state.habits = state.habits.filter(x => x !== h);
+      for (const d in state.log){ delete state.log[d][id]; if (!Object.keys(state.log[d]).length) delete state.log[d]; }
+      if (editingId === id) editingId = null;
+      save(); break;
+    case 'notify': Notification.requestPermission().then(render); return;
+    case 'testReminder': notify(state.habits[0] || {name:'Test',emoji:'⏰',goal:1}, true); return;
+    case 'export': {
+      const blob = new Blob([JSON.stringify(state,null,2)],{type:'application/json'});
+      const url = URL.createObjectURL(blob), link = document.createElement('a');
+      link.href = url; link.download = `habits-backup-${todayKey()}.json`; link.click(); URL.revokeObjectURL(url);
+      return;
+    }
+    case 'import': $('#importFile').click(); return;
+  }
+  render();
+});
+
+document.addEventListener('submit', e => {
+  if (e.target.id !== 'habitForm') return;
+  e.preventDefault();
+  const f = new FormData(e.target);
+  const days = f.getAll('day').map(Number);
+  if (!days.length){ toast('Pick at least one day.'); return; }
+  const data = {
+    name: f.get('name').trim(), emoji: f.get('emoji').trim(),
+    goal: Math.max(1, parseInt(f.get('goal'),10) || 1), unit: f.get('unit').trim(),
+    reminder: f.get('reminder') || '', days,
+  };
+  if (!data.name) return;
+  if (editingId === 'new') state.habits.push({id:uid(), created:todayKey(), ...data});
+  else Object.assign(state.habits.find(h => h.id === editingId), data);
+  editingId = null; save(); render();
+});
+
+document.addEventListener('change', e => {
+  if (e.target.id === 'historySelect'){ historyHabit = e.target.value; render(); }
+  if (e.target.id === 'importFile'){
+    const file = e.target.files[0]; if (!file) return;
+    file.text().then(t => {
+      const s = JSON.parse(t);
+      if (!s || !Array.isArray(s.habits) || typeof s.log !== 'object') throw new Error();
+      if (!confirm('Replace all current data with this backup?')) return;
+      state = s; save(); render(); toast('Backup imported ✅');
+    }).catch(() => toast('That file is not a valid backup.')).finally(() => { e.target.value = ''; });
+  }
+});
+
+/* ---------- Reminders ---------- */
+let toastTimer;
+function toast(msg){
+  const t = $('#toast'); t.innerHTML = msg; t.classList.add('show');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 7000);
+}
+function notify(h, test){
+  const k = todayKey();
+  const body = h.goal > 1 ? `${getCount(h,k)}/${h.goal} ${h.unit} so far today.` : `Don't forget to do it today!`;
+  const title = `${h.emoji||'⏰'} ${h.name}`;
+  if ('Notification' in window && Notification.permission === 'granted'){
+    try { new Notification(title, {body}); } catch(err) {}
+  }
+  toast(`<strong>${esc(title)}</strong><br><span class="muted">${esc(test ? 'Test reminder: ' + body : body)}</span>`);
+}
+const fired = new Set();
+function checkReminders(){
+  const now = new Date(), k = key(now), mins = now.getHours()*60 + now.getMinutes();
+  state.habits.forEach(h => {
+    if (!h.reminder || !scheduled(h,now) || isDone(h,k)) return;
+    const [hh,mm] = h.reminder.split(':').map(Number);
+    const diff = mins - (hh*60+mm);
+    if (diff < 0 || diff > 5) return; // only fire within 5 min of the time
+    const fk = k + '|' + h.id;
+    if (fired.has(fk)) return;
+    fired.add(fk); notify(h);
+  });
+}
+
+// Roll over to the new day at midnight if the page is left open
+let lastDay = todayKey();
+setInterval(() => {
+  checkReminders();
+  const t = todayKey();
+  if (t !== lastDay){ if (key(viewDate) === lastDay) viewDate = new Date(); lastDay = t; render(); }
+}, 20000);
+
+render(); checkReminders();
+</script>
+</body>
+</html>

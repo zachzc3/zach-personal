@@ -284,7 +284,7 @@
         <span class="sub">Avg ${avgAll} &middot; ${state.movies.filter(m => m.tier === 10).length} Tier-10s</span>
       </div>
       <div class="stat-chip accent-warn">
-        <span class="k">Missing on Letterboxd</span>
+        <span class="k">Needs a Rating</span>
         <span class="v">${missing.length}</span>
         <span class="sub">${missingLbOnly} not in sheet &middot; ${missingWbUnrated} unrated</span>
       </div>
@@ -346,14 +346,34 @@
       if (!sel.length) state.genreView = subId === 'pairs' ? 'pairs' : 'genres';
     }
     document.querySelectorAll('#tabsBar .tab').forEach(el => {
-      el.classList.toggle('active', el.dataset.tab === tab);
+      const on = el.dataset.tab === tab;
+      el.classList.toggle('active', on);
+      if (on) el.setAttribute('aria-current', 'page'); else el.removeAttribute('aria-current');
     });
+    document.body.dataset.tab = tab;
+    centerActiveTab();
     renderCurrentTab();
+    if (tabTapped) { tabTapped = false; scrollToViewTop(); }
     if (filmId && state.byId.has(filmId)) {
       openFilmModal(filmId, false);
     } else if (!$('#filmModal').hidden && !filmId) {
       closeFilmModal(false);
     }
+  }
+
+  // On phones the tab bar scrolls sideways: keep the current tab in sight
+  function centerActiveTab() {
+    const bar = $('#tabsBar'), el = bar.querySelector('.tab.active');
+    if (!el) return;
+    const b = bar.getBoundingClientRect(), r = el.getBoundingClientRect();
+    bar.scrollLeft += r.left + r.width / 2 - (b.left + b.width / 2);
+  }
+
+  // A tapped tab opens at its top, not wherever the last one was scrolled
+  let tabTapped = false;
+  function scrollToViewTop() {
+    const app = $('#app');
+    if (app.getBoundingClientRect().top < 0) app.scrollIntoView({ behavior: 'instant', block: 'start' });
   }
 
   function renderCurrentTab() {
@@ -3035,6 +3055,15 @@
     });
 
     window.addEventListener('hashchange', handleRoute);
+
+    $('#tabsBar').addEventListener('click', e => {
+      const el = e.target.closest('.tab');
+      if (!el || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      if (el.getAttribute('href') === location.hash) scrollToViewTop(); // already here: no hashchange fires
+      else tabTapped = true;
+    });
+    window.addEventListener('resize', centerActiveTab);
+    document.fonts?.ready.then(centerActiveTab);
 
     // Another tab of this browser saved an edit: pick it up here so neither tab overwrites the other
     window.addEventListener('storage', e => {

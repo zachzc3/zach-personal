@@ -18,6 +18,8 @@ Personal movie ranking ledger built around two 1–10 axes—**Rewatchability** 
 - **Excel download** — **Download Excel File** produces an `.xlsx` laid out like the workbook's **All Movies** sheet, formulas included, plus a **Changes** sheet. Paste it over **All Movies** (Paste Special → Formulas and number formats) and the workbook's tier, statistics and Top 100 sheets recalculate. Built by `xlsx.js`, with no libraries.
 - Also in **Sync / Export**: import fresh Letterboxd `watched.csv` / `ratings.csv` exports, or download `data.json` / CSV backups.
 
+On phones the tab bar stays pinned to the top and keeps the current tab in view, and the summary stats are one swipeable row shown only on the Library.
+
 ## Data Sources
 
 - **Personal ratings workbook (`Movie_Ratings.xlsm`)** — Rewatchability, Movie Quality, runtimes, genres, directors, IMDb ratings, and the Top 100 classics tracker (source spreadsheet kept local, not committed).

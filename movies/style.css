@@ -117,7 +117,6 @@ button { cursor: pointer; }
 
 /* Header */
 .site-header {
-  border-bottom: 1px solid var(--line);
   background: var(--bg-elev);
   padding-top: 16px;
 }
@@ -257,15 +256,27 @@ h1 {
 .stat-chip.accent-warn .v { color: var(--gold); }
 
 /* Navigation tabs */
+.tabs-wrap {
+  padding-top: 16px;
+  background: var(--bg-elev);
+  border-bottom: 1px solid var(--line);
+}
 .tabs-bar {
   display: flex;
   gap: 4px;
-  margin-top: 16px;
   overflow-x: auto;
   scrollbar-width: none;
   -webkit-overflow-scrolling: touch;
 }
 @media (max-width: 780px) {
+  .tabs-wrap {
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    padding-top: 6px;
+  }
+  /* Keep jumps clear of the pinned tab bar */
+  #app, #seriesHeroWrap, #matSvgWrap { scroll-margin-top: 52px; }
   .tabs-bar {
     -webkit-mask-image: linear-gradient(to right, #000 88%, transparent 100%);
     mask-image: linear-gradient(to right, #000 88%, transparent 100%);
@@ -1706,7 +1717,36 @@ button.gtag:hover {
     padding-right: 0;
   }
   .detail-head .poster-wrap { width: 92px; }
-  .stats-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  /* One swipeable row of stats, on the Library only */
+  .site-header { padding-top: 10px; }
+  .header-top { gap: 10px; }
+  .back-hub { min-height: 32px; margin-bottom: 2px; }
+  .stats-strip {
+    display: flex;
+    gap: 8px;
+    margin-top: 12px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .stats-strip::-webkit-scrollbar { display: none; }
+  .stat-chip { flex: none; padding: 8px 12px; white-space: nowrap; }
+  body:not([data-tab="library"]) .stats-strip { display: none; }
+
+  /* Library filters: search, then two tidy rows, then swipeable tiers */
+  body[data-tab="library"] .toolbar { gap: 8px; margin-bottom: 10px; }
+  body[data-tab="library"] .search-input { flex-basis: 100%; }
+  #libGenre, #libDecade { flex: 1 1 40%; }
+  #libSort { flex: 1 1 50%; }
+  #tierPills {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    margin-inline: -14px;
+    padding-inline: 14px;
+  }
+  #tierPills::-webkit-scrollbar { display: none; }
+  #tierPills .pill-btn { flex: none; }
+  .main-content { padding-top: 14px; }
   .form-grid { grid-template-columns: 1fr; }
   .substep-row { grid-template-columns: 1fr; gap: 4px; }
   .poster-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }

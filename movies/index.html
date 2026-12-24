@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700;9..144,800&family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=20261222">
+<link rel="stylesheet" href="style.css?v=20261224">
 </head>
 <body>
 <header class="site-header">
@@ -32,7 +32,9 @@
   </div>
 
   <div class="wrap stats-strip" id="statsStrip" aria-label="Summary metrics"></div>
+</header>
 
+<div class="tabs-wrap">
   <nav class="wrap tabs-bar" aria-label="Views" id="tabsBar">
     <a class="tab" href="#library" data-tab="library">Ranked Library <span class="tab-pill" id="pillLibrary"></span></a>
     <a class="tab" href="#missing" data-tab="missing">Missing Ratings <span class="tab-pill pill-warn" id="pillMissing"></span></a>
@@ -44,7 +46,7 @@
     <a class="tab" href="#top100" data-tab="top100">Top 100 <span class="tab-pill" id="pillTop100"></span></a>
     <a class="tab" href="#stats" data-tab="stats">Stats</a>
   </nav>
-</header>
+</div>
 
 <main class="wrap main-content" id="app" aria-live="polite">
   <div class="loading-state">Loading film ledger…</div>
@@ -77,6 +79,6 @@
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
 <script src="xlsx.js?v=20261222"></script>
-<script src="app.js?v=20261222"></script>
+<script src="app.js?v=20261224"></script>
 </body>
 </html>

@@ -2895,11 +2895,15 @@ button {
 .tree-canvas:not([data-level=cards]) .tree-gen-label{display:none}
 .tree-canvas[data-level=dots] .node-body{display:none}
 .tree-canvas[data-level=names] .node-name{position:absolute;left:-49px;width:300px;top:calc(35px + (var(--dot)/2 + 1)*var(--k)*1px);text-align:center;font:500 calc(var(--k)*11px)/1.2 var(--font-sans);text-shadow:0 0 calc(var(--k)*3px) var(--bg),0 0 calc(var(--k)*3px) var(--bg)}
-.tree-line-label{position:absolute;display:flex;align-items:center;gap:7px;height:26px;padding:0 9px 0 4px;margin-top:-28px;transform-origin:0 28px;transform:scale(var(--k));border-radius:8px;font:500 13px var(--font-sans);color:var(--ink);white-space:nowrap;text-shadow:0 0 3px var(--bg),0 0 3px var(--bg)}
+.tree-line-names{position:absolute;display:flex;flex-wrap:wrap;gap:2px 0;padding-bottom:2px;pointer-events:none;transform-origin:0 100%;translate:0 -100%;scale:var(--k)}
+.tree-line-label{position:relative;pointer-events:auto;display:flex;align-items:center;gap:7px;height:26px;padding:0 9px 0 4px;border-radius:8px;font:500 13px var(--font-sans);color:var(--ink);white-space:nowrap;text-shadow:0 0 3px var(--bg),0 0 3px var(--bg)}
 .tree-line-label:hover{background:rgba(30,28,25,.07)}
 .tree-line-label i{width:9px;height:9px;border-radius:50%}
 .tree-line-label b{font-weight:400;color:var(--ink-muted);font-variant-numeric:tabular-nums}
 @media(max-width:740px){.tree-line-label::after{content:"";position:absolute;inset:-9px 0}}
+/* The private edition runs this same app on unlocked data */
+[data-edition=private] a[href="private.html"]{display:none!important}
+.life.open{stroke-dasharray:5 4;stroke-linecap:butt}
 /* People glide between views */
 .glide-layer{position:absolute;inset:0;width:100%;height:100%;z-index:15;pointer-events:none;transition:opacity .22s}
 .glide-layer.landed{opacity:0}
@@ -4054,7 +4058,7 @@ function drawPeople(){
 function paintYear(){
  const y=state.placeYear;let living=0,count=0;
  for(const m of mapPeople){
-  const on=personOnMap(m),alive=on&&y!=null&&m.p.birthYear<=y&&m.p.deathYear>=y;
+  const on=personOnMap(m),alive=on&&y!=null&&!!m.p.birthYear&&m.p.birthYear<=y&&lifeEnd(m.p)>=y;
   if(on)count++;if(alive)living++;
   m.dot?.classList.toggle('off',!on);m.dot?.classList.toggle('past',on&&y!=null&&!alive);
   m.path?.classList.toggle('off',!on||(y!=null&&!(m.p.deathYear<=y)));
@@ -4129,10 +4133,10 @@ function renderMapPanels(){
   lifeLine=lifeLine===b.dataset.line?null:b.dataset.line;lifePick=null;renderPlaceCard(null);
   key.querySelectorAll('.life-key').forEach(k=>k.setAttribute('aria-pressed',k.dataset.line===lifeLine));paintYear();
  });
- const bar=$('#yearBar'),ps=mapPeople.map(m=>m.p),years=ps.flatMap(p=>[p.birthYear,p.deathYear].filter(Boolean));
+ const bar=$('#yearBar'),ps=mapPeople.map(m=>m.p),years=ps.flatMap(p=>[p.birthYear,lifeEnd(p)].filter(Boolean));
  bar.hidden=years.length<2;if(bar.hidden)return;
  const lo=Math.min(...years),hi=Math.max(...years);
- const n=Array(hi-lo+1).fill(0);for(const p of ps)if(p.birthYear&&p.deathYear)for(let y=p.birthYear;y<=p.deathYear;y++)n[y-lo]++;
+ const n=Array(hi-lo+1).fill(0);for(const p of ps)if(p.birthYear&&lifeEnd(p))for(let y=p.birthYear;y<=lifeEnd(p);y++)n[y-lo]++;
  const top=Math.max(1,...n),area='M0 30'+n.map((v,i)=>`L${i} ${(30-v/top*28).toFixed(1)}`).join('')+`L${hi-lo} 30Z`;
  const step=(hi-lo)>250?100:(hi-lo)>80?50:10,ticks=[];for(let y=Math.ceil(lo/step)*step;y<=hi;y+=step)ticks.push(y);
  bar.innerHTML=`<button id="yearPlay" aria-label="Play the years"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path class="go" d="M4.5 2.5v11l9-5.5z"/><path class="wait" d="M4 3h3v10H4zM9 3h3v10H9z"/></svg></button>
@@ -4236,7 +4240,7 @@ async function restoreMedia(){
    try{
      const items=await mediaStore(t.id)||[];
      t.artifacts=[...items,...t.artifacts.filter(a=>!a.local)];
-   }catch{showToast('Local media unavailable. Use a regular browser window.')}
+   }catch{document.documentElement.dataset.edition!=='private'&&showToast('Local media unavailable. Use a regular browser window.')}
  }
 }
 async function addMedia(e){
@@ -4466,17 +4470,18 @@ function lineBlock(people){
  const all=[...pos.values()];
  return {pos,w:Math.max(...all.map(q=>q.x))+204,h:Math.max(...all.map(q=>q.y))+72};
 }
-function packBlocks(blocks,maxW,head,gap,minW){
+function packBlocks(blocks,maxW,head,gap,minW,scale){
+ const wide=b=>Math.max(b.w,minW,b.names/scale);
  const spots=[],left=[...blocks];let y=0,W=0;
  while(left.length){
-  const lead=left.shift(),H=lead.h;let x=Math.max(lead.w,minW)+gap;
-  spots.push([lead,0,y+head]);
+  const lead=left.shift(),H=lead.h;let x=wide(lead)+gap;
+  spots.push([lead,0,y+head*lead.rows]);
   // Fill the space beside the leading block with columns of smaller ones.
   for(;;){
    let cy=0,cw=0;
    for(let i=0;i<left.length;){
-    const b=left[i],w=Math.max(b.w,minW),need=cy?head+gap*.4+b.h:b.h;
-    if(x+w<=maxW&&cy+need<=Math.max(H,cy?0:b.h*(b.h<=H*1.15))){spots.push([b,x,y+head+cy+need-b.h]);cy+=need;cw=Math.max(cw,w);left.splice(i,1)}else i++;
+    const b=left[i],w=wide(b),need=cy?head*b.rows+gap*.4+b.h:b.h+head*(b.rows-lead.rows);
+    if(x+w<=maxW&&cy+need<=Math.max(H,cy?0:b.h*(b.h<=H*1.15))){spots.push([b,x,y+head*lead.rows+cy+need-b.h]);cy+=need;cw=Math.max(cw,w);left.splice(i,1)}else i++;
    }
    if(!cy)break;
    x+=cw+gap;
@@ -4492,7 +4497,19 @@ function treeLayout(people){
  const box=$('#treeViewport').getBoundingClientRect(),w=box.width||innerWidth,key=people.map(p=>p.id).join('|')+w;
  const cached=overviewCache.get(tree);if(cached?.key===key)return cached.value;
  const by=new Map(people.map(p=>[p.id,p])),inset=treeInsets();
- const blocks=familyLines(tree.people).map(l=>({l,members:l.ids.map(i=>by.get(i)).filter(Boolean)})).filter(b=>b.members.length).map(b=>({...lineBlock(b.members),line:b.l,count:b.members.length}));
+ const joined=new Map();
+ for(const l of familyLines(tree.people)){
+  const members=l.ids.map(i=>by.get(i)).filter(Boolean);if(!members.length)continue;
+  if(!joined.has(l.block))joined.set(l.block,[]);
+  joined.get(l.block).push({line:l,members});
+ }
+ const room=Math.max(200,w-treeInsets().side*2);
+ const blocks=[...joined.values()].map(parts=>{
+  // Several sides share one block: allow for their names wrapping.
+  let rows=1,x=0,names=0;if(parts.length>1)for(const {line} of parts){const n=line.name.length*7.6+62;if(x&&x+n>room){rows++;x=0}x+=n;names=Math.max(names,x)}
+  const members=parts.flatMap(p=>p.members);
+  return {...lineBlock(members),parts,rows,names,count:members.length};
+ });
  blocks.sort((a,b)=>b.count-a.count||b.w-a.w);
  const vw=Math.max(200,w-inset.side*2),vh=Math.max(200,(box.height||innerHeight)-inset.top-inset.bottom);
  const widest=Math.max(...blocks.map(b=>b.w),1);
@@ -4501,7 +4518,7 @@ function treeLayout(people){
  const attempt=scale=>{
   let top=null;
   for(let i=0;i<=16;i++){
-   const p=packBlocks(blocks,Math.max(widest,vw/scale)*(1-i/16)+widest*i/16+1,28/scale,(innerWidth<=740?18:28)/scale,Math.min(innerWidth<=740?156:190,vw)/scale);
+   const p=packBlocks(blocks,Math.max(widest,vw/scale)*(1-i/16)+widest*i/16+1,28/scale,(innerWidth<=740?18:28)/scale,Math.min(innerWidth<=740?156:190,vw)/scale,scale);
    p.scale=Math.min(1,vw/p.W,vh/p.H);if(!top||p.scale>top.scale)top=p;
   }
   return top;
@@ -4511,7 +4528,11 @@ function treeLayout(people){
  const positions=new Map(),labels=[];
  for(const [b,x,y] of best.spots){
   for(const [id,q] of b.pos)positions.set(id,{x:x+q.x,y:y+q.y});
-  labels.push({line:b.line,count:b.count,x,y,w:b.w,h:b.h});
+  labels.push({x,y,room,parts:b.parts.map(({line,members})=>{
+   if(b.parts.length===1)return {line,count:b.count,x,y,w:b.w,h:b.h};
+   const q=members.map(p=>positions.get(p.id)),x0=Math.min(...q.map(a=>a.x)),y0=Math.min(...q.map(a=>a.y));
+   return {line,count:members.length,x:x0,y:y0,w:Math.max(...q.map(a=>a.x))+204-x0,h:Math.max(...q.map(a=>a.y))+72-y0};
+  })});
  }
  const value={positions,colWidth:318,colKeys:[],labels,width:best.W,height:best.H};
  overviewCache.set(tree,{key,value});return value;
@@ -4630,6 +4651,28 @@ let lifePick=null,lifeLine=null,lifeSwept=false;
 function surname(p){
  return p.lastName||p.name.replace(/\(.*?\)/g,' ').replace(/[.,\s]+$/,'').trim().split(/\s+/).pop();
 }
+// No recorded death within 100 years of birth: draw the life as still open.
+const THIS_YEAR=new Date().getFullYear();
+const openLife=p=>!!p.birthYear&&!p.deathYear&&p.birthYear<=THIS_YEAR&&THIS_YEAR-p.birthYear<=100;
+const lifeEnd=p=>p.deathYear||(openLife(p)?THIS_YEAR:null);
+// When nearly everyone is related, one colour says nothing. Colour each
+// grandparent's side instead, with the closest relatives as their own line.
+function grandparentSides(members,near,first){
+ const above=p=>{const out=new Set([p]);for(const a of out)for(const b of near(a.parents))out.add(b);return out};
+ const reach=new Map(members.map(p=>[p,above(p).size])),most=Math.max(...reach.values());
+ const root=members.includes(first)&&reach.get(first)>=most*.6?first:members.find(p=>reach.get(p)===most);
+ const parents=near(root.parents).sort((a,b)=>(a.sex==='F')-(b.sex==='F'));
+ const heads=parents.flatMap(p=>near(p.parents).sort((a,b)=>(a.sex==='F')-(b.sex==='F')));
+ if(heads.length<2)return null;
+ const side=new Map(),home=new Set([root,...parents]);
+ for(const p of parents)for(const c of near(p.children))home.add(c);
+ for(const p of home)if(!parents.includes(p)){for(const c of near(p.children))home.add(c);for(const c of near(p.spouses))home.add(c)}
+ for(const p of home)side.set(p,root);
+ for(const h of heads)for(const p of above(h))if(!side.has(p))side.set(p,h);
+ const queue=[...heads.flatMap(h=>[...above(h)]),...home];
+ for(const p of queue)for(const b of near([...p.children,...p.spouses,...p.parents]))if(!side.has(b)){side.set(b,side.get(p));queue.push(b)}
+ return {root,sides:[root,...heads].map(h=>({head:h,members:members.filter(p=>side.get(p)===h)})).filter(x=>x.members.length)};
+}
 function familyLines(people){
  const byId=new Map(people.map(p=>[p.id,p])),near=ids=>(ids||[]).map(i=>byId.get(i)).filter(Boolean);
  const seen=new Set(),lines=[];
@@ -4652,7 +4695,15 @@ function familyLines(people){
   };
   visit(tip);if(mate)visit(mate);
   members.forEach(visit);
-  lines.push({id:p.id,name:names.join(' & '),count:members.length,ids:members.map(a=>a.id),rows:rows.filter(a=>a.birthYear||a.deathYear)});
+  const split=members.length>30&&members.length>people.length*.6?grandparentSides(members,near,people[0]):null;
+  if(split){
+   for(const {head,members:some} of split.sides){
+    const own=new Set(some);
+    lines.push({id:head===split.root?p.id:'side:'+head.id,block:p.id,name:head===split.root?'Closest family':surname(head),count:some.length,ids:some.map(a=>a.id),rows:rows.filter(a=>own.has(a)&&(a.birthYear||a.deathYear))});
+   }
+   continue;
+  }
+  lines.push({id:p.id,block:p.id,name:names.join(' & '),count:members.length,ids:members.map(a=>a.id),rows:rows.filter(a=>a.birthYear||a.deathYear)});
  }
  lines.sort((a,b)=>b.count-a.count);
  lines.forEach((l,i)=>l.color=i<LIFE_COLORS.length&&l.count>2?LIFE_COLORS[i]:LIFE_OTHER);
@@ -4667,13 +4718,13 @@ function renderLifelines(){
  if(!shown.some(p=>p.id===lifePick))lifePick=null;
  if(!lines.some(l=>l.id===lifeLine))lifeLine=null;
  root.innerHTML=`<div class="lifelines-inner"><h1>${group?esc(group.name):'Every life, one line'}</h1>
-  <p class="life-sub">${group?`${esc(group.note)}. ${group.ids.size} people. ${everyoneButton}`:''}<span class="${group?'life-how':''}">Each line runs from birth to death. Thin uprights join children to their parents.${missing?` ${missing} without a recorded year ${missing===1?'is':'are'} not shown.`:''}</span></p>
+  <p class="life-sub">${group?`${esc(group.note)}. ${group.ids.size} people. ${everyoneButton}`:''}<span class="${group?'life-how':''}">Each line runs from birth to death. Thin uprights join children to their parents.${shown.some(openLife)?' Dashed lines have no recorded death.':''}${missing?` ${missing} without a recorded year ${missing===1?'is':'are'} not shown.`:''}</span></p>
   <div class="life-stage"><div class="life-keys">${lines.map(l=>`<button class="life-key" data-line="${esc(l.id)}" aria-pressed="false" title="Show only this line"><i style="background:${l.color}"></i><span>${esc(l.name)}</span><b>${l.count}</b></button>`).join('')}</div>
   <div class="life-chart"></div></div><div class="life-card" aria-live="polite"></div></div>`;
  const box=root.querySelector('.life-chart'),card=root.querySelector('.life-card');
  if(getComputedStyle(box).position==='relative')box.style.height=Math.min(660,shown.length*22+lines.length*46+40)+'px';
  const W=box.clientWidth,H=box.clientHeight;
- const years=shown.flatMap(p=>[p.birthYear,p.deathYear].filter(Boolean));
+ const years=shown.flatMap(p=>[p.birthYear,lifeEnd(p)].filter(Boolean));
  const from=Math.floor(Math.min(...years)/50)*50,to=Math.max(from+50,Math.ceil(Math.max(...years)/10)*10);
  const L=14,R=18,B=24,x=y=>L+(y-from)/(to-from)*(W-L-R);
  const GAP=2.2,step=Math.min(24,(H-B-8)/(shown.length+GAP*(lines.length-1))),row=new Map(),lineOf=new Map();
@@ -4690,8 +4741,8 @@ function renderLifelines(){
  }
  const thick=Math.max(1.6,Math.min(4,step*.55));
  for(const p of shown){
-  const y=row.get(p.id),c=lineOf.get(p.id).color,b=p.birthYear,d=p.deathYear;
-  svg+=b&&d&&d>b?`<line class="life" data-p="${esc(p.id)}" x1="${x(b)}" x2="${x(d)}" y1="${y}" y2="${y}" stroke="${c}" stroke-width="${thick}" stroke-linecap="round"/>`
+  const y=row.get(p.id),c=lineOf.get(p.id).color,b=p.birthYear,d=lifeEnd(p);
+  svg+=b&&d&&d>b?`<line class="life${p.deathYear?'':' open'}" data-p="${esc(p.id)}" x1="${x(b)}" x2="${x(d)}" y1="${y}" y2="${y}" stroke="${c}" stroke-width="${thick}" stroke-linecap="round"/>`
    :`<circle class="dot" data-p="${esc(p.id)}" cx="${x(b||d)}" cy="${y}" r="${thick}" fill="${c}"/>`;
  }
  box.innerHTML=`<svg viewBox="0 0 ${W} ${H}" tabindex="0" role="group" aria-label="${shown.length} lifelines, ${Math.min(...years)} to ${Math.max(...years)}. Use the up and down arrows to move between people and Enter to open a profile.">${svg}</svg>`;
@@ -4724,7 +4775,7 @@ function renderLifelines(){
   let best=null,score=e.pointerType==='mouse'?14:30;
   for(const p of shown){
    if(lifeLine&&lineOf.get(p.id).id!==lifeLine)continue;
-   const a=x(p.birthYear||p.deathYear),b=x(p.deathYear||p.birthYear),dx=Math.max(a-px,0,px-b),d=Math.hypot(dx,(row.get(p.id)-py)*1.5);
+   const a=x(p.birthYear||p.deathYear),b=x(lifeEnd(p)||p.birthYear),dx=Math.max(a-px,0,px-b),d=Math.hypot(dx,(row.get(p.id)-py)*1.5);
    if(d<score){score=d;best=p.id}
   }
   return best;
@@ -5229,7 +5280,8 @@ function renderTreeView() {
     dotPaths.push(`<path class="tree-edge couple ${!hasSel?"":lineage.has(p.id)&&lineage.has(sid)?"highlighted":"dimmed"}" style="stroke:${colors.get(p.id)}" d="M${a.x+102} ${a.y+36}V${b.y+36}"/>`);
   }
   edgesSvg.innerHTML = `<g class="card-edges">${paths.join("")}</g><g class="dot-edges">${dotPaths.join("")}</g>`;
-  const lineLabels = (layout.labels || []).map((b, i) => `<button class="tree-line-label" data-block="${i}" style="left:${b.x}px;top:${b.y}px" title="Zoom to this family line"><i style="background:${b.line.color}"></i>${esc(b.line.name)}<b>${b.count}</b></button>`).join("");
+  const parts = (layout.labels || []).flatMap((b) => b.parts);
+  const lineLabels = (layout.labels || []).map((b) => `<div class="tree-line-names" style="left:${b.x}px;top:${b.y}px;width:${b.room}px">${b.parts.map((l) => `<button class="tree-line-label" data-part="${parts.indexOf(l)}" title="Zoom to this family line"><i style="background:${l.line.color}"></i>${esc(l.line.name)}<b>${l.count}</b></button>`).join("")}</div>`).join("");
 
   nodesEl.innerHTML = genLabelsHtml + lineLabels + visiblePeople.map((p) => {
     const pos = layout.positions.get(p.id);
@@ -5252,7 +5304,7 @@ function renderTreeView() {
   }).join("");
 
   nodesEl.querySelectorAll(".tree-line-label").forEach((b) => {
-    b.onclick = () => fitBox((({x, y, w, h}) => ({x, y, w, h}))(layout.labels[b.dataset.block]), .9, true);
+    b.onclick = () => fitBox((({x, y, w, h}) => ({x, y, w, h}))(parts[b.dataset.part]), .9, true);
   });
   nodesEl.querySelectorAll(".person-node").forEach((node) => {
     node.onkeydown=e=>{if(e.key==="Enter")selectPerson(node.dataset.personId)};

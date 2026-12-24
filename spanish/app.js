@@ -267,14 +267,14 @@ const renderSaved = () => {
   cardList = [];
   const el = $("#savedOut");
   $("#savedCount").textContent = saved.length ? `(${saved.length})` : "";
-  if (!saved.length) { el.innerHTML = `<p class="empty big">Tap <b>Save</b> on any card and it lands here. Saved words stay in this browser on this device.</p>`; return; }
+  if (!saved.length) { el.innerHTML = `<p class="empty big">Tap <b>Save</b> on any card and it lands here.</p>${backup.html()}`; return; }
   el.innerHTML = `<div class="phead"><div><p class="kicker">Mis palabras</p><h2>${saved.length} saved</h2></div>
     <div class="row"><button class="primary" data-act="practiceSaved">Practice these</button><button class="ghost" data-act="copy">Copy list</button></div></div>
     <ul class="slist">${saved.map(it => { const i = reg(it); const b = boxes[keyOf(it)] || 0;
       return `<li class="${gclass(it)}" data-i="${i}"><span class="pic">${esc(it.emoji)}</span><span class="st"><b>${esc(spoken(it))}</b><span>${esc(it.en)}</span></span>
       <span class="lvl" title="How well you know it">${"●".repeat(b)}${"○".repeat(Math.max(0, 4 - b))}</span>
       <button data-act="say">Hear</button><button data-act="unsave" class="ghost">Remove</button></li>`; }).join("")}</ul>
-    <p class="hint">Saved words stay in this browser on this device. Copy the list to move it to Anki or your notes.</p>`;
+    <p class="hint">Copy the list to move it to Anki or your notes.</p>${backup.html()}`;
 };
 
 /* ---------- resources ---------- */
@@ -408,6 +408,8 @@ const bump = (it, ok) => {
   const d = new Date(); d.setDate(d.getDate() + WAIT[boxes[k]]); due[k] = dayStr(d);
   store.set("box", boxes); store.set("due", due);
 };
+
+const backup = window.Backup({ esc, store, toast, today, wait: WAIT });
 
 /* ---------- tabs ---------- */
 const tabs = ["learn", "game", "verbs", "practice", "saved", "res"];

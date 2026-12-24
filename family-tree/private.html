@@ -3,17 +3,17 @@
 <meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
 <title>Family Archive · Private edition</title>
 <style>
-*{box-sizing:border-box}body{margin:0;color:#183d35;background:radial-gradient(ellipse at top,#fffdf7,#edeae1);font:15px/1.5 system-ui;display:grid;place-items:center;min-height:100dvh}main{width:min(92%,425px);padding:36px 28px;border:1px solid #ddd9ce;border-radius:20px;background:#fffef9;box-shadow:0 12px 60px #423c2810}h1{font:42px Georgia;margin:18px 0 0;letter-spacing:-1.5px}small{font-size:11px;letter-spacing:2px}p{color:#575e56}a{color:inherit}label{font-weight:600}button,input{font:inherit;border-radius:10px;padding:12px;width:100%;margin-top:9px;border:1px solid #bbb}button{background:#214d42;color:white;cursor:pointer;border:none;font-weight:600}#status{min-height:24px;color:#8b421c;font-size:14px}section{position:fixed;inset:0;background:#214d42}header{display:flex;justify-content:space-between;align-items:center;height:44px;color:white;padding:0 12px;font-size:13px}header button{width:auto;background:white;color:#214d42;margin:0;padding:5px 14px}.acts{display:flex;gap:8px}[hidden]{display:none!important}@media(max-width:560px){.wide{display:none}header button{min-height:36px}}iframe{width:100%;height:calc(100% - 44px);border:0;display:block;background:#faf9f4}
+*{box-sizing:border-box}body{margin:0;color:#183d35;background:radial-gradient(ellipse at top,#fffdf7,#edeae1);font:15px/1.5 system-ui;display:grid;place-items:center;min-height:100dvh}main{width:min(92%,425px);padding:36px 28px;border:1px solid #ddd9ce;border-radius:20px;background:#fffef9;box-shadow:0 12px 60px #423c2810}h1{font:42px Georgia;margin:18px 0 0;letter-spacing:-1.5px}small{font-size:11px;letter-spacing:2px}p{color:#575e56}a{color:inherit}label{font-weight:600}button,input{font:inherit;border-radius:10px;padding:12px;width:100%;margin-top:9px;border:1px solid #bbb}button{background:#214d42;color:white;cursor:pointer;border:none;font-weight:600}#status{min-height:24px;color:#8b421c;font-size:14px}section{position:fixed;inset:0;background:#214d42}header{display:flex;justify-content:space-between;align-items:center;height:44px;color:white;padding:0 12px;font-size:13px}header button{width:auto;background:white;color:#214d42;margin:0;padding:5px 14px}.acts{display:flex;gap:8px}[hidden]{display:none!important}@media(max-width:560px){.wide{display:none}header{gap:8px}.acts{gap:6px}header button{min-height:36px;padding:5px 11px;white-space:nowrap}}iframe{width:100%;height:calc(100% - 44px);border:0;display:block;background:#faf9f4}
 </style></head><body>
 <main><small>PRIVATE EDITION</small><h1>Family Archive</h1>
 <p>Enter the family password to open the complete collection. Your browser unlocks it on this device.</p>
 <form><label for="pass">Archive password</label><input type="password" id="pass" autocomplete="off" required>
 <button id="unlock">Unlock archive</button><div role="status" id="status"></div></form>
 <a href="./">← Historical edition</a></main>
-<section hidden><header><span>Private<span class="wide"> · Changes last until locked or refreshed</span></span><span class="acts"><button id="swap" hidden>Earlier version</button><button id="lock">Lock</button></span></header></section>
+<section hidden><header><span>Private<span class="wide"> · Changes last until locked or refreshed</span></span><span class="acts"><button id="save" hidden>Save fixes</button><button id="swap" hidden>Earlier version</button><button id="lock">Lock</button></span></header></section>
 <script>
-const swap=document.querySelector('#swap'), form=document.querySelector('form'), section=document.querySelector('section'), main=document.querySelector('main'), pass=document.querySelector('#pass'), msg=document.querySelector('#status'), btn=document.querySelector('#unlock');
-let session=0,editions=null,showing='current';
+const saveBtn=document.querySelector('#save'), swap=document.querySelector('#swap'), form=document.querySelector('form'), section=document.querySelector('section'), main=document.querySelector('main'), pass=document.querySelector('#pass'), msg=document.querySelector('#status'), btn=document.querySelector('#unlock');
+let session=0,editions=null,showing='current',vault=null,fixes=[],unsaved=false;
 // The archive holds an earlier copy of the app with the full family data. Let
 // that copy run unseen, ask it for its data, and put the data into the current
 // app. It all happens in this browser. If it can't work, the earlier copy shows.
@@ -60,7 +60,7 @@ async function modernise(earlier,app){
  try{
   const tree=tidy(JSON.parse(data));
   if(!tree.people.length){why='the family data was empty';return null}
-  const text='const CORTEZ_TREE='+JSON.stringify(tree).replace(/</g,'\\u003c')+';';
+  const text='const CORTEZ_TREE='+JSON.stringify(tree).replace(/</g,'\\u003c')+';\nconst FAMILY_FIXES=[]/*fixes*/;';
   return inject(app.replace(line,()=>text).replace(/<html\b/,'<html data-edition="private"').replace(/<title>.*?<\/title>/,'<title>Private edition · Family Archive</title>'),
    `setTimeout(()=>parent.postMessage({appReady:document.querySelectorAll('.person-node').length},'*'),50)`);
  }catch{why='the family data had an unexpected shape';return null}
@@ -77,14 +77,41 @@ function show(which){
  const frame=document.createElement('iframe');
  frame.title='Full family archive';
  frame.setAttribute('sandbox','allow-scripts allow-downloads allow-popups allow-popups-to-escape-sandbox allow-modals');
- frame.srcdoc=editions[which];section.append(frame);
- swap.hidden=!editions.current;document.querySelector('.wide').textContent=editions.current?' · Changes last until locked or refreshed':' · Showing the earlier version ('+why+')';swap.textContent=which==='current'?'Earlier version':'New version';
+ frame.srcdoc=which==='current'?editions.current.replace('const FAMILY_FIXES=[]/*fixes*/;',()=>'const FAMILY_FIXES='+JSON.stringify(fixes).replace(/</g,'\\u003c')+';'):editions.earlier;section.append(frame);
+ swap.hidden=!editions.current;document.querySelector('.wide').textContent=editions.current?' · Changes last until locked or refreshed':' · Showing the earlier version ('+why+')';swap.textContent=which==='current'?'Earlier version':'New version';markFixes();
+}
+// Decisions about duplicates are saved as their own small encrypted file.
+const AES=(salt,use)=>crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt,iterations:600000},vault,{name:'AES-GCM',length:256},false,[use]);
+function markFixes(){saveBtn.hidden=!unsaved||showing!=='current'}
+addEventListener('message',e=>{
+ const frame=section.querySelector('iframe');
+ if(!frame||e.source!==frame.contentWindow||!Array.isArray(e.data?.familyFixes))return;
+ fixes=e.data.familyFixes;unsaved=true;markFixes();
+});
+addEventListener('beforeunload',e=>{if(unsaved)e.preventDefault()});
+saveBtn.onclick=async()=>{
+ saveBtn.disabled=true;
+ try{
+  const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));
+  const sealed=await crypto.subtle.encrypt({name:'AES-GCM',iv},await AES(salt,'encrypt'),new TextEncoder().encode(JSON.stringify(fixes)));
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([salt,iv,sealed],{type:'application/octet-stream'}));a.download='family-fixes.bin';a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+  unsaved=false;markFixes();document.querySelector('.wide').textContent=' · Saved to family-fixes.bin in your downloads';
+ }finally{saveBtn.disabled=false}
+};
+async function savedFixes(){
+ try{
+  const r=await fetch('./family-fixes.bin',{credentials:'omit',cache:'no-cache'});if(!r.ok)return [];
+  const d=new Uint8Array(await r.arrayBuffer());
+  const list=JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:d.slice(16,28)},await AES(d.slice(0,16),'decrypt'),d.subarray(28))));
+  return Array.isArray(list)?list:[];
+ }catch{return []}
 }
 swap.onclick=()=>show(showing==='current'?'earlier':'current');
 function lock(){
- session++;editions=null;section.querySelector('iframe')?.remove();section.hidden=true;main.hidden=false;pass.value='';msg.textContent='';btn.disabled=false;
+ session++;editions=null;vault=null;fixes=[];unsaved=false;saveBtn.hidden=true;section.querySelector('iframe')?.remove();section.hidden=true;main.hidden=false;pass.value='';msg.textContent='';btn.disabled=false;
 }
-document.querySelector('#lock').onclick=lock;
+document.querySelector('#lock').onclick=()=>{if(!unsaved||confirm('Your duplicate fixes are not saved yet. Lock and lose them?'))lock()};
 addEventListener('pagehide',lock);
 form.onsubmit=async event=>{
  event.preventDefault();
@@ -97,6 +124,7 @@ form.onsubmit=async event=>{
   const data=new Uint8Array(await response.arrayBuffer());
   const raw=await crypto.subtle.importKey('raw',password,'PBKDF2',false,['deriveKey']);
   password.fill(0);
+  vault=raw;
   const key=await crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt:data.slice(0,16),iterations:600000},raw,{name:'AES-GCM',length:256},false,['decrypt']);
   const packed=await crypto.subtle.decrypt({name:'AES-GCM',iv:data.slice(16,28)},key,data.subarray(28));
   const html=await new Response(new Blob([packed]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
@@ -104,10 +132,12 @@ form.onsubmit=async event=>{
   if(current!==session)return;
   const merged=await modernise(html,app);
   if(current!==session)return;
-  editions={earlier:html,current:merged};
+  const saved=await savedFixes();
+  if(current!==session)return;
+  fixes=saved;editions={earlier:html,current:merged};
   main.hidden=true;section.hidden=false;show(editions.current?'current':'earlier');
  }catch(e){
-  if(current===session){msg.textContent=e.name==='OperationError'?'Unable to unlock. Check the password and try again.':'Unable to load. Check your connection and use a current browser.';pass.focus()}
+  if(current===session){vault=null;msg.textContent=e.name==='OperationError'?'Unable to unlock. Check the password and try again.':'Unable to load. Check your connection and use a current browser.';pass.focus()}
  }finally{btn.disabled=false}
 };
 </script></body></html>

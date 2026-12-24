@@ -2904,6 +2904,26 @@ button {
 /* The private edition runs this same app on unlocked data */
 [data-edition=private] a[href="private.html"]{display:none!important}
 .life.open{stroke-dasharray:5 4;stroke-linecap:butt}
+/* Deciding on duplicate people */
+.drawer-also{font-size:13px;color:var(--ink-muted);margin:0 0 12px}
+#cases .dup,#cases .dup-pick,#cases .dup-done{display:block;background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px;margin:0 0 14px}
+#cases .dup p{margin:0 0 10px;font-size:13.5px}
+#cases .dup-why{color:var(--accent);font-weight:500}
+.dup-two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.dup-two label{display:block;border:1px solid var(--line);border-radius:10px;padding:12px;cursor:pointer;min-width:0}
+.dup-two label:has(input:checked){border-color:#214d42;box-shadow:inset 0 0 0 1px #214d42}
+.dup-name{display:flex;gap:9px;align-items:flex-start;font-size:15px}
+.dup-name input{margin:3px 0 0;flex:none;width:16px;height:16px;accent-color:#214d42}
+.dup-two dl{display:grid;grid-template-columns:62px minmax(0,1fr);gap:5px 8px;margin:10px 0 0;font-size:12.5px;line-height:1.4}
+.dup-two dt{color:var(--ink-muted)}.dup-two dd{margin:0;overflow-wrap:anywhere}.dup-two dd.differs{font-weight:600}
+#cases .dup-act{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:12px}
+#cases .dup-act button,#cases .dup-pick button,#cases .dup-done button{min-height:40px;padding:0 16px;border-radius:999px;border:1px solid var(--line);background:var(--bg-warm);color:var(--ink);font:500 13px var(--font-sans);margin:0}
+#cases .dup-act .same,#cases .dup-pick button{background:#214d42;border-color:#214d42;color:#fff}
+#cases .dup-act small{color:var(--ink-muted);font:400 12px/1.4 var(--font-sans);letter-spacing:0;text-transform:none;flex:1 1 220px;max-width:none;width:auto}
+#cases .dup-pick{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:13.5px}
+#cases .dup-pick b{width:100%}#cases .dup-pick input{flex:1 1 200px;min-width:0;min-height:40px;padding:0 12px;border:1px solid var(--line);border-radius:10px;font:400 14px var(--font-sans);background:#fff}
+#cases .dup-done p{max-width:none;display:flex;justify-content:space-between;align-items:center;gap:10px;margin:8px 0 0;font-size:13.5px}
+@media(max-width:560px){.dup-two{grid-template-columns:1fr}}
 /* Names sit on the page colour so links pass behind them */
 .tree-canvas[data-level=names] .node-name{line-height:1.18;overflow:visible;text-overflow:clip}
 .tree-canvas[data-level=names] .node-name span{background:color-mix(in srgb,var(--bg) 88%,transparent);box-decoration-break:clone;-webkit-box-decoration-break:clone;padding:0 calc(var(--k)*2px)}
@@ -4356,13 +4376,163 @@ function issueNotice(p){
  const rows=dateIssues(getTree().people).filter(r=>r.ids.includes(p.id));
  return rows.length?'<div class="date-note"><b>Dates to check</b>'+rows.map(r=>'<p>'+esc(r.body)+'</p>').join('')+'</div>':'';
 }
+// ---------------- DUPLICATE PEOPLE (private edition) ----------------
+// The recorded tree is never edited. Each decision is a small note, "these two
+// are one person" or "they are different", replayed over a copy of the tree.
+const isPrivate=()=>document.documentElement.dataset.edition==='private';
+const plainName=n=>n.replace(/\(.*?\)/g,' ').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z ]/g,' ').replace(/\b(jr|sr|ii|iii|iv)\b/g,' ').trim().split(/\s+/);
+let fixes=[],recorded=null;
+function startFixes(tree){
+ recorded={people:JSON.stringify(tree.people),links:tree.artifacts.map(a=>[...(a.personIds||[])])};
+ fixes=typeof FAMILY_FIXES!=='undefined'?FAMILY_FIXES:[];
+ if(fixes.length){const lost=replayFixes(tree);if(lost)setTimeout(()=>showToast(`${lost} saved ${lost===1?'decision no longer matches':'decisions no longer match'} the records`),900)}
+}
+function replayFixes(tree){
+ const base=JSON.parse(recorded.people),known=new Set(base.map(p=>p.id)),added=tree.people.filter(p=>!known.has(p.id)&&String(p.id).startsWith('p-'));
+ const by=new Map(base.map(p=>[p.id,p])),now=new Map();let lost=0;
+ const find=(id,name,born)=>{
+  let p=by.get(id);
+  if(!p||p.name!==name){const same=base.filter(q=>q.name===name&&(q.birthYear||null)===(born||null));p=same.length===1?same[0]:null}
+  if(!p)return null;
+  let at=p.id;while(now.has(at))at=now.get(at);return at;
+ };
+ tree.people=[...base,...added];tree.artifacts.forEach((a,i)=>{if(recorded.links[i])a.personIds=[...recorded.links[i]]});
+ const live=new Map(tree.people.map(p=>[p.id,p]));
+ for(const f of fixes){
+  const a=find(f.keep,f.keepName,f.keepBorn),b=find(f.drop,f.dropName,f.dropBorn);f.lost=!a||!b;
+  if(f.lost){lost++;continue}
+  if(f.same&&a!==b){joinPeople(tree,live,a,b);now.set(b,a)}
+ }
+ for(const c of [layoutCache,groupCache,overviewCache,starCache])c.delete(tree);
+ state.treeFitted=undefined;state.group=null;
+ if(!live.has(state.selectedPersonId))state.selectedPersonId=tree.people[0]?.id;
+ return lost;
+}
+function joinPeople(tree,live,keep,drop){
+ const a=live.get(keep),b=live.get(drop),uniq=l=>[...new Set(l)];
+ for(const [year,date,place] of [['birthYear','birthDate','birthPlace'],['deathYear','deathDate','deathPlace']]){
+  if(!a[year]&&b[year]){a[year]=b[year];a[date]=b[date]}
+  if(!a[place])a[place]=b[place];
+ }
+ for(const k of ['sex','occupation','bio'])if(!a[k]||a[k]==='U')a[k]=b[k]||a[k];
+ a.also=uniq([...(a.also||[]),b.name,...(b.also||[])]).filter(n=>n!==a.name);
+ // Keep what the other record said, even where the two disagree.
+ for(const e of b.events){
+  if(a.events.some(x=>x.type===e.type&&x.year===e.year&&(x.place||'')===(e.place||'')))continue;
+  const clash=['birth','death'].includes(e.type)&&a.events.some(x=>x.type===e.type);
+  a.events.push(clash?{...e,type:'review',title:e.title+' (other record)'}:e);
+ }
+ a.events.sort((x,y)=>(x.year||9999)-(y.year||9999));
+ for(const k of ['rawSources','rawNotes'])a[k]=[...(a[k]||[]),...(b[k]||[])];
+ for(const k of ['parents','children','spouses'])a[k]=[...a[k],...b[k]];
+ a.parentSets=[...(a.parentSets||[]),...(b.parentSets||[])];
+ live.delete(drop);tree.people=tree.people.filter(p=>p.id!==drop);
+ const swap=l=>uniq((l||[]).map(i=>i===drop?keep:i));
+ for(const p of tree.people){
+  for(const k of ['parents','children','spouses'])p[k]=swap(p[k]).filter(i=>i!==p.id);
+  const sets=(p.parentSets||[]).map(x=>swap(x).filter(i=>i!==p.id)).filter(x=>x.length);
+  p.parentSets=sets.filter((x,i)=>!sets.some((y,j)=>j!==i&&x.every(v=>y.includes(v))&&(y.length>x.length||j<i)));
+ }
+ a.spouses=a.spouses.filter(i=>!a.parents.includes(i)&&!a.children.includes(i));
+ for(const p of tree.people)if(!a.spouses.includes(p.id)&&p!==a)p.spouses=p.spouses.filter(i=>i!==keep);
+ for(const art of tree.artifacts)if(art.personIds)art.personIds=swap(art.personIds);
+}
+function ownAncestor(tree){
+ const by=new Map(tree.people.map(p=>[p.id,p])),done=new Set(),path=new Set();
+ const walk=id=>{if(path.has(id))return true;if(done.has(id)||!by.has(id))return false;path.add(id);const loop=by.get(id).parents.some(walk);path.delete(id);done.add(id);return loop};
+ return tree.people.some(p=>walk(p.id));
+}
+const near1=(a,b)=>{ // spelling differences allowed by length
+ if(a===b)return true;const most=Math.max(a.length,b.length)>=7?2:Math.max(a.length,b.length)>=4?1:0;
+ if(!most||Math.abs(a.length-b.length)>most)return false;
+ let row=Array.from({length:b.length+1},(_,i)=>i);
+ for(let i=1;i<=a.length;i++){const next=[i];for(let j=1;j<=b.length;j++)next[j]=Math.min(row[j]+1,next[j-1]+1,row[j-1]+(a[i-1]!==b[j-1]));row=next}
+ return row[b.length]<=most;
+};
+function possibleDuplicates(tree){
+ const by=new Map(tree.people.map(p=>[p.id,p])),words=new Map(tree.people.map(p=>[p.id,plainName(p.name)])),pairs=new Map();
+ const settled=new Set(fixes.filter(f=>!f.same).flatMap(f=>[f.keep+'|'+f.drop,f.drop+'|'+f.keep]));
+ const put=(a,b,score,why,note)=>{const key=[a.id,b.id].sort().join('|');if(settled.has(a.id+'|'+b.id)||pairs.get(key)?.score>=score)return;pairs.set(key,{a,b,score,why,note})};
+ for(const n of tree.artifacts.filter(a=>a.kind==='Duplicate')){
+  const who=[...new Set(n.personIds||[])].map(i=>by.get(i)).filter(Boolean);
+  who.forEach((a,i)=>who.slice(i+1).forEach(b=>put(a,b,20,['In your research notes'],n.textByLang?.English||'')));
+ }
+ const alike=(x,y)=>near1(x[0],y[0])||(x[0].length===1||y[0].length===1)&&x[0][0]===y[0][0];
+ const same=(a,b)=>words.get(a).join(' ')===words.get(b).join(' '),share=(x,y)=>x.some(i=>y.includes(i)),twins=(x,y)=>x.some(i=>by.has(i)&&y.some(j=>j!==i&&by.has(j)&&same(i,j)));
+ tree.people.forEach((a,i)=>{
+  const x=words.get(a.id);if(!x[0]||x[0]==='unknown')return;
+  for(const b of tree.people.slice(i+1)){
+   const y=words.get(b.id);if(!y[0]||!alike(x,y))continue;
+   if(a.sex!==b.sex&&'MF'.includes(a.sex)&&'MF'.includes(b.sex))continue;
+   const ends=(p,q)=>p.length>1&&q.length>1&&q.slice(1).slice(-2).some(w=>w.length>2&&near1(p.at(-1),w));
+   if(!ends(x,y)&&!ends(y,x))continue;
+   const why=[],exact=same(a.id,b.id);let score=exact?3:2;why.push(exact?'Same name':'Similar names');
+   const gap=a.birthYear&&b.birthYear?Math.abs(a.birthYear-b.birthYear):null,end=a.deathYear&&b.deathYear?Math.abs(a.deathYear-b.deathYear):null;
+   if(gap>15)continue;
+   if(gap!=null){score+=gap===0?2:gap<=2?1:gap<=5?0:-3;if(gap<=2)why.push(gap?'Born within two years':'Born the same year')}
+   if(end!=null){score+=end===0?2:end<=2?1:end>10?-2:0;if(!end)why.push('Died the same year')}
+   const line=a.parents.includes(b.id)?a:b.parents.includes(a.id)?b:null;
+   if(line){if(new Set(line.parents).size<3||gap)continue;score+=3;why.push('One is linked as the other’s parent')}
+   if(share(a.children,b.children)){score+=3;why.push('Share a child')}
+   if(share(a.spouses,b.spouses)){score+=3;why.push('Share a partner')}
+   if(share(a.parents,b.parents)){score+=1;why.push('Share a parent')}
+   if(twins(a.spouses,b.spouses)){score+=2;why.push('Partners have the same name')}
+   if(twins(a.children,b.children)){score+=2;why.push('Children have the same name')}
+   if(twins(a.parents,b.parents)){score+=2;why.push('Parents have the same name')}
+   else if(a.parents.length&&b.parents.length&&!line&&!share(a.parents,b.parents)&&!share(a.children,b.children))score-=3;
+   if(score>=4)put(a,b,score,why);
+  }
+ });
+ return [...pairs.values()].sort((p,q)=>q.score-p.score);
+}
+let comparing=null;
+function decide(keep,drop,same){
+ const tree=getTree(),a=getPerson(keep),b=getPerson(drop);
+ const was=JSON.parse(recorded.people),orig=id=>was.find(p=>p.id===id);
+ // Names are kept as recorded, so a decision still matches after reopening.
+ fixes.push({keep,drop,same,keepName:orig(keep)?.name||a.name,dropName:orig(drop)?.name||b.name,keepBorn:orig(keep)?.birthYear||null,dropBorn:orig(drop)?.birthYear||null});
+ replayFixes(tree);
+ if(same&&ownAncestor(tree)){fixes.pop();replayFixes(tree);showToast('Not merged: it would make someone their own ancestor');return}
+ comparing=null;tellFixes();showToast(same?`Merged into ${a.name}`:'Kept as two people');
+}
+function tellFixes(){$('#personDrawer').hidden=true;paintGroups();renderResearch();parent.postMessage({familyFixes:fixes.map(({lost,...f})=>f)},'*')}
+function pairCard(q){
+ const facts=p=>{const names=l=>[...new Set(l)].map(i=>getPerson(i)?.name).filter(Boolean).join(', ')||'—';return [['Born',[p.birthDate||p.birthYear,p.birthPlace].filter(Boolean).join(' · ')||'—'],['Died',[p.deathDate||p.deathYear,p.deathPlace].filter(Boolean).join(' · ')||'—'],['Parents',names(p.parents)],['Partners',names(p.spouses)],['Children',names(p.children)],['Sources',String((p.rawSources||[]).length)]]};
+ const [a,b]=[facts(q.a),facts(q.b)],rich=f=>f.filter(([,v])=>v!=='—'&&v!=='0').length,first=rich(b)>rich(a)?1:0,id=q.a.id+'|'+q.b.id;
+ return `<article class="dup" data-pair="${esc(id)}"><p class="dup-why">${q.why.map(esc).join(' · ')}</p>${q.note?`<p>${esc(q.note)}</p>`:''}
+ <div class="dup-two">${[[q.a,a,b],[q.b,b,a]].map(([p,mine,other],i)=>`<label><span class="dup-name"><input type="radio" name="${esc(id)}" value="${esc(p.id)}" ${i===first?'checked':''}><strong>${esc(p.name)}</strong></span>
+ <dl>${mine.map(([k,v],j)=>`<dt>${k}</dt><dd class="${v!==other[j][1]?'differs':''}">${esc(v)}</dd>`).join('')}</dl></label>`).join('')}</div>
+ <div class="dup-act"><button class="same">Same person</button><button class="other">Different people</button><small>The chosen name is kept. The other is listed as “also recorded as”.</small></div></article>`;
+}
+function drawDuplicates(box,query,norm){
+ const tree=getTree(),hit=(...n)=>norm(n.join(' ')).includes(query),pairs=possibleDuplicates(tree).filter(q=>hit(q.a.name,q.b.name));
+ const many=tree.people.filter(p=>new Set(p.parents).size>2&&hit(p.name)),name=p=>`${p.name}${lifespan(p)?` (${lifespan(p)})`:''}`;
+ const options=tree.people.map(p=>({p,t:name(p)})),seen={};for(const o of options)seen[o.t]=(seen[o.t]||0)+1;for(const o of options)if(seen[o.t]>1)o.t+=' #'+o.p.id;
+ const custom=comparing&&getPerson(comparing[0])&&getPerson(comparing[1])?{a:getPerson(comparing[0]),b:getPerson(comparing[1]),why:['Chosen by you']}:null;
+ box.innerHTML=`${many.length?`<div class="date-note"><b>More than two parents</b>${many.map(p=>`<p>${esc(p.name)}: ${[...new Set(p.parents)].map(i=>esc(getPerson(i)?.name||'')).filter(Boolean).join(', ')}</p>`).join('')}</div>`:''}
+ <form class="dup-pick"><b>Compare any two people</b><input list="dupPeople" aria-label="First person" placeholder="First person"><input list="dupPeople" aria-label="Second person" placeholder="Second person"><button>Compare</button><datalist id="dupPeople">${options.map(o=>`<option value="${esc(o.t)}">`).join('')}</datalist></form>
+ ${custom?pairCard(custom):''}${pairs.map(pairCard).join('')||(custom?'':'<p>No more pairs to check.</p>')}
+ ${fixes.length?`<div class="dup-done"><b>Decided</b>${fixes.map((f,i)=>`<p><span>${esc(f.dropName)} ${f.same?'merged into':'is not'} ${esc(f.keepName)}${f.lost?' (no longer matches the records)':''}</span><button data-undo="${i}">Undo</button></p>`).join('')}</div>`:''}`;
+ box.querySelectorAll('.dup').forEach(c=>{
+  const [a,b]=c.dataset.pair.split('|'),keep=()=>c.querySelector('input:checked').value;
+  c.querySelector('.same').onclick=()=>decide(keep(),keep()===a?b:a,true);
+  c.querySelector('.other').onclick=()=>decide(a,b,false);
+ });
+ box.querySelectorAll('[data-undo]').forEach(b=>b.onclick=()=>{fixes.splice(+b.dataset.undo,1);replayFixes(tree);tellFixes()});
+ box.querySelector('.dup-pick').onsubmit=e=>{
+  e.preventDefault();const pick=v=>{const full=options.filter(o=>norm(o.t)===v),plain=options.filter(o=>norm(o.p.name)===v);return (full[0]||(plain.length===1?plain[0]:null))?.p.id};
+  const [x,y]=[...e.target.querySelectorAll('input')].map(i=>pick(norm(i.value.trim())));
+  if(!x||!y||x===y)return showToast('Choose two different people from the list');
+  comparing=[x,y];drawDuplicates(box,query,norm);
+ };
+}
 let researchGroup=0;
 function renderResearch(){
  const tree=getTree(), panel=$('#view-research');
  const cards=tree.artifacts.map(a=>({...a,body:a.textByLang?.English||''}));
  const groups=[
    ['Reviewed records',cards.filter(a=>['Scan','Obituary'].includes(a.kind)),'Read the original sheets and published notices. Each supports specific claims.'],
-   ['Possible duplicates',cards.filter(a=>a.kind==='Duplicate'),'These pairs merit comparison. All profiles and their citations remain separate.'],
+   ['Possible duplicates',isPrivate()?possibleDuplicates(tree):cards.filter(a=>a.kind==='Duplicate'),isPrivate()?'Decide on each pair. Your original records are not changed, and any decision can be undone.':'These pairs merit comparison. All profiles and their citations remain separate.'],
    ['Date conflicts',dateIssues(tree.people).map(r=>({title:r.title,kind:'Dates',personIds:r.ids,body:r.body})),'Recorded dates that are impossible or very unlikely. Check these before following the line further back.'],
    ['Missing parents',ancestorGaps(tree.people),'Following recorded links from '+(tree.people[0]?.name||'the first profile')+', within this redacted selection. Each row is a person missing one or both parents.'],
    ['Open questions',cards.filter(a=>['Review','Lead'].includes(a.kind)),'These are historical research leads. Open a file for repository links and evidence.']
@@ -4375,6 +4545,7 @@ function renderResearch(){
  panel.querySelectorAll('[data-group]').forEach(b=>b.onclick=()=>{researchGroup=+b.dataset.group;renderResearch();panel.scrollTop=0});
  const input=panel.querySelector('input'), norm=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
  function draw(){
+   if(isPrivate()&&researchGroup===1)return drawDuplicates($('#cases'),norm(input.value.trim()),norm);
    $('#cases').innerHTML=groups[researchGroup][1].map(a=>{
      const people=a.personIds.map(id=>getPerson(id)).filter(Boolean);
      if(!norm([a.title,a.kind,a.place,a.body,...people.map(p=>p.name)].join(' ')).includes(norm(input.value.trim())))return '';
@@ -5018,6 +5189,7 @@ function loadState() {
     // fallback to default
   }
   state.trees.forEach(tidyTree);
+  if (isPrivate()) startFixes(state.trees[0]);
   if (!state.activeTreeId) state.activeTreeId = state.trees[0].id;
   state.selectedPersonId=getTree().people[0]?.id;state.treeScope="full";
 }
@@ -5535,7 +5707,7 @@ function renderPersonDrawer(id) {
       : "";
 
     bodyHtml = `
-      ${issueNotice(p)}<p class="drawer-bio">${esc(p.bio)}</p>
+      ${p.also?.length ? `<p class="drawer-also">Also recorded as ${esc(p.also.join(", "))}</p>` : ""}${issueNotice(p)}<p class="drawer-bio">${esc(p.bio)}</p>
       ${p.occupation ? `<div style="font-size:12.5px; color:var(--accent); font-weight:500; margin-top:-10px; margin-bottom:12px;">${esc(p.occupation)}</div>` : ""}
       ${artStrip}
       ${eventsHtml}

@@ -2904,6 +2904,16 @@ button {
 /* The private edition runs this same app on unlocked data */
 [data-edition=private] a[href="private.html"]{display:none!important}
 .life.open{stroke-dasharray:5 4;stroke-linecap:butt}
+/* Starburst */
+.star-ring{fill:none;stroke:var(--ink);opacity:.13;stroke-width:calc(var(--k)*1px)}
+.dot-edges .tree-edge{vector-effect:none;stroke-width:calc(var(--k)*1.1px)}
+.dot-edges .tree-edge.highlighted{stroke-width:calc(var(--k)*2px)}
+.dot-edges .couple{stroke-dasharray:calc(var(--k)*2px) calc(var(--k)*2px)}
+.tree-canvas.star .dot-edges{display:inline}
+.tree-canvas.star .card-edges{display:none}
+.tree-canvas.star:not([data-level=cards]) .person-node.centre::before{width:calc(var(--dot)*var(--k)*1.8px);height:calc(var(--dot)*var(--k)*1.8px)}
+.tree-line-names p{width:100%;margin:0 0 4px 4px;font:400 13px/1.45 var(--font-sans);color:var(--ink-muted);text-shadow:0 0 3px var(--bg),0 0 3px var(--bg)}
+.drawer-actions{flex-wrap:wrap}
 /* People glide between views */
 .glide-layer{position:absolute;inset:0;width:100%;height:100%;z-index:15;pointer-events:none;transition:opacity .22s}
 .glide-layer.landed{opacity:0}
@@ -3935,6 +3945,17 @@ function centerFocus(){
  const pos=treeLayout(getVisiblePeople(getTree())).positions.get(state.selectedPersonId);
  if(!pos)return fitTree();
  const vp=$("#treeViewport").getBoundingClientRect();
+ if(inStar()){
+  // Rings are far apart: keep the person's child and parents in view too.
+  const l=starLayout(getTree()),id=state.selectedPersonId,p=getPerson(id),near=[id,...p.parents,...p.children].map(i=>l.positions.get(i)).filter(Boolean);
+  const open=!$("#personDrawer").hidden,side=open&&innerWidth>740,w=vp.width-(side?390:0),top=treeInsets().top,h=(open&&!side?Math.max(top+90,$("#personDrawer").getBoundingClientRect().top-vp.top):vp.height-90)-top;
+  const x0=Math.min(...near.map(q=>q.x)),x1=Math.max(...near.map(q=>q.x))+204,y0=Math.min(...near.map(q=>q.y)),y1=Math.max(...near.map(q=>q.y))+72;
+  const scale=Math.min(1,Math.max(.3,Math.min((w-32)/(x1-x0),(h-24)/(y1-y0))));
+  // If they can't all fit, the chosen person comes first.
+  const fits=(x1-x0)*scale<=w&&(y1-y0)*scale<=h,cx=fits?(x0+x1)/2:pos.x+102,cy=fits?(y0+y1)/2:pos.y+36;
+  const at=open&&!side?Math.min(top+h/2,$("#personDrawer").getBoundingClientRect().top-vp.top-32-(pos.y+36-cy)*scale):top+h/2;
+  return moveTree({scale,x:w/2-cx*scale,y:at-cy*scale},true);
+ }
  const width=vp.width-(!$("#personDrawer").hidden&&innerWidth>740?390:0);
  const scale=Math.min(1,Math.max(.64,width/1030));
  const drawer=!$("#personDrawer").hidden;
@@ -4493,6 +4514,7 @@ function packBlocks(blocks,maxW,head,gap,minW,scale){
 }
 function treeLayout(people){
  const tree=getTree();
+ if(inStar())return starLayout(tree);
  if(state.treeScope==='ancestors'&&!activeGroup())return computeTreeLayout(people);
  const box=$('#treeViewport').getBoundingClientRect(),w=box.width||innerWidth,key=people.map(p=>p.id).join('|')+w;
  const cached=overviewCache.get(tree);if(cached?.key===key)return cached.value;
@@ -4537,6 +4559,75 @@ function treeLayout(people){
  const value={positions,colWidth:318,colKeys:[],labels,width:best.W,height:best.H};
  overviewCache.set(tree,{key,value});return value;
 }
+// ---------------- STARBURST ----------------
+// One person in the middle and each generation of ancestors in a ring around
+// them. Offered when most of the tree is one joined family.
+const starRoot=tree=>familyLines(tree.people).find(l=>l.root)?.root||null;
+function starCentre(tree){
+ const c=state.starCentre;
+ return c?.tree===tree.id&&tree.people.some(p=>p.id===c.id)?c.id:starRoot(tree);
+}
+const inStar=()=>state.treeScope==='star'&&!activeGroup();
+const starCache=new WeakMap();
+// Generation of every ancestor; someone reached twice keeps the nearer ring.
+function starRings(tree,centre){
+ const by=new Map(tree.people.map(p=>[p.id,p])),gen=new Map([[centre,0]]),above=new Map();
+ for(const [id,g] of gen){
+  const ups=by.get(id).parents.map(i=>by.get(i)).filter(p=>p&&!gen.has(p.id)).sort((a,b)=>(a.sex!=='F')-(b.sex!=='F'));
+  ups.forEach(p=>gen.set(p.id,g+1));above.set(id,ups.map(p=>p.id));
+ }
+ return {gen,above};
+}
+function starLayout(tree){
+ const centre=starCentre(tree),box=$('#treeViewport').getBoundingClientRect(),w=box.width||innerWidth,h=box.height||innerHeight;
+ const key=[centre,tree.people.length,w,h].join('|'),hit=starCache.get(tree);if(hit?.key===key)return hit.value;
+ const {gen,above}=starRings(tree,centre),depth=Math.max(1,...gen.values()),order=[...gen.keys()].reverse();
+ // Widen the rings until every card has room beside its neighbours.
+ let step=300,need;
+ for(;;step*=1.06){
+  need=new Map();
+  for(const id of order)need.set(id,Math.max(gen.get(id)?228/(gen.get(id)*step):0,above.get(id).reduce((t,i)=>t+need.get(i),0)));
+  if(need.get(centre)<=Math.PI*2)break;
+ }
+ const polar=new Map([[centre,{r:0,t:0}]]);
+ const place=(id,from,span)=>{
+  const ups=above.get(id),sum=ups.reduce((t,i)=>t+need.get(i),0);
+  for(const i of ups){const part=span*need.get(i)/sum;polar.set(i,{r:gen.get(i)*step,t:from+part/2});place(i,from,part);from+=part}
+ };
+ place(centre,-Math.PI/2,Math.PI*2);
+ const inset=treeInsets(),vw=Math.max(200,w-inset.side*2),vh=Math.max(200,h-inset.top-inset.bottom),half=depth*step+102;
+ const lines=familyLines(tree.people).map(line=>({line,ids:line.ids.filter(i=>gen.has(i))})).filter(l=>l.ids.length);
+ const note=`${getPerson(centre).name} at the centre. Each ring is one generation further back.`;
+ let rows=1,x=0,names=0;for(const {line} of lines){const n=line.name.length*7.6+62;if(x&&x+n>vw){rows++;x=0}x+=n;names=Math.max(names,x)}
+ const noteW=Math.min(vw,note.length*6.6);rows+=Math.ceil(note.length*6.9/vw);names=Math.min(vw,Math.max(names,noteW));
+ const head=rows*28+8,scale=Math.min(1,vw/(half*2),(vh-head)/(half*2));
+ const width=Math.max(half*2,names/scale),cx=width/2,cy=head/scale+half,positions=new Map();
+ for(const [id,{r,t}] of polar)positions.set(id,{x:cx+Math.cos(t)*r-102,y:cy+Math.sin(t)*r-36});
+ const parts=lines.map(({line,ids})=>{
+  const q=ids.map(i=>positions.get(i)),x0=Math.min(...q.map(a=>a.x)),y0=Math.min(...q.map(a=>a.y));
+  return {line,count:ids.length,x:x0,y:y0,w:Math.max(...q.map(a=>a.x))+204-x0,h:Math.max(...q.map(a=>a.y))+72-y0};
+ });
+ const value={positions,polar,gen,centre,cx,cy,step,depth,colWidth:318,colKeys:[],labels:[{x:(width-names/scale)/2,y:(head-8)/scale,room:names,note,parts}],width,height:cy+half};
+ starCache.set(tree,{key,value});return value;
+}
+function starEdge(l,child,parent){
+ const a=l.polar.get(child),b=l.polar.get(parent),at=(r,t)=>`${(l.cx+Math.cos(t)*r).toFixed(1)} ${(l.cy+Math.sin(t)*r).toFixed(1)}`,mid=(a.r+b.r)/2;
+ return `M${at(a.r,a.t)}C${at(a.r?mid:0,a.t)} ${at(mid,b.t)} ${at(b.r,b.t)}`;
+}
+function relationTo(p){
+ if(!inStar())return '';
+ const l=starLayout(getTree()),g=l.gen.get(p.id);if(!g)return '';
+ const end=p.sex==='F'?'mother':p.sex==='M'?'father':'parent';
+ return `${g===1?end[0].toUpperCase()+end.slice(1):g===2?'Grand'+end:g===3?'Great-grand'+end:`${g-2}× great-grand${end}`} of ${getPerson(l.centre).name}`;
+}
+function setTreeScope(scope,centre){
+ const from=marksNow();dropGlide();
+ if(centre)state.starCentre={tree:getTree().id,id:centre};
+ if(state.group){state.group=null;paintGroups()}
+ state.treeScope=scope;state.selectedPersonId||=getTree().people[0].id;
+ $('#personDrawer').hidden=true;
+ renderTopCenterSlot();renderTreeView();fitTree();startGlide(from,'tree');
+}
 function moveTree(t,glide){
  const canvas=$('#treeCanvas');
  canvas.classList.toggle('glide',!!glide&&!matchMedia('(prefers-reduced-motion:reduce)').matches);
@@ -4573,7 +4664,7 @@ function personMarks(view){
   const people=getVisiblePeople(getTree()),layout=treeLayout(people),{x,y,scale}=state.treeTransform,cards=treeLevel(scale)==='cards',colors=new Map();
   for(const l of familyLines(getTree().people))for(const id of l.ids)colors.set(id,l.color);
   const r=cards?18*scale:(parseFloat($('#treeCanvas').style.getPropertyValue('--dot'))||8)/2;
-  for(const [id,q] of layout.positions){const cx=x+(q.x+(cards?32:102))*scale;marks.set(id,{a:cx,b:cx,y:y+(q.y+36)*scale,r,c:colors.get(id),o:1})}
+  for(const [id,q] of layout.positions){const cx=x+(q.x+(cards?32:102))*scale;marks.set(id,{a:cx,b:cx,y:y+(q.y+36)*scale,r:id===layout.centre&&!cards?r*1.8:r,c:colors.get(id),o:1})}
  }else if(view==='places'){
   if(!atlasMap)return marks;
   for(const m of mapPeople){
@@ -4699,7 +4790,7 @@ function familyLines(people){
   if(split){
    for(const {head,members:some} of split.sides){
     const own=new Set(some);
-    lines.push({id:head===split.root?p.id:'side:'+head.id,block:p.id,name:head===split.root?'Closest family':surname(head),count:some.length,ids:some.map(a=>a.id),rows:rows.filter(a=>own.has(a)&&(a.birthYear||a.deathYear))});
+    lines.push({id:head===split.root?p.id:'side:'+head.id,block:p.id,root:split.root.id,name:head===split.root?'Closest family':surname(head),count:some.length,ids:some.map(a=>a.id),rows:rows.filter(a=>own.has(a)&&(a.birthYear||a.deathYear))});
    }
    continue;
   }
@@ -4998,16 +5089,12 @@ function renderTopCenterSlot() {
         <div class="pill seg-pill" role="tablist" aria-label="Tree scope">
           <button class="seg-btn ${state.treeScope === "ancestors" ? "active" : ""}" data-treescope="ancestors">Direct Lineage</button>
           <button class="seg-btn ${state.treeScope === "full" ? "active" : ""}" data-treescope="full">Full Tree (${tree.people.length})</button>
+          ${starRoot(tree) ? `<button class="seg-btn ${state.treeScope === "star" ? "active" : ""}" data-treescope="star">Starburst</button>` : ""}
         </div>
       `;
       slot.querySelectorAll(".seg-btn").forEach((btn) => {
         btn.addEventListener("click", () => {
-          state.treeScope = btn.dataset.treescope;
-          $("#personDrawer").hidden=true;
-          state.selectedPersonId ||= tree.people[0].id;
-          renderTopCenterSlot();
-          renderTreeView();
-          setTimeout(fitTree, 20);
+          setTreeScope(btn.dataset.treescope);
         });
       });
     } else {
@@ -5192,6 +5279,10 @@ function zoomTree(delta,event) {
 
 function getVisiblePeople(tree) {
   if (activeGroup()) return groupPeople(tree);
+  if (state.treeScope === "star") {
+    if (!starCentre(tree)) state.treeScope = "full";
+    else {const {gen} = starLayout(tree); return tree.people.filter((p) => gen.has(p.id));}
+  }
   if (state.treeScope === "ancestors" && state.selectedPersonId && tree.people.length > 40) {
     const byId = new Map(tree.people.map((p) => [p.id, p]));
     const keep = new Set();
@@ -5240,6 +5331,8 @@ function renderTreeView() {
   `).join("");
 
   // Share the parent-side trunk only when the recorded parent sets match.
+  const star = layout.polar ? layout : null;
+  canvas.classList.toggle("star", !!star);
   const paths = [], dotPaths = [], families = new Map(), colors = new Map();
   for (const l of familyLines(tree.people)) for (const id of l.ids) colors.set(id, l.color);
   for(const child of visiblePeople){
@@ -5265,7 +5358,7 @@ function renderTreeView() {
     }
     for(const [i,p] of pts.entries())for(const id of kids){
       const q=layout.positions.get(id),ax=p.x+102,ay=p.y+36,bx=q.x+102,by=q.y+36,m=(ax+bx)/2;
-      dotPaths.push(`<path class="tree-edge ${style(lit&&lineage.has(ids[i])&&lineage.has(id))}" style="stroke:${colors.get(id)}" d="M${ax} ${ay}C${m} ${ay} ${m} ${by} ${bx} ${by}"/>`);
+      dotPaths.push(`<path class="tree-edge ${style(lit&&lineage.has(ids[i])&&lineage.has(id))}" style="stroke:${colors.get(id)}" d="${star?starEdge(star,id,ids[i]):`M${ax} ${ay}C${m} ${ay} ${m} ${by} ${bx} ${by}`}"/>`);
     }
     if(pts.length>1)paths.push(`<circle cx="${junction}" cy="${y}" r="3" fill="#946839"/>`);
     for(const id of kids){
@@ -5275,13 +5368,14 @@ function renderTreeView() {
   }
   for(const p of visiblePeople)for(const sid of p.spouses){
     const a=layout.positions.get(p.id),b=layout.positions.get(sid);
-    if(!b||a.y>=b.y||a.x!==b.x||b.y-a.y>165)continue;
+    if(star||!b||a.y>=b.y||a.x!==b.x||b.y-a.y>165)continue;
     paths.push(`<path class="partner" d="M${a.x+102} ${a.y+72} V${b.y}"/>`);
     dotPaths.push(`<path class="tree-edge couple ${!hasSel?"":lineage.has(p.id)&&lineage.has(sid)?"highlighted":"dimmed"}" style="stroke:${colors.get(p.id)}" d="M${a.x+102} ${a.y+36}V${b.y+36}"/>`);
   }
-  edgesSvg.innerHTML = `<g class="card-edges">${paths.join("")}</g><g class="dot-edges">${dotPaths.join("")}</g>`;
+  const rings = star ? Array.from({length: star.depth}, (_, i) => `<circle class="star-ring" cx="${star.cx}" cy="${star.cy}" r="${(i + 1) * star.step}"/>`).join("") : "";
+  edgesSvg.innerHTML = `${rings}<g class="card-edges">${paths.join("")}</g><g class="dot-edges">${dotPaths.join("")}</g>`;
   const parts = (layout.labels || []).flatMap((b) => b.parts);
-  const lineLabels = (layout.labels || []).map((b) => `<div class="tree-line-names" style="left:${b.x}px;top:${b.y}px;width:${b.room}px">${b.parts.map((l) => `<button class="tree-line-label" data-part="${parts.indexOf(l)}" title="Zoom to this family line"><i style="background:${l.line.color}"></i>${esc(l.line.name)}<b>${l.count}</b></button>`).join("")}</div>`).join("");
+  const lineLabels = (layout.labels || []).map((b) => `<div class="tree-line-names" style="left:${b.x}px;top:${b.y}px;width:${b.room}px">${b.note ? `<p>${esc(b.note)}</p>` : ""}${b.parts.map((l) => `<button class="tree-line-label" data-part="${parts.indexOf(l)}" title="Zoom to this family line"><i style="background:${l.line.color}"></i>${esc(l.line.name)}<b>${l.count}</b></button>`).join("")}</div>`).join("");
 
   nodesEl.innerHTML = genLabelsHtml + lineLabels + visiblePeople.map((p) => {
     const pos = layout.positions.get(p.id);
@@ -5290,7 +5384,7 @@ function renderTreeView() {
     const isDim = hasSel && !lineage.has(p.id);
     const sexCls = p.sex === "F" ? "f" : p.sex === "M" ? "m" : "";
     return `
-      <div class="person-node ${isSel ? "selected" : ""} ${isAnc ? "ancestor" : ""} ${isDim ? "dimmed" : ""}"
+      <div class="person-node ${star?.centre === p.id ? "centre" : ""} ${isSel ? "selected" : ""} ${isAnc ? "ancestor" : ""} ${isDim ? "dimmed" : ""}"
            tabindex="0" role="button" aria-label="${esc(p.name)}" data-person-id="${esc(p.id)}"
            style="left:${pos.x}px; top:${pos.y}px; --c:${colors.get(p.id)}">
         <div class="node-avatar ${sexCls}">${esc(initials(p))}</div>
@@ -5322,6 +5416,7 @@ function selectPerson(id) {
   const outside=getPerson(id);
   if(outside&&!inGroup(outside)){state.group=null;paintGroups();renderTopCenterSlot();showToast("Showing everyone again")}
   closeGroups();
+  if(outside&&inStar()&&!starLayout(getTree()).gen.has(id)){state.treeScope="full";renderTopCenterSlot();showToast("Not a direct ancestor, so showing the full tree")}
   state.selectedPersonId = id;
   state.drawerTab = "overview";
   renderPersonDrawer(id);renderTreeView();centerFocus();
@@ -5397,7 +5492,7 @@ function renderPersonDrawer(id) {
           <div class="drawer-avatar ${sexCls}">${esc(initials(p))}</div>
           <div>
             <h2 class="drawer-name">${esc(p.name)}</h2>
-            <div class="drawer-span">${esc(lifespan(p))}${p.birthPlace ? " · " + esc(shortPlace(p.birthPlace)) : ""}</div>
+            <div class="drawer-span">${esc(lifespan(p))}${p.birthPlace ? " · " + esc(shortPlace(p.birthPlace)) : ""}</div>${relationTo(p) ? `<div class="drawer-span">${esc(relationTo(p))}</div>` : ""}
           </div>
         </div>
         <button class="drawer-close" id="closeDrawerBtn" aria-label="Close details">
@@ -5407,6 +5502,7 @@ function renderPersonDrawer(id) {
       <div class="drawer-actions">
         <button class="btn-pill" id="drawerAddNoteBtn">+ Add note / scan</button>
         <button class="btn-pill" id="drawerClearFocusBtn">Show full tree</button>
+        ${starRoot(tree) && p.parents.some((i) => getPerson(i)) && !(inStar() && starCentre(tree) === p.id) ? `<button class="btn-pill" id="drawerCentreBtn">Put at centre</button>` : ""}
       </div>
       <div class="drawer-tabs">
         <button class="drawer-tab ${state.drawerTab === "overview" ? "active" : ""}" data-dtab="overview">Overview</button>
@@ -5421,6 +5517,7 @@ function renderPersonDrawer(id) {
   $("#drawerClearFocusBtn").onclick = () => {
     drawer.hidden=true;state.treeScope="full";state.group=null;paintGroups();renderTopCenterSlot();renderTreeView();fitTree(true);
   };
+  if ($("#drawerCentreBtn")) $("#drawerCentreBtn").onclick = () => setTreeScope("star", p.id);
   $("#drawerAddNoteBtn").onclick = () => openImportModal("artifact", p.id);
 
   drawer.querySelectorAll(".drawer-tab").forEach((btn) => {
@@ -6034,7 +6131,7 @@ function setupPanning() {
     tvp.style.cursor = p ? "pointer" : "";
     tip.hidden = !p;
     if (!p) return;
-    tip.innerHTML = `<strong>${esc(p.name)}</strong>${esc(lifespan(p))}${p.birthPlace ? " · " + esc(shortPlace(p.birthPlace)) : ""}`;
+    tip.innerHTML = `<strong>${esc(p.name)}</strong>${relationTo(p) ? esc(relationTo(p)) + "<br>" : ""}${esc(lifespan(p))}${p.birthPlace ? " · " + esc(shortPlace(p.birthPlace)) : ""}`;
     tip.style.left = Math.min(e.clientX + 14, tvp.clientWidth - tip.offsetWidth - 10) + "px";
     tip.style.top = e.clientY + 16 + "px";
   });

@@ -198,6 +198,122 @@ window.MacroCoach = (() => {
     return { got, problems };
   }
 
+  // ==================== APPLE HEALTH EXPORT ====================
+  // The export can be over a gigabyte, so it's read in pieces and only a few kinds of record are kept.
+  const APPLE = {
+    HKQuantityTypeIdentifierBodyMass: "kg", HKQuantityTypeIdentifierBodyFatPercentage: "fat", HKQuantityTypeIdentifierBodyMassIndex: "bmi",
+    HKQuantityTypeIdentifierBloodPressureSystolic: "sys", HKQuantityTypeIdentifierBloodPressureDiastolic: "dia",
+    HKQuantityTypeIdentifierStepCount: "steps", HKQuantityTypeIdentifierRestingHeartRate: "rhr",
+    HKQuantityTypeIdentifierActiveEnergyBurned: "active", HKQuantityTypeIdentifierBasalEnergyBurned: "resting",
+    HKQuantityTypeIdentifierWaistCircumference: "waist", HKCategoryTypeIdentifierSleepAnalysis: "sleep"
+  };
+  const STAGES = [[/awake/i, 1], [/deep/i, 2], [/rem$/i, 3], [/core/i, 4], [/asleep/i, 5]];
+
+  async function readAppleXml(stream, onProgress) {
+    const first = { kg: {}, fat: {}, bmi: {}, waist: {} }, sums = { steps: {}, active: {}, resting: {} }, rhr = {}, pressure = {}, sleep = [];
+    const minuteOf = t => Math.floor(Date.parse(t.slice(0, 10) + "T" + t.slice(11, 16) + "Z") / 60000); // the clock time where it was recorded
+    const keep = tag => {
+      const type = APPLE[/ type="([^"]*)"/.exec(tag)?.[1]];
+      if (!type) return;
+      const a = {};
+      for (const [, k, v] of tag.matchAll(/ (sourceName|unit|startDate|endDate|value)="([^"]*)"/g)) a[k] = v;
+      const at = a.startDate || "", day = at.slice(0, 10), n = Number(a.value);
+      if (!/^\d{4}-\d\d-\d\d \d\d:\d\d/.test(at)) return;
+      if (type === "sleep") {
+        const kind = STAGES.find(([re]) => re.test(a.value || ""))?.[1], from = minuteOf(at), to = minuteOf(a.endDate || "");
+        if (kind && to > from && to - from < 960) sleep.push([from, to, kind]);
+        return;
+      }
+      if (!(n > 0)) return;
+      const src = a.sourceName || "";
+      if (type in sums) {
+        const kcal = type === "steps" ? n : /^kJ$/i.test(a.unit) ? n / 4.184 : n;
+        const by = (sums[type][day] ??= {});
+        by[src] = (by[src] || 0) + kcal;
+      } else if (type === "rhr") { if (!rhr[day] || src === "Connect" || rhr[day][0] !== "Connect") rhr[day] = [src, n]; }
+      else if (type === "sys" || type === "dia") (pressure[at] ??= {})[type] = n;
+      else {
+        const v = type === "kg" ? n * ({ lb: 1 / LB, g: 0.001, st: 14 / LB }[a.unit] || 1) : type === "fat" ? (n <= 1 ? n * 100 : n) : type === "waist" ? n * ({ in: CM_PER_IN, m: 100, ft: 12 * CM_PER_IN }[a.unit] || 1) : n;
+        if (!first[type][day] || at < first[type][day][0]) first[type][day] = [at, v]; // the first of the day, as the Shortcut does
+      }
+    };
+
+    const reader = stream.pipeThrough(new TextDecoderStream()).getReader();
+    let rest = "", exported = "", seen = false, chars = 0, told = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      rest += value; chars += value.length;
+      if (!seen && /<HealthData\b/.test(rest)) seen = true;
+      exported ||= /<ExportDate value="(\d{4}-\d\d-\d\d)/.exec(rest)?.[1] || "";
+      if (!seen && chars > 2e6) break;
+      let p = 0;
+      for (;;) {
+        const start = rest.indexOf("<Record ", p);
+        if (start < 0) { p = Math.max(p, rest.length - 12); break; }
+        const end = rest.indexOf(">", start);
+        if (end < 0) { p = start; break; }
+        keep(rest.slice(start, end));
+        p = end;
+      }
+      rest = rest.slice(p);
+      if (chars - told > 20e6) { told = chars; onProgress?.(Math.round(chars / 1e6)); await new Promise(r => setTimeout(r)); }
+    }
+    if (!seen) return null;
+
+    const got = { body: {}, activity: {}, tape: {}, bp: [], skipped: 0, fill: true };
+    const round = (n, d) => Math.round(n * 10 ** d) / 10 ** d, inside = (n, lo, hi) => n >= lo && n <= hi ? n : null;
+    for (const [day, [at, kg]] of Object.entries(first.kg)) {
+      if (inside(kg, 20, 350) == null) { got.skipped++; continue; }
+      const v = round(kg, 4), fat = inside(first.fat[day]?.[1], 2, 70), bmi = inside(first.bmi[day]?.[1], 8, 80);
+      got.body[day] = { kg: v, fat: fat == null ? null : round(fat, 1), muscleKg: null, bmi: bmi == null ? null : round(bmi, 1), weighed: { at: at.slice(11, 16), kg: v } };
+    }
+    for (const [day, [, cm]] of Object.entries(first.waist)) if (validCm(cm)) got.tape[day] = { waist: round(cm, 2) };
+    for (const [at, r] of Object.entries(pressure)) {
+      const sys = Math.round(r.sys), dia = Math.round(r.dia);
+      if (validBp(sys, dia)) got.bp.push({ date: at.slice(0, 10), minutes: +at.slice(11, 13) * 60 + +at.slice(14, 16), sys, dia, pulse: null });
+      else got.skipped++;
+    }
+    const dayOf = key => (got.activity[key] ??= { steps: null, kcal: null, active: null, rhr: null });
+    // A phone and a watch both count the same walk, so use one of them: Garmin, or else the one that counted most
+    for (const [day, by] of Object.entries(sums.steps)) {
+      const n = inside(Math.round(by.Connect ?? Math.max(...Object.values(by))), 1, 200000);
+      if (n) dayOf(day).steps = n;
+    }
+    for (const [day, [, n]] of Object.entries(rhr)) if (inside(n, 25, 150)) dayOf(day).rhr = Math.round(n);
+    for (const [day, by] of Object.entries(sums.resting)) {
+      const rest = by.Connect, moved = sums.active[day]?.Connect;
+      if (rest >= 800 && moved > 0 && rest + moved >= 1000 && rest + moved <= 12000) Object.assign(dayOf(day), { kcal: Math.round(moved) + Math.round(rest), active: Math.round(moved), phone: true });
+    }
+    delete got.activity[exported]; // the day of the export is only part of a day
+    for (const n of nights(sleep)) dayOf(shift(n.end.slice(0, 10), -1)).sleep = n;
+    return got;
+  }
+
+  // The same rules as the Shortcut's receiver: pieces under 90 minutes apart are one sleep, overlaps count once,
+  // and each night is the longest sleep that ended that day.
+  function nights(pieces) {
+    const best = {}, stamp = m => new Date(m * 60000).toISOString().slice(0, 16);
+    const finish = block => {
+      const kinds = new Map(), n = [0, 0, 0, 0, 0, 0];
+      for (const [a, b, k] of block) for (let m = a; m < b; m++) if (!(kinds.get(m) <= k)) kinds.set(m, k);
+      let start = Infinity, end = -Infinity;
+      for (const [m, k] of kinds) { n[k]++; if (k > 1) { start = Math.min(start, m); end = Math.max(end, m + 1); } }
+      const asleep = n[2] + n[3] + n[4] + n[5];
+      if (asleep < 60) return;
+      const night = { start: stamp(start), end: stamp(end), asleep, deep: n[2], rem: n[3], light: n[4], awake: n[1] }, day = night.end.slice(0, 10);
+      if (!(best[day]?.asleep >= asleep)) best[day] = night;
+    };
+    let block = [], last = -Infinity;
+    for (const p of [...pieces].sort((a, b) => a[0] - b[0])) {
+      if (p[0] - last >= 89 && block.length) { finish(block); block = []; }
+      block.push(p);
+      last = Math.max(block.length > 1 ? last : -Infinity, p[1]);
+    }
+    if (block.length) finish(block);
+    return Object.values(best);
+  }
+
   // ==================== GARMIN JSON & ZIP ====================
   function parseGarminDays(list) {
     if (!Array.isArray(list)) return null;
@@ -217,8 +333,8 @@ window.MacroCoach = (() => {
     return seen ? { body: {}, activity, skipped } : null;
   }
 
-  // Opens only the daily summary files inside the export, so a large zip stays fast on a phone
-  async function readGarminZip(file) {
+  // Opens only the files it needs inside a Garmin or Apple Health export, so a large zip stays fast on a phone
+  async function readZip(file, onProgress) {
     const view = async (from, to) => new DataView(await file.slice(from, to).arrayBuffer());
     const tailStart = Math.max(0, file.size - 65557);
     const tail = await view(tailStart, file.size);
@@ -237,7 +353,8 @@ window.MacroCoach = (() => {
       const at = dir.getUint32(p + 42, true);
       const name = new TextDecoder().decode(new Uint8Array(dir.buffer, p + 46, nameLen));
       p = next;
-      if (!/(^|\/)UDSFile[^/]*\.json$/i.test(name) || full > 50e6) continue;
+      const apple = /(^|\/)export\.xml$/i.test(name);
+      if (!apple && (!/(^|\/)UDSFile[^/]*\.json$/i.test(name) || full > 50e6)) continue;
       const local = await view(at, at + 30);
       const from = at + 30 + local.getUint16(26, true) + local.getUint16(28, true);
       let stream = file.slice(from, from + size).stream();
@@ -245,19 +362,21 @@ window.MacroCoach = (() => {
         if (!window.DecompressionStream) throw new Error("This browser can't open zip files. Unzip it and choose the UDSFile files.");
         stream = stream.pipeThrough(new DecompressionStream("deflate-raw"));
       } else if (method !== 0) continue;
+      if (apple) { const got = await readAppleXml(stream, onProgress); if (got) return got; continue; }
       const part = parseGarminDays(JSON.parse(await new Response(stream).text()));
       if (!part) continue;
       found++;
       Object.assign(merged.activity, part.activity);
       merged.skipped += part.skipped;
     }
-    if (!found) throw new Error("No Garmin daily summaries were found in that zip.");
+    if (!found) throw new Error("No Garmin daily summaries or Apple Health export were found in that zip.");
     return merged;
   }
 
-  async function readFile(file) {
+  async function readFile(file, onProgress) {
     let result;
-    if (/\.zip$/i.test(file.name)) result = await readGarminZip(file);
+    if (/\.zip$/i.test(file.name)) result = await readZip(file, onProgress);
+    else if (/\.xml$/i.test(file.name)) result = await readAppleXml(file.stream(), onProgress);
     else {
       const text = await file.text();
       if (/^\uFEFF?\s*[[{]/.test(text)) {

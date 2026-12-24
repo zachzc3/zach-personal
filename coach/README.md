@@ -15,6 +15,7 @@ A weekly read on weight, steps and calories, aimed at slow fat loss while keepin
 ## Getting data in
 
 - **Scale (VeSync)**: the CSV exported by the scale's app. The first weigh-in of each day is used. Units are read from the file and never guessed.
+- **Apple Health**: the zip from Health's Export All Health Data, or its `export.xml`. It is read in pieces on the device. It fills in past weight, body fat, BMI, waist, blood pressure, steps, sleep, resting heart rate and calories burned, and never changes a value already saved. The day of the export is skipped for daily totals because it isn't over.
 - **Garmin**: the full account export zip, or its `UDSFile` JSON files. Only the daily summaries are opened. Days the watch didn't cover in full are skipped.
 - **Tape measure (Arboleaf)**: typed in on the page. No file export was found. Store listings say the app sends waist to Apple Health, so the Shortcut can bring that in.
 - **Blood pressure (iHealth)**: typed in, or a CSV with a date and systolic and diastolic columns. The reader is flexible about headings, but hasn't been tried with a real iHealth file.

@@ -473,6 +473,12 @@
     const known = Object.fromEntries(Object.entries(fresh).filter(([, v]) => v != null));
     return { ...old, ...known };
   }
+  // Old history only fills gaps. Anything already saved stays as it is.
+  function fillDay(old, past) {
+    const day = mergeDay(past, old || {});
+    if (old?.kcal != null && !old.phone) delete day.phone; // calories from a Garmin file stay marked as Garmin's
+    return day;
+  }
 
   // sources: [{ name, read: async () => parsed }]
   async function addData(sources) {
@@ -492,19 +498,24 @@
         for (const key of bodyDays) {
           // Allow for rounding, so a Shortcut weight keeps the body fat from the scale file
           const same = Math.abs(state.body[key]?.kg - got.body[key].kg) < 0.06;
-          state.body[key] = same ? mergeDay(state.body[key], got.body[key]) : got.body[key];
+          if (got.fill) { if (same || !state.body[key]) state.body[key] = fillDay(state.body[key], got.body[key]); }
+          else state.body[key] = same ? mergeDay(state.body[key], got.body[key]) : got.body[key];
         }
-        for (const key of stepDays) state.activity[key] = mergeDay(state.activity[key], got.activity[key]);
-        for (const key of tapeDays) state.tape[key] = { ...state.tape[key], ...got.tape[key] };
+        for (const key of stepDays) state.activity[key] = (got.fill ? fillDay : mergeDay)(state.activity[key], got.activity[key]);
+        for (const key of tapeDays) state.tape[key] = got.fill ? { ...got.tape[key], ...state.tape[key] } : { ...state.tape[key], ...got.tape[key] };
         if (bpDays.length) state.bp = H.mergeBp(state.bp, got.bp);
         changed = true;
         const span = k => (k.length === 1 ? shortDate(k[0]) : `${k.length} days, ${shortDate(k[0])} to ${shortDate(k.at(-1))}`);
         const bits = [];
         if (bodyDays.length) bits.push(`weight for ${span(bodyDays)}`);
-        if (stepDays.length) bits.push(`steps for ${span(stepDays)}`);
+        const walked = stepDays.filter(k => got.activity[k].steps != null), slept = stepDays.filter(k => got.activity[k].sleep);
+        if (walked.length) bits.push(`steps for ${span(walked)}`);
+        if (slept.length) bits.push(`sleep for ${span(slept)}`);
+        if (got.fill && stepDays.some(k => got.activity[k].rhr != null)) bits.push("resting heart rate");
+        if (got.fill && stepDays.some(k => got.activity[k].kcal != null)) bits.push("calories burned");
         if (tapeDays.length) bits.push(`measurements for ${span(tapeDays)}`);
         if (bpDays.length) bits.push(`blood pressure for ${span(bpDays)}`);
-        messages.push(`Added ${bits.join(", ")}.${got.skipped ? ` Skipped ${got.skipped} incomplete ${got.skipped === 1 ? "entry" : "entries"}.` : ""}`);
+        messages.push(`Added ${bits.join(", ")}.${got.fill ? " Days you already had were kept." : ""}${got.skipped ? ` Skipped ${got.skipped} incomplete ${got.skipped === 1 ? "entry" : "entries"}.` : ""}`);
       } catch (err) {
         failed = true;
         const known = err instanceof Error && !(err instanceof TypeError || err instanceof SyntaxError || err instanceof RangeError || err instanceof DOMException);
@@ -532,7 +543,7 @@
         note("Backup restored.");
         showToast("Backup restored", () => { state = before; });
         render();
-      } else sources.push({ name: file.name, read: () => H.readFile(file) });
+      } else sources.push({ name: file.name, read: () => H.readFile(file, mb => note(`Reading… ${mb.toLocaleString()} MB so far. Keep this page open.`)) });
     }
     if (sources.length) await addData(sources);
   }

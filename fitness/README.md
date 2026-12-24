@@ -42,6 +42,14 @@ With `config.js` blank, everything stays in the browser and there is no sign-in 
 - The key can only add these numbers. It can't read anything. Only a scrambled copy is stored.
 - iPhones block Health data while locked, so run it at a moment when the phone is in use, such as when the scale app closes.
 
+## Weekly check-in
+
+Today compares the last 7 full days with the 7 before, and the arrows go back through earlier weeks. Food averages only use days with at least 800 calories logged. A change is shown only with 3 days in both weeks. The one thing to work on is picked in this order: sleep under 7 hours ([CDC](https://www.cdc.gov/sleep/about/index.html)), food logged on fewer than 4 days, protein under 90% of target, no workouts, then steps down by more than 15%.
+
+## Older history
+
+The Coach page reads an Apple Health export, and the result syncs like everything else.
+
 ## Privacy
 
 - Each account can only reach its own rows, and signed-out visitors get nothing. Someone without a login keeps everything in their own browser.

@@ -57,6 +57,14 @@
       <table><thead><tr><th scope="col">Day</th><th scope="col">Calories</th><th scope="col">Protein</th><th scope="col">Steps</th><th scope="col">Workout</th></tr></thead><tbody id="week"></tbody></table>
       <p class="more"><a href="../coach/">Charts, scale and Garmin files</a> <a href="/SETLOG/Workout_Tracker.html#body">Workout and body progress</a> <a href="../habits/">Daily Habits</a></p>
     </section>
+
+    <section class="check" id="check-section" aria-labelledby="check-title" hidden>
+      <h2 id="check-title">Weekly check-in</h2>
+      <div class="days"><button type="button" id="check-prev" aria-label="Earlier week">‹</button><strong id="check-week"></strong><button type="button" id="check-next" aria-label="Later week">›</button></div>
+      <p id="check-focus" role="status"></p>
+      <table><thead><tr><th scope="col">Average</th><th scope="col">This week</th><th scope="col">Week before</th><th scope="col">Change</th></tr></thead><tbody id="check"></tbody></table>
+      <p class="fine">Weeks are 7 full days, so today isn't in yet. Calories and protein only use days with at least 800 calories logged. A change needs 3 days in both weeks.</p>
+    </section>
   </main>
   <script src="../coach/health.js"></script>
   <script src="config.js"></script>

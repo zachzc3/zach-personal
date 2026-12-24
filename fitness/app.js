@@ -79,6 +79,53 @@
   });
   $("hours").addEventListener("pointerleave", e => { if (e.pointerType === "mouse") pick(null); });
 
+  // ==================== WEEKLY CHECK-IN ====================
+  let weeksBack = 0;
+  const FULL_LOG = 800, SLEEP_MIN = 420; // Coach's rule for a fully logged day, and the CDC's 7 hours for adults
+  const span = m => `${Math.floor(Math.round(m) / 60)}h ${Math.round(m) % 60}m`;
+
+  function drawCheck({ food, coach, trained, allWeights, metric, today }) {
+    const acts = coach.activity || {}, keys = [...Object.keys(acts), ...Object.keys(allWeights), ...Object.keys(food.diary || {}), ...Object.keys(trained)].filter(k => k < today || k in allWeights && k <= today).sort();
+    $("check-section").hidden = !keys.length;
+    if (!keys.length) return;
+    const lastWeek = Math.max(0, Math.floor((H.daysBetween(keys[0], today) - 1) / 7));
+    weeksBack = Math.min(weeksBack, lastWeek);
+    const end = H.shift(today, -1 - 7 * weeksBack), days = to => [6, 5, 4, 3, 2, 1, 0].map(i => H.shift(to, -i));
+    const now = days(end), then = days(H.shift(end, -7));
+    const range = (list, get) => list.map(get).filter(v => v > 0), log = k => { const e = eaten(food, k); return e.cal >= FULL_LOG ? e : null; };
+    const unit = metric ? "kg" : "lb", grams = n => `${whole(n)} g`;
+    // A night and a weigh-in both belong to the morning after the day they close
+    const rows = [
+      ["Weight", k => allWeights[H.shift(k, 1)] * (metric ? 1 : H.LB), n => `${one(n)} ${unit}`, "weigh-in"],
+      ["Sleep a night", k => acts[k]?.sleep?.asleep, span, "night"],
+      ["Steps a day", k => acts[k]?.steps, whole, "day"],
+      ["Calories eaten", k => log(k)?.cal, whole, "day"],
+      ["Protein", k => log(k)?.pro, grams, "day"],
+      ["Calories burned", k => acts[k]?.kcal, whole, "day"],
+      ["Resting heart rate", k => acts[k]?.rhr, whole, "day"]
+    ].map(([label, get, fmt, word]) => { const a = range(now, get), b = range(then, get); return { label, a, b, fmt, word, now: a.length ? mean(a) : null, then: b.length ? mean(b) : null }; });
+    const cell = (v, n, r) => v == null ? `<td class="none">—</td>` : `<td>${r.fmt(v)}${n < 7 ? `<small>${n} ${r.word}${n === 1 ? "" : "s"}</small>` : ""}</td>`;
+    const change = (d, fmt) => fmt(Math.abs(d)) === fmt(0) ? "Same" : `${d > 0 ? "+" : "−"}${fmt(Math.abs(d))}`;
+    const did = list => list.filter(k => trained[k] > 0), w = [did(now).length, did(then).length], sets = [now, then].map(l => l.reduce((n, k) => n + (trained[k] || 0), 0));
+    const gap = m => Math.round(m) < 60 ? `${Math.round(m)}m` : span(m);
+    $("check").innerHTML = rows.filter(r => r.a.length || r.b.length).map(r => `<tr><th scope="row">${r.label}</th>${cell(r.now, r.a.length, r)}${cell(r.then, r.b.length, r)}${r.a.length > 2 && r.b.length > 2 ? `<td>${change(r.now - r.then, r.fmt === span ? gap : r.fmt)}</td>` : `<td class="none">—</td>`}</tr>`).join("") +
+      (Object.keys(trained).length ? `<tr><th scope="row">Workout days</th>${w.map((n, i) => `<td>${n}${sets[i] ? `<small>${sets[i]} sets</small>` : ""}</td>`).join("")}<td>${change(w[0] - w[1], whole)}</td></tr>` : "");
+    $("check-week").textContent = `${short(now[0])} to ${short(end)}`;
+    $("check-prev").disabled = weeksBack >= lastWeek;
+    $("check-next").disabled = !weeksBack;
+    $("check-prev").onclick = () => { weeksBack++; render(); };
+    $("check-next").onclick = () => { weeksBack--; render(); };
+
+    // One thing to work on, only for the newest week, and only from numbers that are there
+    const [, sl, st, ca, pr] = rows, goal = food.targets?.pro;
+    const nudge = sl.a.length > 2 && sl.now < SLEEP_MIN ? `sleep. You averaged ${span(sl.now)} over ${sl.a.length} nights, and the <a href="https://www.cdc.gov/sleep/about/index.html">CDC suggests</a> at least 7 hours for adults.`
+      : ca.a.length < 4 ? `logging food. ${ca.a.length ? `${ca.a.length} of 7 days were` : "No days were"} fully logged, so the food averages don't say much yet.`
+      : goal > 0 && pr.now < goal * 0.9 ? `protein. You averaged ${grams(pr.now)} against your ${grams(goal)} target.`
+      : Object.keys(trained).length && !w[0] ? "a workout. None were logged this week."
+      : st.a.length > 2 && st.b.length > 2 && st.now < st.then * 0.85 ? `steps. You averaged ${whole(st.now)} a day, down from ${whole(st.then)}.` : "";
+    $("check-focus").innerHTML = weeksBack ? "" : nudge ? `<strong>One thing to work on:</strong> ${nudge}` : "Nothing stands out this week. Keep doing what you're doing.";
+  }
+
   function render() {
     const food = read(FOOD) || {}, coach = read(BODY) || {}, sessions = read("workout-sessions") || [], active = read("active-session");
     const today = dayKey(new Date()), metric = food.profile?.unitSystem === "metric";
@@ -118,7 +165,7 @@
     waistDay ? stat("Waist", metric ? `${one(coach.tape[waistDay].waist)} cm` : `${one(coach.tape[waistDay].waist / H.CM_PER_IN)} in`, `Measured ${short(waistDay)}`) : stat("Waist", "—", "Add it below");
     // A night is saved with the day before it, next to that day's steps
     const days = Object.entries(coach.activity || {}).filter(([k]) => k < today), pick7 = get => Object.fromEntries(days.map(([k, a]) => [k, get(a || {})]).filter(([, v]) => v > 0));
-    const nights = pick7(a => a.sleep?.asleep), scores = pick7(a => a.sleepScore), sl = weekly(nights, today), sc = weekly(scores, today), span = m => `${Math.floor(Math.round(m) / 60)}h ${Math.round(m) % 60}m`;
+    const nights = pick7(a => a.sleep?.asleep), scores = pick7(a => a.sleepScore), sl = weekly(nights, today), sc = weekly(scores, today);
     const night = k => k === H.shift(today, -1) ? "Last night" : `Night of ${short(k)}`, at = t => clock(+t.slice(11, 13), +t.slice(14, 16));
     if (sl) {
       const n = coach.activity[sl.last].sleep, score = scores[sl.last];
@@ -141,6 +188,7 @@
 
     const trained = {};
     for (const x of sessions) { const k = dayKey(new Date(x.date)); trained[k] = (trained[k] || 0) + (x.exercises || []).reduce((n, e) => n + (e.sets || []).filter(y => y.done).length, 0); }
+    drawCheck({ food, coach, trained, allWeights, metric, today });
     const cell = v => v ? `<td>${v}</td>` : `<td class="none">—</td>`;
     $("week").innerHTML = [0, 1, 2, 3, 4, 5, 6].map(i => {
       const k = H.shift(today, -i), e = eaten(food, k);

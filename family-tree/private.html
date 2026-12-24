@@ -14,25 +14,71 @@
 <script>
 const swap=document.querySelector('#swap'), form=document.querySelector('form'), section=document.querySelector('section'), main=document.querySelector('main'), pass=document.querySelector('#pass'), msg=document.querySelector('#status'), btn=document.querySelector('#unlock');
 let session=0,editions=null,showing='current';
-// The archive holds an earlier copy of the app with the full family data. Put
-// that data into the current app, here in the browser. Returns null if the two
-// don't fit together, and the earlier copy is shown instead.
-const DATA=/^const CORTEZ_TREE=(.*)$/m;
-function modernise(earlier,app){
- try{
-  const line=earlier.match(DATA);
-  const tree=JSON.parse(line[1].trim().replace(/;$/,''));
-  if(!DATA.test(app)||!tree.people.length||!tree.people.every(p=>p.id&&p.name&&[p.parents,p.children,p.spouses,p.events].every(Array.isArray))||!Array.isArray(tree.artifacts)||!Array.isArray(tree.chapters))return null;
-  return app.replace(DATA,()=>line[0]).replace(/<html\b/,'<html data-edition="private"').replace(/<title>.*?<\/title>/,'<title>Private edition · Family Archive</title>');
- }catch{return null}
+// The archive holds an earlier copy of the app with the full family data. Let
+// that copy run unseen, ask it for its data, and put the data into the current
+// app. It all happens in this browser. If it can't work, the earlier copy shows.
+let why='';
+const inject=(html,code)=>{const at=html.lastIndexOf('</body>'),tag='<script>'+code+'<\/script>';return at<0?html+tag:html.slice(0,at)+tag+html.slice(at)};
+function readTree(earlier){
+ return new Promise(done=>{
+  const frame=document.createElement('iframe');
+  frame.setAttribute('sandbox','allow-scripts');frame.setAttribute('aria-hidden','true');frame.tabIndex=-1;
+  frame.style.cssText='position:fixed;left:-3000px;top:0;width:1200px;height:800px;visibility:hidden';
+  const finish=tree=>{clearTimeout(timer);removeEventListener('message',hear);frame.remove();done(tree)};
+  const hear=e=>{if(e.source===frame.contentWindow&&e.data&&'familyData' in e.data)finish(e.data.familyData)};
+  const timer=setTimeout(()=>finish(null),20000);
+  addEventListener('message',hear);
+  frame.srcdoc=inject(earlier,`(()=>{let t=null;const big=(a,b)=>(b?.people?.length||0)>(a?.people?.length||0)?b:a;
+   try{t=big(t,CORTEZ_TREE)}catch{}
+   try{for(const x of state.trees)t=big(t,x)}catch{}
+   try{t=JSON.stringify(t)}catch{t=null}
+   parent.postMessage({familyData:t},'*')})()`);
+  document.body.append(frame);
+ });
 }
+// Fill any gaps the current app doesn't expect. Nothing recorded is changed.
+function tidy(tree){
+ const list=v=>Array.isArray(v)?v.filter(x=>x!=null):[],year=v=>{const n=parseInt(v,10);return n>0?n:null};
+ tree.people=list(tree.people).filter(p=>p.id!=null);
+ for(const p of tree.people){
+  p.name=String(p.name||[p.firstName,p.lastName].filter(Boolean).join(' ')||'Unknown');
+  for(const k of ['parents','children','spouses','events','rawSources','rawNotes','parentSets'])p[k]=list(p[k]);
+  p.parentSets=p.parentSets.filter(Array.isArray);
+  p.birthYear=year(p.birthYear);p.deathYear=year(p.deathYear);
+  for(const k of ['birthPlace','deathPlace','birthDate','deathDate'])p[k]=p[k]==null?'':String(p[k]);
+  for(const e of p.events)e.place=e.place==null?'':String(e.place);
+ }
+ tree.artifacts=list(tree.artifacts);tree.chapters=list(tree.chapters);
+ for(const a of tree.artifacts)a.personIds=list(a.personIds);
+ tree.isDefault=true;return tree;
+}
+async function modernise(earlier,app){
+ const line=/^const CORTEZ_TREE=.*$/m;
+ if(!line.test(app)){why='the new app did not load';return null}
+ const data=await readTree(earlier);
+ if(!data){why='the family data could not be read';return null}
+ try{
+  const tree=tidy(JSON.parse(data));
+  if(!tree.people.length){why='the family data was empty';return null}
+  const text='const CORTEZ_TREE='+JSON.stringify(tree).replace(/</g,'\\u003c')+';';
+  return inject(app.replace(line,()=>text).replace(/<html\b/,'<html data-edition="private"').replace(/<title>.*?<\/title>/,'<title>Private edition · Family Archive</title>'),
+   `setTimeout(()=>parent.postMessage({appReady:document.querySelectorAll('.person-node').length},'*'),50)`);
+ }catch{why='the family data had an unexpected shape';return null}
+}
+let watch=0;
+addEventListener('message',e=>{
+ const frame=section.querySelector('iframe');
+ if(!frame||e.source!==frame.contentWindow||!e.data||!('appReady' in e.data))return;
+ clearTimeout(watch);if(!e.data.appReady)giveUp();
+});
+function giveUp(){if(editions&&showing==='current'){why='the new app could not draw this tree';editions.current=null;show('earlier')}}
 function show(which){
- section.querySelector('iframe')?.remove();showing=which;
+ section.querySelector('iframe')?.remove();showing=which;clearTimeout(watch);if(which==='current')watch=setTimeout(giveUp,20000);
  const frame=document.createElement('iframe');
  frame.title='Full family archive';
  frame.setAttribute('sandbox','allow-scripts allow-downloads allow-popups allow-popups-to-escape-sandbox allow-modals');
  frame.srcdoc=editions[which];section.append(frame);
- swap.hidden=!editions.current;document.querySelector('.wide').textContent=editions.current?' · Changes last until locked or refreshed':' · Showing the earlier version';swap.textContent=which==='current'?'Earlier version':'New version';
+ swap.hidden=!editions.current;document.querySelector('.wide').textContent=editions.current?' · Changes last until locked or refreshed':' · Showing the earlier version ('+why+')';swap.textContent=which==='current'?'Earlier version':'New version';
 }
 swap.onclick=()=>show(showing==='current'?'earlier':'current');
 function lock(){
@@ -56,7 +102,9 @@ form.onsubmit=async event=>{
   const html=await new Response(new Blob([packed]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
   const app=await fetch('./index.html',{credentials:'omit',cache:'no-cache'}).then(r=>r.ok?r.text():'').catch(()=>'');
   if(current!==session)return;
-  editions={earlier:html,current:modernise(html,app)};
+  const merged=await modernise(html,app);
+  if(current!==session)return;
+  editions={earlier:html,current:merged};
   main.hidden=true;section.hidden=false;show(editions.current?'current':'earlier');
  }catch(e){
   if(current===session){msg.textContent=e.name==='OperationError'?'Unable to unlock. Check the password and try again.':'Unable to load. Check your connection and use a current browser.';pass.focus()}

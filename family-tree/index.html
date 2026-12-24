@@ -2726,7 +2726,7 @@ button {
 </style>
 <style>@media(max-width:900px){#addBtn{display:none}#activeTreeLabel{max-width:calc(100vw - 240px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#searchTriggerBtn{width:34px;padding:0;justify-content:center}#searchTriggerBtn span,#searchTriggerBtn kbd{display:none}}</style><style>
 .date-note{background:#fbf1df;border:1px solid #dcc294;border-radius:10px;padding:10px 12px;margin:0 0 14px;font:13px/1.5 Inter;color:#5b4322}
-.date-note p{margin:4px 0 0}
+.date-note p{margin:4px 0 0}.date-note a,#cases p a{color:var(--accent);text-decoration:underline;display:inline-block;padding:4px 0}
 .counts{grid-template-columns:repeat(5,1fr)}
 @media(max-width:740px){
  .floating-top-left{max-width:calc(100vw - 172px)}
@@ -4359,6 +4359,7 @@ function ancestorGaps(people){
 function dateIssues(people){
  const byId=new Map(people.map(p=>[p.id,p])),rows=[];
  for(const p of people){
+   if(p.doubt)rows.push({ids:[p.id],title:p.name+' · death date',body:p.doubt.note,link:p.doubt.link,linkName:p.doubt.linkName});
    if(!p.birthYear)continue;
    const died=p.deathYear?' and dies in '+p.deathYear:'';
    for(const id of p.children){
@@ -4372,9 +4373,10 @@ function dateIssues(people){
  }
  return rows;
 }
+const issueLink=r=>r.link?` <a href="${esc(r.link)}" target="_blank" rel="noopener">${esc(r.linkName)}</a>`:'';
 function issueNotice(p){
  const rows=dateIssues(getTree().people).filter(r=>r.ids.includes(p.id));
- return rows.length?'<div class="date-note"><b>Dates to check</b>'+rows.map(r=>'<p>'+esc(r.body)+'</p>').join('')+'</div>':'';
+ return rows.length?'<div class="date-note"><b>Dates to check</b>'+rows.map(r=>'<p>'+esc(r.body)+issueLink(r)+'</p>').join('')+'</div>':'';
 }
 // ---------------- DUPLICATE PEOPLE (private edition) ----------------
 // The recorded tree is never edited. Each decision is a small note, "these two
@@ -4412,8 +4414,9 @@ function joinPeople(tree,live,keep,drop){
  const a=live.get(keep),b=live.get(drop),uniq=l=>[...new Set(l)];
  for(const [year,date,place] of [['birthYear','birthDate','birthPlace'],['deathYear','deathDate','deathPlace']]){
   if(!a[year]&&b[year]){a[year]=b[year];a[date]=b[date]}
-  if(!a[place])a[place]=b[place];
+ if(!a[place])a[place]=b[place];
  }
+ if(!a.doubt&&b.doubt&&a.deathYear===b.doubt.died)a.doubt=b.doubt;
  for(const k of ['sex','occupation','bio'])if(!a[k]||a[k]==='U')a[k]=b[k]||a[k];
  a.also=uniq([...(a.also||[]),b.name,...(b.also||[])]).filter(n=>n!==a.name);
  // Keep what the other record said, even where the two disagree.
@@ -4533,7 +4536,7 @@ function renderResearch(){
  const groups=[
    ['Reviewed records',cards.filter(a=>['Scan','Obituary'].includes(a.kind)),'Read the original sheets and published notices. Each supports specific claims.'],
    ['Possible duplicates',isPrivate()?possibleDuplicates(tree):cards.filter(a=>a.kind==='Duplicate'),isPrivate()?'Decide on each pair. Your original records are not changed, and any decision can be undone.':'These pairs merit comparison. All profiles and their citations remain separate.'],
-   ['Date conflicts',dateIssues(tree.people).map(r=>({title:r.title,kind:'Dates',personIds:r.ids,body:r.body})),'Recorded dates that are impossible or very unlikely. Check these before following the line further back.'],
+   ['Date conflicts',dateIssues(tree.people).map(r=>({title:r.title,kind:'Dates',personIds:r.ids,body:r.body,link:r.link,linkName:r.linkName})),'Recorded dates that are impossible or very unlikely. Check these before following the line further back.'],
    ['Missing parents',ancestorGaps(tree.people),'Following recorded links from '+(tree.people[0]?.name||'the first profile')+', within this redacted selection. Each row is a person missing one or both parents.'],
    ['Open questions',cards.filter(a=>['Review','Lead'].includes(a.kind)),'These are historical research leads. Open a file for repository links and evidence.']
  ];
@@ -4549,7 +4552,7 @@ function renderResearch(){
    $('#cases').innerHTML=groups[researchGroup][1].map(a=>{
      const people=a.personIds.map(id=>getPerson(id)).filter(Boolean);
      if(!norm([a.title,a.kind,a.place,a.body,...people.map(p=>p.name)].join(' ')).includes(norm(input.value.trim())))return '';
-     return `<article><small>${esc(a.kind)} ${esc(a.year)}</small><div><h2>${esc(a.title)}</h2><p>${esc(a.body)}</p>
+     return `<article><small>${esc(a.kind)} ${esc(a.year)}</small><div><h2>${esc(a.title)}</h2><p>${esc(a.body)}${issueLink(a)}</p>
      ${people.map(p=>`<button data-profile="${esc(p.id)}">${esc(p.name)} ↗</button>`).join('')}</div>
      ${a.id?`<button class="file-open" data-proof="${esc(a.id)}">Open file ↗</button>`:''}</article>`;
    }).join('')||'<p>No matching entries in this section.</p>';
@@ -4598,7 +4601,7 @@ function groupsFor(tree){
  ]);
  const eras=[[0,1599,'Before 1600'],[1600,1699,'The 1600s'],[1700,1799,'The 1700s'],[1800,1899,'The 1800s'],[1900,1999,'The 1900s'],[2000,2099,'The 2000s']];
  section('When they were born',eras.map(([lo,hi,name])=>group('era:'+lo,name,'By birth year',f=>f.p.birthYear&&f.p.birthYear>=lo&&f.p.birthYear<=hi)));
- section('Long lives',[group('old','Lived to 80 or more','Going by the recorded years',f=>f.p.birthYear&&f.p.deathYear&&f.p.deathYear-f.p.birthYear>=80)]);
+ section('Long lives',[group('old','Lived to 80 or more','Going by the recorded years',f=>f.p.birthYear&&f.p.deathYear&&!f.p.doubt&&f.p.deathYear-f.p.birthYear>=80)]);
  section('Still to find',[
   group('noparents','Parents not recorded','Where each line stops for now',f=>!f.p.parents.length),
   group('noplace','Birthplace unclear','Missing, or not pinned to a town',f=>!f.a||REGION_ONLY.has(String(f.a)))
@@ -4992,7 +4995,7 @@ function renderLifelines(){
  if(!shown.some(p=>p.id===lifePick))lifePick=null;
  if(!lines.some(l=>l.id===lifeLine))lifeLine=null;
  root.innerHTML=`<div class="lifelines-inner"><h1>${group?esc(group.name):'Every life, one line'}</h1>
-  <p class="life-sub">${group?`${esc(group.note)}. ${group.ids.size} people. ${everyoneButton}`:''}<span class="${group?'life-how':''}">Each line runs from birth to death. Thin uprights join children to their parents.${shown.some(openLife)?' Dashed lines have no recorded death.':''}${missing?` ${missing} without a recorded year ${missing===1?'is':'are'} not shown.`:''}</span></p>
+  <p class="life-sub">${group?`${esc(group.note)}. ${group.ids.size} people. ${everyoneButton}`:''}<span class="${group?'life-how':''}">Each line runs from birth to death. Thin uprights join children to their parents.${shown.some(p=>openLife(p)||p.doubt)?' Dashed lines have no confirmed death date.':''}${missing?` ${missing} without a recorded year ${missing===1?'is':'are'} not shown.`:''}</span></p>
   <div class="life-stage"><div class="life-keys">${lines.map(l=>`<button class="life-key" data-line="${esc(l.id)}" aria-pressed="false" title="Show only this line"><i style="background:${l.color}"></i><span>${esc(l.name)}</span><b>${l.count}</b></button>`).join('')}</div>
   <div class="life-chart"></div></div><div class="life-card" aria-live="polite"></div></div>`;
  const box=root.querySelector('.life-chart'),card=root.querySelector('.life-card');
@@ -5016,7 +5019,7 @@ function renderLifelines(){
  const thick=Math.max(1.6,Math.min(4,step*.55));
  for(const p of shown){
   const y=row.get(p.id),c=lineOf.get(p.id).color,b=p.birthYear,d=lifeEnd(p);
-  svg+=b&&d&&d>b?`<line class="life${p.deathYear?'':' open'}" data-p="${esc(p.id)}" x1="${x(b)}" x2="${x(d)}" y1="${y}" y2="${y}" stroke="${c}" stroke-width="${thick}" stroke-linecap="round"/>`
+  svg+=b&&d&&d>b?`<line class="life${p.deathYear&&!p.doubt?'':' open'}" data-p="${esc(p.id)}" x1="${x(b)}" x2="${x(d)}" y1="${y}" y2="${y}" stroke="${c}" stroke-width="${thick}" stroke-linecap="round"/>`
    :`<circle class="dot" data-p="${esc(p.id)}" cx="${x(b||d)}" cy="${y}" r="${thick}" fill="${c}"/>`;
  }
  box.innerHTML=`<svg viewBox="0 0 ${W} ${H}" tabindex="0" role="group" aria-label="${shown.length} lifelines, ${Math.min(...years)} to ${Math.max(...years)}. Use the up and down arrows to move between people and Enter to open a profile.">${svg}</svg>`;
@@ -5135,7 +5138,7 @@ function initials(person) {
 }
 
 function lifespan(p) {
-  if (p.birthYear && p.deathYear) return `${p.birthYear}–${p.deathYear}`;
+  if (p.birthYear && p.deathYear) return `${p.birthYear}–${p.deathYear}${p.doubt ? "?" : ""}`;
   if (p.birthYear) return `b. ${p.birthYear}`;
   if (p.deathYear) return `d. ${p.deathYear}`;
   return "Dates unknown";
@@ -5201,12 +5204,18 @@ function tidyCaps(s,place){
   return s.replace(/\\/g,' / ').replace(/\bST\.\s*(?=[A-Z])/g,'St. ').replace(/\bLEHAVRE\b/g,'Le Havre')
    .replace(/\p{Lu}{2,}/gu,w=>/^(I{2,3}|IV|VI{0,3}|IX)$/.test(w)?w:w==='DIT'||w==='DE'?w.toLowerCase():w.length>(place?3:2)?cap(w):w);
 }
+// Recorded dates that outside sources put in doubt. The date stays as recorded and is labelled.
+const DOUBTFUL_DEATHS=[{name:'Nicole Misignan',born:1624,died:1726,
+  note:'The recorded death, 1726 in New France, is unverified. No source is attached to it, and 1726 is when Étienne Gentes, Nicole’s son, died in Varennes, so the year may have been copied across. Francogene lists Nicole (also spelled Mequignon) as having died in France, with no date.',
+  link:'https://francogene.com/genealogie-quebec-genealogy/003/003411.php',linkName:'Francogene entry'}];
 function tidyTree(t){
   for(const p of t.people){
     for(const k of ['name','firstName','lastName'])p[k]=tidyCaps(p[k]);
     for(const k of ['birthPlace','deathPlace'])p[k]=tidyCaps(p[k],true);
     p.bio=tidyCaps(p.bio,true);
     for(const e of p.events){e.place=tidyCaps(e.place,true);e.title=tidyCaps(e.title,true)}
+    p.doubt=DOUBTFUL_DEATHS.find(d=>d.name===p.name&&d.born===p.birthYear&&d.died===p.deathYear)||null;
+    if(p.doubt)for(const e of p.events)if(e.type==='death'&&e.year===p.doubt.died)e.title='Death (unverified)';
   }
 }
 

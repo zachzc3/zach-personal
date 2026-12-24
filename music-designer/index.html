@@ -129,9 +129,9 @@ footer{max-width:1240px;margin:0 auto;padding-bottom:40px;color:var(--mute);font
       <div class="row"><label for="texture">Texture</label><output id="textureOut"></output><input type="range" id="texture" min="0" max="100" value="40"><div class="ends"><span>Clean</span><span>Dusty</span></div></div>
       <div class="field" style="margin-top:16px"><label for="seed">Seed</label>
         <div class="inline"><input type="text" id="seed" value="paper-lantern-27" autocomplete="off" spellcheck="false"><button id="newSeed">New seed</button></div></div>
-      <div class="field" style="margin-top:12px"><label for="recipe">Recipe code (style, sliders and seed in one line)</label>
+      <div class="field" style="margin-top:12px"><label for="recipe">Recipe code (style, sliders, rounds and seed in one line)</label>
         <div class="inline"><input type="text" id="recipe" autocomplete="off" spellcheck="false"><button id="copyRecipe">Copy</button></div></div>
-      <p class="hint">The same seed and sliders always give the same soundtrack, so a recipe code brings a track back exactly.</p>
+      <p class="hint">The same recipe code always gives the same soundtrack, including your trivia rounds. Length is set separately.</p>
     </section>
 
     <section>
@@ -142,6 +142,8 @@ footer{max-width:1240px;margin:0 auto;padding-bottom:40px;color:var(--mute);font
           <div><label for="tvQ">Question time (s)</label><input type="number" id="tvQ" min="1" max="600" value="20" inputmode="numeric"></div>
           <div><label for="tvA">Answer time (s)</label><input type="number" id="tvA" min="0" max="600" value="5" inputmode="numeric"></div>
         </div>
+        <label class="check"><input type="checkbox" id="tvSync" checked> Match the music to the rounds</label>
+        <p class="hint" id="syncOut" style="margin:2px 0 0"></p>
         <label class="check"><input type="checkbox" id="tvQc" checked> Soft chime when a question appears</label>
         <label class="check"><input type="checkbox" id="tvAc" checked> Gentler chime when the answer shows</label>
         <div class="row"><label for="tvDuck">Music during answer time</label><output id="tvDuckOut"></output><input type="range" id="tvDuck" min="0" max="100" value="45"><div class="ends"><span>Very quiet</span><span>No dip</span></div></div>

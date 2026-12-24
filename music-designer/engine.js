@@ -99,7 +99,7 @@ function normalize(s) {
   s.texture = clamp(s.texture == null ? 0.4 : +s.texture, 0, 1);
   s.tempo = clamp(+s.tempo || MODES[s.mode].tempo, 50, 150);
   s.seed = String(s.seed == null ? 'chill' : s.seed);
-  const tv = Object.assign({ on: false, first: 8, question: 20, answer: 5, qChime: true, aChime: true, duck: 0.45, chimeVol: 0.7 }, s.trivia || {});
+  const tv = Object.assign({ on: false, first: 8, question: 20, answer: 5, qChime: true, aChime: true, duck: 0.45, chimeVol: 0.7, sync: false }, s.trivia || {});
   tv.first = clamp(+tv.first || 0, 0, 600);
   tv.question = clamp(+tv.question || 1, 1, 600);
   tv.answer = clamp(+tv.answer || 0, 0, 600);
@@ -108,6 +108,29 @@ function normalize(s) {
   s.trivia = tv;
   return s;
 }
+
+/* ---------- round sync ---------- */
+/* Fit the tempo so that 1, 2 or 4 rounds fill a whole number of bars. Questions then land on a
+   downbeat (1), a half bar (2) or a beat (4). Uses the fewest rounds that stay near the chosen tempo. */
+function fitRounds(tempo, tv) {
+  const len = tv.question + tv.answer, want = 240 / tempo;
+  let near = null;
+  for (const rounds of [1, 2, 4]) {
+    const span = len * rounds, mid = Math.round(span / want);
+    let best = null;
+    for (let bars = Math.max(1, mid - 2); bars <= mid + 2; bars++) {
+      const bpm = 240 * bars / span, off = Math.abs(bpm / tempo - 1);
+      const score = off + (bars % 4 === 0 ? 0 : bars % 2 === 0 ? 0.015 : 0.03); // even counts phrase better
+      const c = { rounds, bars, bar: span / bars, bpm, off, score };
+      if (off <= 0.06 && (!best || score < best.score)) best = c;
+      if (!near || off < near.off) near = c;
+    }
+    if (best) return best;
+  }
+  return near;
+}
+/* Split a run of bars into phrases of 8, letting the last one stretch rather than leaving a stub. */
+function phraseBars(n) { const a = []; while (n >= 12) { a.push(8); n -= 8; } if (n > 0) a.push(n); return a; }
 
 /* ---------- composer ---------- */
 const LOFI_DRUMS = [
@@ -144,6 +167,13 @@ class Composer {
     this.end = 0; this.sec = -1; this.center = 62; this.texT = 0;
     this.cueN = 0; this.cues = [];
     this.key = 0; this.bpmOff = 0;
+    const tv = this.s.trivia;
+    this.fit = tv.on && tv.sync ? fitRounds(this.s.tempo, tv) : null;
+    if (this.fit) {
+      // Count back from the first question in whole bars; the opening bar may start before 0:00.
+      this.lead = Math.ceil(tv.first / this.fit.bar - 1e-6); this.round = 0;
+      this.end = this.lead ? tv.first - this.lead * this.fit.bar : tv.first;
+    }
     const m = this.s.mood;
     this.cutBase = this.P.cut[0] + (this.P.cut[1] - this.P.cut[0]) * (0.25 + 0.75 * m);
     this.auto.filt.push({ t: 0, v: this.cutBase * 0.45 });
@@ -162,6 +192,26 @@ class Composer {
   }
   sectionAt(t) { let s = this.sections[0]; for (const x of this.sections) { if (x.t <= t) s = x; else break; } return s; }
 
+  /* Phrase lengths and end time for the next synced section: it always closes where a question starts
+     (or, in a very long opening, on a bar line before the first one). */
+  syncedPhrases(target) {
+    const f = this.fit, tv = this.s.trivia, at = () => tv.first + this.round * (tv.question + tv.answer);
+    let left = Math.max(1, Math.round(target / f.bar)), lens = [];
+    if (this.lead) {
+      const n = this.lead > left * 1.5 ? Math.ceil(left / 8) * 8 : this.lead;
+      lens = n % 8 ? [n % 8] : [];
+      for (let k = 0; k < Math.floor(n / 8); k++) lens.push(8);
+      this.lead -= n; left -= n;
+      if (this.lead) return { lens, end: tv.first - this.lead * f.bar };
+      if (left < f.bars / 2 && n * f.bar > 60) return { lens, end: at() };
+    }
+    const units = Math.max(1, Math.round(left / f.bars));
+    if (f.bars >= 8) for (let u = 0; u < units; u++) lens.push(...phraseBars(f.bars));
+    else { const g = Math.floor(8 / f.bars); for (let u = 0; u < units; u += g) lens.push(Math.min(g, units - u) * f.bars); }
+    this.round += units * f.rounds;
+    return { lens, end: at() };
+  }
+
   section(out) {
     const i = ++this.sec, S = this.s, P = this.P, E = S.energy;
     const H = this.rng('harm', i), R = this.rng('rhy', i), M = this.rng('mel', i), X = this.rng('hum', i);
@@ -170,9 +220,12 @@ class Composer {
       this.key = (this.key + H.w([[0, 3], [5, 2], [7, 2], [2, 1], [10, 1], [3, 1], [9, 1]])) % 12;
       this.bpmOff = clamp(this.bpmOff + H.r(-3.5, 3.5), -P.drift, P.drift);
     }
-    const key = this.key, bpm = Math.round((S.tempo + this.bpmOff) * 10) / 10;
+    const key = this.key, fit = this.fit, bpm = fit ? fit.bpm : Math.round((S.tempo + this.bpmOff) * 10) / 10;
     const beat = 60 / bpm, bar = beat * 4, step = beat / 4;
-    const nPh = clamp(Math.round(H.r(P.secMin, P.secMax) / (bar * 8)), 3, 9);
+    const target = H.r(P.secMin, P.secMax), synced = fit ? this.syncedPhrases(target) : null;
+    const nPh = fit ? synced.lens.length : clamp(Math.round(target / (bar * 8)), 3, 9);
+    const lens = fit ? synced.lens : Array(nPh).fill(8), starts = [];
+    let nBars = 0; for (const n of lens) { starts.push(nBars); nBars += n; }
     const progW = PROGS.map((p, k) => [k, 0.12 + Math.pow(1 - Math.abs(p.b - S.mood), 2.2)]);
     const A = PROGS[H.w(progW)];
     let B = PROGS[H.w(progW)]; if (B === A) B = PROGS[H.w(progW)];
@@ -212,7 +265,8 @@ class Composer {
     const degMidi = (deg, base) => base + key + 12 * Math.floor(deg / scale.length) + scale[((deg % scale.length) + scale.length) % scale.length];
 
     // phrase plan
-    const breakP = nPh >= 4 && H.p(0.55) ? H.i(2, nPh - 2) : -1;
+    let breakP = nPh >= 4 && H.p(0.55) ? H.i(2, nPh - 2) : -1;
+    if (breakP >= 0 && lens[breakP] < 4) breakP = -1;
     const plan = [];
     for (let p = 0; p < nPh; p++) {
       let drums = E < 0.28 ? 1 : 2;
@@ -234,22 +288,23 @@ class Composer {
     const jz = mode === 'jazz';
     const push = e => out.push(e);
     const filt = this.auto.filt, base = this.cutBase, low = base * 0.4;
-    const nBars = nPh * 8, tEnd = t0 + nBars * bar;
+    const tEnd = fit ? synced.end : t0 + nBars * bar;
     if (i > 0) { filt.push({ t: t0, v: low }); filt.push({ t: t0 + bar * 2, v: base }); }
     else { filt.push({ t: Math.min(bar * 4, 8), v: base }); }
 
     let prevRootLow = null;
     for (let p = 0; p < nPh; p++) {
       const pl = plan[p], prog = pl.prog, cb = (prog.bars || 1) * chordBars;
-      const pt = t0 + p * 8 * bar;
-      if (pl.brk) { filt.push({ t: pt, v: base }); filt.push({ t: pt + bar, v: low * 1.4 }); filt.push({ t: pt + bar * 7, v: low * 1.4 }); filt.push({ t: pt + bar * 8, v: base }); }
-      for (let b = 0; b < 8; b++) {
-        const tb = pt + b * bar, gb = p * 8 + b;
+      const pt = t0 + starts[p] * bar, len = lens[p];
+      if (pl.brk) { filt.push({ t: pt, v: base }); filt.push({ t: pt + bar, v: low * 1.4 }); filt.push({ t: pt + bar * (len - 1), v: low * 1.4 }); filt.push({ t: pt + bar * len, v: base }); }
+      for (let b = 0; b < len; b++) {
+        const tb = pt + b * bar, gb = starts[p] + b;
         const ci = Math.floor(b / cb) % prog.c.length, ch = prog.c[ci];
-        const nextCh = prog.c[Math.floor((b + 1) / cb) % prog.c.length];
+        const nextCh = fit && b === len - 1 && p < nPh - 1 ? plan[p + 1].prog.c[0] : prog.c[Math.floor((b + 1) / cb) % prog.c.length];
+        const hold = Math.min(cb, len - b); // bars this chord really lasts
         const chordStart = b % cb === 0;
         const lastBar = gb === nBars - 1, lastPhrase = p === nPh - 1;
-        const dl = (b < pl.intro || lastBar || (lastPhrase && b === 6 && R.p(0.35))) ? 0 : pl.drums;
+        const dl = (b < pl.intro || lastBar || (lastPhrase && b === len - 2 && R.p(0.35))) ? 0 : pl.drums;
         const bassOn = pl.bass && b >= (pl.intro ? Math.min(pl.intro, 4) : 0) && !lastBar;
         const vel = 0.75 + 0.25 * E;
 
@@ -258,9 +313,9 @@ class Composer {
           if (chordStart) {
             const notes = voice(key, ch, this.center, 48, 74, false);
             this.center = clamp(notes.reduce((a, c) => a + c, 0) / notes.length * 0.6 + 61 * 0.4, 56, 66);
-            const d = Math.min(cb * bar + 1.2, 10), att = R.r(1.2, 2.6);
+            const d = Math.min(hold * bar + 1.2, 10), att = R.r(1.2, 2.6);
             notes.forEach((m, k) => push({ t: tb + k * 0.03, k: padType, m, v: 0.6, d, a: att, pan: (k / (notes.length - 1 || 1) - 0.5) * 0.7 }));
-            if (bassOn) push({ t: tb, k: 'sub', m: chordRoot(key, ch, 36), v: 0.7, d: Math.min(cb * bar, 9.5) });
+            if (bassOn) push({ t: tb, k: 'sub', m: chordRoot(key, ch, 36), v: 0.7, d: Math.min(hold * bar, 9.5) });
           }
           // sparse keys/bells
           const dens = (0.08 + 0.22 * E) * (pl.intro && b < 2 ? 0.5 : 1);
@@ -290,7 +345,7 @@ class Composer {
           /* ---- pad ---- */
           if (pl.pad && chordStart && !jz) {
             const pv = voice(key, ch, 60, 52, 72, true);
-            pv.forEach((m, k) => push({ t: tb, k: padType, m, v: 0.32, d: Math.min(cb * bar, 8), a: 0.9, pan: (k - 1.5) * 0.25 }));
+            pv.forEach((m, k) => push({ t: tb, k: padType, m, v: 0.32, d: Math.min(hold * bar, 8), a: 0.9, pan: (k - 1.5) * 0.25 }));
           }
           /* ---- bass ---- */
           if (bassOn) {
@@ -321,7 +376,7 @@ class Composer {
         /* ---- drums ---- */
         if (dl > 0) {
           if (mode === 'lofi') {
-            const fill = b === 7 && R.p(0.5);
+            const fill = b === len - 1 && R.p(0.5);
             for (let st = 0; st < 16; st++) {
               const t = T(tb, st, false);
               if (drum.K[st] === 'x' && !(fill && st > 12)) push({ t, k: 'kick', v: (st === 0 ? 0.95 : 0.8) * vel });
@@ -372,9 +427,18 @@ class Composer {
         }
       }
     }
+    if (fit && t0 < 0.01) {
+      // Opening bar cut by 0:00: keep what is still ringing, drop the rest.
+      const cut = out.splice(0);
+      for (const e of cut) {
+        if (e.t >= 0) out.push(e);
+        else if (e.t > -0.03) out.push(Object.assign(e, { t: 0 }));
+        else if (e.d && e.t + e.d > 0.4) out.push(Object.assign(e, { d: e.d + e.t, t: 0 }));
+      }
+    }
     // section close: filter down into next section
     filt.push({ t: tEnd - bar, v: base }); filt.push({ t: tEnd, v: low });
-    this.sections.push({ i, t: t0, end: tEnd, key, keyName: KEYS[key], bpm, prog: progLabel(A), progB: progLabel(B), drums: mode === 'lofi' ? drum.n : mode === 'jazz' ? 'Brushes and ride' : 'Pads', keys: keysType, mel: melType, plan: plan.map((pl, p) => ({ t: t0 + p * 8 * bar, end: t0 + (p + 1) * 8 * bar, drums: pl.drums, mel: pl.mel, brk: pl.brk })) });
+    this.sections.push({ i, t: Math.max(0, t0), end: tEnd, key, keyName: KEYS[key], bpm, prog: progLabel(A), progB: progLabel(B), drums: mode === 'lofi' ? drum.n : mode === 'jazz' ? 'Brushes and ride' : 'Pads', keys: keysType, mel: melType, plan: plan.map((pl, p) => ({ t: Math.max(0, t0 + starts[p] * bar), end: t0 + (starts[p] + lens[p]) * bar, drums: pl.drums, mel: pl.mel, brk: pl.brk })) });
     this.end = tEnd;
   }
 
@@ -761,7 +825,8 @@ function play(G, e, off) { const f = INST[e.k]; if (f) f(G, e, e.t + off); }
 /* ---------- offline render to WAV (chunked overlap-add) ---------- */
 function scoreFor(settings, duration) {
   const S = normalize(settings), comp = new Composer(S).until(duration + 1);
-  comp.auto.master = [{ t: 0, v: 0 }, { t: 1.2, v: 1 }, { t: Math.max(1.3, duration - 6), v: 1 }, { t: duration, v: 0 }];
+  const fadeIn = comp.fit ? clamp(S.trivia.first, 0.01, 1.2) : 1.2; // never fade over question 1's chime
+  comp.auto.master = [{ t: 0, v: 0 }, { t: fadeIn, v: 1 }, { t: Math.max(1.3, duration - 6), v: 1 }, { t: duration, v: 0 }];
   comp.cues = comp.cues.filter(c => c.q < duration - 4);
   return { S, comp };
 }
@@ -876,6 +941,6 @@ class Player {
   }
 }
 
-const API = { Composer, Rng, hash, normalize, MODES, KEYS, render, scoreFor, Player, wavHeader, soft, buildGraph, play, PROGS, progLabel };
+const API = { Composer, Rng, hash, normalize, MODES, KEYS, render, scoreFor, fitRounds, Player, wavHeader, soft, buildGraph, play, PROGS, progLabel };
 if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.MusicEngine = API;
 })(typeof window !== 'undefined' ? window : globalThis);

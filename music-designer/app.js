@@ -13,11 +13,13 @@ function settings() {
   return {
     mode: $('mode').value, mood: $('mood').value / 100, tempo: +$('tempo').value, energy: $('energy').value / 100, texture: $('texture').value / 100,
     seed: $('seed').value.trim() || 'chill',
-    trivia: { on: $('tvOn').checked, first: +$('tvFirst').value, question: +$('tvQ').value, answer: +$('tvA').value, qChime: $('tvQc').checked, aChime: $('tvAc').checked, duck: $('tvDuck').value / 100, chimeVol: $('tvVol').value / 100 }
+    trivia: { on: $('tvOn').checked, first: +$('tvFirst').value, question: +$('tvQ').value, answer: +$('tvA').value, qChime: $('tvQc').checked, aChime: $('tvAc').checked, duck: $('tvDuck').value / 100, chimeVol: $('tvVol').value / 100, sync: $('tvSync').checked }
   };
 }
 function lengthMin() { const v = $('len').value; return v === 'custom' ? Math.max(1, Math.min(60, Math.round(+$('customLen').value || 1))) : +v; }
-const recipeOf = s => [s.mode, 'm' + Math.round(s.mood * 100), 't' + s.tempo, 'e' + Math.round(s.energy * 100), 'x' + Math.round(s.texture * 100), s.seed].join('.');
+// Round settings travel as one part, e.g. r8-20-5-1-1-45-70-1 (decimal points become _ because parts split on dots).
+const roundsOf = v => 'r' + [v.first, v.question, v.answer, +v.qChime, +v.aChime, Math.round(v.duck * 100), Math.round(v.chimeVol * 100), +v.sync].join('-').replace(/\./g, '_');
+const recipeOf = s => [s.mode, 'm' + Math.round(s.mood * 100), 't' + s.tempo, 'e' + Math.round(s.energy * 100), 'x' + Math.round(s.texture * 100), ...(s.trivia.on ? [roundsOf(s.trivia)] : []), s.seed].join('.');
 function applyRecipe(txt) {
   const p = txt.trim().split('.'); if (p.length < 6 || !ME.MODES[p[0]]) return false;
   const num = (x, c) => x && x[0] === c ? +x.slice(1) : NaN;
@@ -25,7 +27,12 @@ function applyRecipe(txt) {
   if (Object.values(vals).some(isNaN)) return false;
   setMode(p[0], false);
   for (const k of SLIDERS) $(k).value = vals[k];
-  $('seed').value = p.slice(5).join('.');
+  const rounds = p.length > 6 && /^r[\d_]+(-[\d_]+){7}$/.test(p[5]) ? p[5].slice(1).split('-').map(x => +x.replace('_', '.')) : null;
+  $('tvOn').checked = !!rounds;
+  if (rounds) {
+    ['tvFirst', 'tvQ', 'tvA', 'tvQc', 'tvAc', 'tvDuck', 'tvVol', 'tvSync'].forEach((id, k) => { const e = $(id); if (e.type === 'checkbox') e.checked = !!rounds[k]; else e.value = rounds[k]; });
+  }
+  $('seed').value = p.slice(rounds ? 6 : 5).join('.');
   return true;
 }
 function setMode(m, resetTempo) {
@@ -43,6 +50,8 @@ function labels() {
   $('tvDuckOut').textContent = s.trivia.duck >= 0.99 ? 'No dip' : Math.round(s.trivia.duck * 100) + '%';
   $('tvVolOut').textContent = Math.round(s.trivia.chimeVol * 100) + '%';
   $('tvBox').classList.toggle('off', !s.trivia.on);
+  const fit = s.trivia.on && s.trivia.sync ? ME.fitRounds(ME.normalize(s).tempo, ME.normalize(s).trivia) : null;
+  $('syncOut').textContent = fit ? `${fit.rounds > 1 ? `Every ${fit.rounds} rounds are` : 'Each round is'} ${fit.bars} bar${fit.bars > 1 ? 's' : ''} at ${+fit.bpm.toFixed(1)} bpm (you chose ${s.tempo}). ` + (fit.rounds === 1 ? 'Every question lands on a downbeat.' : 'Every question lands on a beat.') + ' New sections start only with a question.' : 'Off: the music runs on its own, separate from your questions.';
   $('customLen').closest('div').classList.toggle('off', $('len').value !== 'custom');
   if (document.activeElement !== $('recipe')) $('recipe').value = recipeOf(s);
   const min = lengthMin(), sr = +$('rate').value, bytes = sr * 4 * 60 * min + 44;
@@ -87,7 +96,7 @@ function drawTimeline() {
   const sc = $('scale'); sc.replaceChildren();
   for (let k = 0; k <= 4; k++) { const sp = document.createElement('span'); sp.textContent = fmt(dur * k / 4); sc.append(sp); }
   const n = score.sections.filter(x => x.t < dur).length;
-  $('secList').textContent = `${n} sections in ${lengthMin()} minutes. Each brings its own chords and groove, and key and tempo drift slowly between them. Taller blocks are busier passages; dips are short breaks.`;
+  $('secList').textContent = `${n} section${n > 1 ? 's' : ''} in ${lengthMin()} minute${lengthMin() > 1 ? 's' : ''}. Each brings its own chords and groove, and ${score.fit ? 'the key drifts slowly between them while the tempo stays locked to your rounds' : 'key and tempo drift slowly between them'}. Taller blocks are busier passages; dips are short breaks.`;
   const tv = s.trivia;
   if (tv.on) {
     const cues = score.cues;

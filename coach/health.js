@@ -450,7 +450,7 @@ window.MacroCoach = (() => {
     for (let i = Math.floor(days / size) - 1; i >= 0; i--) {
       const last = shift(end, -i * size), first = shift(last, 1 - size);
       const vals = [];
-      for (let k = first; k <= last; k = shift(k, 1)) if (activity[k]) vals.push(activity[k].steps);
+      for (let k = first; k <= last; k = shift(k, 1)) if (activity[k]?.steps != null) vals.push(activity[k].steps);
       bars.push({ first, last, value: mean(vals), days: vals.length });
     }
     return bars;

@@ -116,6 +116,21 @@
     } else stat("Blood pressure", "—", "Add it below");
     const waistDay = Object.keys(coach.tape || {}).filter(k => k <= today && coach.tape[k].waist > 0).sort().at(-1);
     waistDay ? stat("Waist", metric ? `${one(coach.tape[waistDay].waist)} cm` : `${one(coach.tape[waistDay].waist / H.CM_PER_IN)} in`, `Measured ${short(waistDay)}`) : stat("Waist", "—", "Add it below");
+    // A night is saved with the day before it, next to that day's steps
+    const days = Object.entries(coach.activity || {}).filter(([k]) => k < today), pick7 = get => Object.fromEntries(days.map(([k, a]) => [k, get(a || {})]).filter(([, v]) => v > 0));
+    const nights = pick7(a => a.sleep?.asleep), scores = pick7(a => a.sleepScore), sl = weekly(nights, today), sc = weekly(scores, today), span = m => `${Math.floor(Math.round(m) / 60)}h ${Math.round(m) % 60}m`;
+    const night = k => k === H.shift(today, -1) ? "Last night" : `Night of ${short(k)}`, at = t => clock(+t.slice(11, 13), +t.slice(14, 16));
+    if (sl) {
+      const n = coach.activity[sl.last].sleep, score = scores[sl.last];
+      stat("Sleep, 7-day average", span(sl.now), `${night(sl.last)}: ${span(n.asleep)}, ${at(n.start)} to ${at(n.end)}`,
+        [n.deep + n.rem > 0 && `Deep ${span(n.deep)}, REM ${span(n.rem)}`, score && `Score ${score}`].filter(Boolean).join(". "));
+    } else if (!sc) stat("Sleep", "—", "From your Shortcut");
+    if (sc && (!sl || sc.last !== sl.last)) stat("Sleep score, 7-day average", whole(sc.now), `${night(sc.last)}: ${scores[sc.last]}`);
+    const heart = weekly(pick7(a => a.rhr), today), burn = weekly(pick7(a => a.kcal), today);
+    if (heart) stat("Resting heart rate, 7-day average", whole(heart.now), move(heart, whole));
+    if (burn) stat("Calories burned a day, 7-day average", whole(burn.now), `Garmin estimate. ${short(burn.last)}`);
+    const fat = weekly(Object.fromEntries(Object.entries(coach.body || {}).filter(([, b]) => b?.fat > 0).map(([k, b]) => [k, b.fat])), today);
+    if (fat) stat("Body fat, 7-day average", `${one(fat.now)}%`, `Scale estimate. ${short(fat.last)}`);
     $("stats").innerHTML = stats.join("");
     $("weight-label").textContent = `Weight (${metric ? "kg" : "lb"})`;
     $("waist-label").textContent = `Waist (${metric ? "cm" : "in"})`;
@@ -139,17 +154,20 @@
     const say = t => { $("add-note").textContent = t; };
     const q = new URLSearchParams();
     for (const id of ["weight", "waist", "sys", "dia", "pulse"]) { const v = $(id).value.trim(); if (v) q.set(id, v + (/^[\d.,]+$/.test(v) && metric ? { weight: "kg", waist: "cm" }[id] || "" : "")); }
-    if (![...q].length) return say("Fill in at least one number.");
+    const typedScore = $("score").value.trim(), score = /^\d{1,3}$/.test(typedScore) ? Number(typedScore) : NaN;
+    if (typedScore && !(score >= 1 && score <= 100)) return say("Sleep score wasn't saved: it should be 1 to 100. Nothing was saved.");
+    if (![...q].length && !typedScore) return say("Fill in at least one number.");
     let coach;
     try { coach = JSON.parse(localStorage.getItem(BODY)) || { app: "coach" }; } catch { return say("Your saved body data can't be read, so nothing was changed."); }
     const w = weekly(weights(food, coach), today), { got, problems } = H.parseLink("#add?" + q, today, w?.now);
     const typed = food.weights?.[today];
     if (got.body[today] && typed > 0 && typed !== food.coachWeights?.[today]) problems.push("Today's weight was typed on the Food page, so change it there."), delete got.body[today];
-    if (!problems.length && !H.countOf(got)) problems.push("Pulse is saved with a blood pressure reading. Add both numbers.");
+    if (!problems.length && !H.countOf(got) && [...q].length) problems.push("Pulse is saved with a blood pressure reading. Add both numbers.");
     if (problems.length) return say(problems.map(p => p.replace("was left out because", "wasn't saved:").replace("Check that the Shortcut sends pounds.", "Check the number.")).join(" ") + " Nothing was saved.");
     if (got.body[today]) coach.body = { ...coach.body, [today]: { ...coach.body?.[today], kg: got.body[today].kg } };
     if (got.tape[today]) coach.tape = { ...coach.tape, [today]: { ...coach.tape?.[today], ...got.tape[today] } };
     if (got.bp.length) { const n = new Date(); coach.bp = H.mergeBp(coach.bp || [], got.bp.map(r => ({ ...r, minutes: n.getHours() * 60 + n.getMinutes() }))); }
+    if (typedScore) { const y = H.shift(today, -1); coach.activity = { ...coach.activity, [y]: { steps: null, kcal: null, active: null, rhr: null, ...coach.activity?.[y], sleepScore: score } }; }
     try { localStorage.setItem(BODY, JSON.stringify(coach)); } catch { return say("This browser is out of storage space, so nothing was saved."); }
     e.target.reset();
     say("Saved.");

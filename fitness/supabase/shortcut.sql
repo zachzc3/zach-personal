@@ -1,8 +1,8 @@
--- Lets an iPhone Shortcut add steps, weight and blood pressure without opening the app.
+-- Lets an iPhone Shortcut add health numbers (steps, weight, blood pressure, sleep and more) without opening the app.
 -- Paste all of this into the SQL Editor of the SETLOG project and press Run. Run schema.sql first.
 -- The first run shows your private key ONCE. Running this again keeps that key.
 -- Lost the key? Run this line by itself, then run all of this again:  delete from public.fit_key;
--- That key can only add steps, weight and blood pressure. It can't read, change or remove anything else.
+-- That key can only add those numbers. It can't read, change or remove anything else.
 
 create table if not exists public.fit_key (
   key_hash   text primary key,
@@ -58,16 +58,54 @@ language sql stable set search_path = '' as $$
 $$;
 revoke all on function public.fit_readings(jsonb, date) from public, anon, authenticated, service_role;
 
--- Receives { key, date, steps, weight, weighed, times, counts, sys, dia, bptimes }. Only key and date are required.
+-- One field's lines, numbered. A list arrives as lines of text, or as a JSON list.
+create or replace function public.fit_lines(sent jsonb, name text) returns table (i bigint, v text)
+language sql stable set search_path = '' as $$
+  select row_number() over (order by u.n), u.v from unnest(regexp_split_to_array(btrim(case jsonb_typeof(sent->name) when 'array'
+    then (select string_agg(x, E'\n') from jsonb_array_elements_text(sent->name) x) else coalesce(sent->>name, '') end, E' \n\r\t'), '\s*\n\s*')) with ordinality u(v, n)
+  where u.v <> ''
+$$;
+revoke all on function public.fit_lines(jsonb, text) from public, anon, authenticated, service_role;
+
+-- Pairs each piece of sleep with its start and end, and names its stage
+create or replace function public.fit_sleep(sent jsonb, other_day date) returns table (stage text, a timestamp, b timestamp)
+language sql stable set search_path = '' as $$
+  select case when s.v ~* 'awake' then 'awake' when s.v ~* 'deep' then 'deep' when s.v ~* '\mrem\M' then 'rem' when s.v ~* 'core|light' then 'light'
+           when s.v ~* 'bed' then 'bed' when s.v ~* 'asleep|unspecified' then 'asleep' end,
+         case when x.v ~ '\d:\d\d' then public.fit_when(x.v, other_day) end, case when y.v ~ '\d:\d\d' then public.fit_when(y.v, other_day) end
+  from public.fit_lines(sent, 'sleep') s full join public.fit_lines(sent, 'sleepstart') x on x.i = s.i full join public.fit_lines(sent, 'sleepend') y on y.i = coalesce(s.i, x.i)
+$$;
+revoke all on function public.fit_sleep(jsonb, date) from public, anon, authenticated, service_role;
+
+-- Adds up a field's lines, such as calories. Null if any line isn't a plain number.
+create or replace function public.fit_total(sent jsonb, name text) returns numeric
+language sql stable set search_path = '' as $$
+  select case when count(*) = count(n) then sum(n) end
+  from (select replace(substring(l.v from '(?i)^(\d[\d,]{0,8}(?:\.\d+)?)(?:\s*(?:k?cal|kilocalories))?$'), ',', '')::numeric n from public.fit_lines(sent, name) l) x
+$$;
+revoke all on function public.fit_total(jsonb, text) from public, anon, authenticated, service_role;
+
+-- What arrived in some fields, shortened, so a wrong box in the Shortcut is easy to spot
+create or replace function public.fit_sent(sent jsonb, names text[]) returns text
+language sql stable set search_path = '' as $$
+  select ' Your phone sent ' || string_agg(f || ' = ' || coalesce((select left(string_agg(l.v, ' / ' order by l.i), 45) from public.fit_lines(sent, f) l), 'nothing'), ', ' order by n) || '.'
+  from unnest(names) with ordinality u(f, n)
+$$;
+revoke all on function public.fit_sent(jsonb, text[]) from public, anon, authenticated, service_role;
+
+-- Receives { key, date, steps, weight, weighed, times, counts, sys, dia, bptimes, fat, rhr, active, resting, sleep, sleepstart, sleepend }.
+-- Only key and date are required.
 -- weighed: when you weighed in. times and counts: one line for each piece of yesterday's steps.
 -- sys, dia and bptimes: one line for each blood pressure reading (top number, bottom number, when).
+-- fat: today's body fat percentage. rhr, active and resting: yesterday's resting heart rate and calories burned (one line per piece).
+-- sleep, sleepstart and sleepend: one line for each piece of sleep in the last 2 days (its stage, start and end).
 -- Steps are yesterday's total; weight is today's, in pounds unless it says kg.
 -- It always answers with a sentence, because the Shortcut shows it on the phone.
 create or replace function public.fit_send(jsonb) returns text
 language plpgsql security definer set search_path = '' as $$
 declare
   owner_id uuid; day date; raw text; part text[]; num numeric; quarters jsonb; pieces int; matched int; total numeric; seen timestamp; kg numeric; last_kg numeric;
-  readings int; fine int; latest record;
+  readings int; fine int; latest record; extra jsonb := '{}'; burned numeric; moved numeric; night record;
   item text; old jsonb; fresh jsonb; done text[] := '{}'; bad text[] := '{}';
 begin
   select k.user_id into owner_id from public.fit_key k
@@ -100,7 +138,7 @@ begin
       item := 'body/activity/' || (day - 1);
       select value into old from public.fit_items where user_id = owner_id and id = item and not deleted;
       -- A day from a Garmin file has calories too, and is the better source
-      if coalesce(old->>'kcal', '') <> '' and coalesce(old->>'steps', '') <> '' then
+      if coalesce(old->>'kcal', '') <> '' and coalesce(old->>'steps', '') <> '' and old->>'phone' is null then
         done := done || ('steps for ' || to_char(day - 1, 'FMMon FMDD') || ' were already there from Garmin')::text;
         fresh := old;
       else
@@ -147,15 +185,91 @@ begin
     end if;
   end if;
 
+  raw := btrim(coalesce($1->>'fat', ''), E' \n\r\t');
+  if raw <> '' then
+    num := substring(raw from '^(\d{1,2}(?:\.\d+)?)\s*%?$')::numeric;
+    if num <= 1 then num := num * 100; end if; -- Health keeps percentages as fractions
+    item := 'body/body/' || day; old := null;
+    select value into old from public.fit_items where user_id = owner_id and id = item and not deleted;
+    if num = 0 then null;
+    elsif num is null or num < 2 or num > 70 then bad := bad || ('Body fat didn''t look right.' || public.fit_sent($1, array['fat']))::text;
+    elsif old->>'kg' is null then bad := bad || 'Body fat was left out because there''s no weight for today.'::text;
+    else
+      num := round(num, 1);
+      update public.fit_items f set value = f.value || jsonb_build_object('fat', num)
+        where f.user_id = owner_id and f.id = item and f.value->'fat' is distinct from to_jsonb(num);
+      done := done || ('body fat ' || num || '%')::text;
+    end if;
+  end if;
+
+  -- The rest belongs to yesterday, next to its steps. Last night's sleep is the night that followed that day.
+  item := 'body/activity/' || (day - 1); old := null;
+  select value into old from public.fit_items where user_id = owner_id and id = item and not deleted;
+
+  if $1->>'rhr' ~ '\S' then
+    select round(substring(v from '^(\d{2,3}(?:\.\d+)?)(?:\s*(?:bpm|count/min|beats/min))?$')::numeric) into num from public.fit_lines($1, 'rhr') order by i limit 1;
+    if num between 25 and 150 then
+      extra := extra || jsonb_build_object('rhr', num);
+      done := done || ('resting heart rate ' || num)::text;
+    else bad := bad || ('Resting heart rate didn''t look right.' || public.fit_sent($1, array['rhr']))::text;
+    end if;
+  end if;
+
+  if concat($1->>'active', $1->>'resting') ~ '\S' then
+    moved := round(public.fit_total($1, 'active')); burned := moved + round(public.fit_total($1, 'resting'));
+    if coalesce(old->>'kcal', '') <> '' and old->>'phone' is null then null; -- a Garmin file already has it
+    -- Most adults burn more than this lying still, so less means the watch hasn't finished syncing
+    elsif burned between 1000 and 12000 and burned - moved >= 800 then
+      extra := extra || jsonb_build_object('kcal', burned, 'active', moved, 'phone', true);
+      done := done || (to_char(burned, 'FM999,999') || ' calories burned')::text;
+    else bad := bad || ('Calories burned were left out because the day looks incomplete.' || public.fit_sent($1, array['active', 'resting']))::text;
+    end if;
+  end if;
+
+  if concat($1->>'sleep', $1->>'sleepstart', $1->>'sleepend') ~ '\S' then
+    select count(*), count(*) filter (where stage is not null and a <= b and b - a < interval '16 hours' and b::date between day - 3 and day + 1) into readings, fine from public.fit_sleep($1, day);
+    if readings <> fine or readings > 2000 then
+      bad := bad || ('Sleep was left out: the stages and times didn''t line up.' || public.fit_sent($1, array['sleep', 'sleepstart', 'sleepend']))::text;
+    else
+      -- Pieces less than 90 minutes apart are one sleep. Last night is the longest one that ended today, so naps aren't added in.
+      -- Overlapping pieces are counted once, minute by minute, by the most exact stage.
+      with minutes as (
+        select m, min(case stage when 'awake' then 1 when 'deep' then 2 when 'rem' then 3 when 'light' then 4 else 5 end) as kind
+        from public.fit_sleep($1, day) p, generate_series(p.a, p.b - interval '1 minute', interval '1 minute') m
+        where stage <> 'bed' and b > a group by m),
+      marked as (select m, kind, case when m - lag(m) over (order by m) < interval '90 minutes' then 0 else 1 end as starts from minutes),
+      blocks as (select m, kind, sum(starts) over (order by m) as block from marked)
+      select min(m) filter (where kind > 1) as a, max(m) filter (where kind > 1) + interval '1 minute' as b, count(*) filter (where kind > 1) as asleep,
+        count(*) filter (where kind = 2) as deep, count(*) filter (where kind = 3) as rem, count(*) filter (where kind = 4) as light, count(*) filter (where kind = 1) as awake
+        into night from blocks group by block having (max(m) filter (where kind > 1) + interval '1 minute')::date = day order by 3 desc limit 1;
+      if night.asleep >= 60 then
+        extra := extra || jsonb_build_object('sleep', jsonb_build_object('start', to_char(night.a, 'YYYY-MM-DD"T"HH24:MI'), 'end', to_char(night.b, 'YYYY-MM-DD"T"HH24:MI'),
+          'asleep', night.asleep, 'deep', night.deep, 'rem', night.rem, 'light', night.light, 'awake', night.awake));
+        done := done || ('slept ' || night.asleep / 60 || 'h ' || night.asleep % 60 || 'm')::text;
+      elsif not exists (select 1 from public.fit_sleep($1, day) where stage <> 'bed') then
+        bad := bad || ('Sleep only had time in bed.' || public.fit_sent($1, array['sleep']))::text;
+      else
+        select max(b) into seen from public.fit_sleep($1, day) where stage not in ('bed', 'awake');
+        bad := bad || ('Last night''s sleep isn''t there yet. The newest sleep your phone sent ended ' || coalesce(to_char(seen, 'FMMon FMDD "at" FMHH12:MI AM'), 'at an unknown time') || '.')::text;
+      end if;
+    end if;
+  elsif $1 ?| array['sleep', 'sleepstart', 'sleepend'] then
+    bad := bad || 'No sleep arrived: the Sleep box in the Shortcut found nothing.'::text;
+  end if;
+
+  if extra <> '{}' then
+    fresh := '{"steps":null,"kcal":null,"active":null,"rhr":null}'::jsonb || coalesce(old, '{}') || extra;
+    insert into public.fit_items as f (user_id, id, value) values (owner_id, item, fresh)
+      on conflict (user_id, id) do update set value = excluded.value, deleted = false
+      where f.deleted or f.value is distinct from excluded.value;
+  end if;
+
   if concat($1->>'sys', $1->>'dia') ~ '\S' then
     -- The same limits as the app. Every line has to make sense, because one missing line would mix up the pairs.
     select count(*), count(*) filter (where b.sys between 50 and 300 and b.dia between 30 and 200 and b.sys > b.dia and b.at::date between day - 31 and day)
       into readings, fine from public.fit_readings($1, day) b;
     if readings <> fine or readings > 500 then
-      -- Show what arrived, so a wrong box in the Shortcut is easy to spot
-      select bad || ('Blood pressure was left out: the top numbers, bottom numbers and times didn''t line up. Your phone sent '
-        || string_agg(f || ' = ' || coalesce(nullif(left(regexp_replace(btrim($1->>f, E' \n\r\t'), '\s*\n\s*', ' / ', 'g'), 45), ''), 'nothing'), ', ' order by i) || '.')::text
-        into bad from unnest(array['sys', 'dia', 'bptimes']) with ordinality u(f, i);
+      bad := bad || ('Blood pressure was left out: the top numbers, bottom numbers and times didn''t line up.' || public.fit_sent($1, array['sys', 'dia', 'bptimes']))::text;
     else
       -- A reading that's already there is left alone, so one deleted in the app stays deleted
       insert into public.fit_items (user_id, id, value)

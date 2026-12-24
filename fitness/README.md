@@ -26,17 +26,20 @@ With `config.js` blank, everything stays in the browser and there is no sign-in 
 - Themes, backup reminders and the Claude API key in the Workouts settings stay on each device. Daily Habits isn't included.
 - Deleted items stay in the table, marked as deleted, so other devices hear about it. Their contents are cleared.
 
-## Steps, weight and blood pressure from an iPhone Shortcut
+## Health numbers from an iPhone Shortcut
 
-`supabase/shortcut.sql` adds a small receiver to the same project, so a Shortcut can save steps, weight and blood pressure without opening a page.
+`supabase/shortcut.sql` adds a small receiver to the same project, so a Shortcut can save steps, weight, blood pressure, sleep, resting heart rate, calories burned and body fat without opening a page.
 
 - Run it in the SQL Editor after signing in to the app once. The first run shows a private key, one time. Running it again keeps that key. The top of the file says how to replace a lost one. Never put the key in this repo or any page.
 - The Shortcut sends a POST with a JSON body to `<project URL>/rest/v1/rpc/fit_send?apikey=<publishable key>`. The text fields are `key`, `date` (the phone's current date), `steps` and `weight`. The rest are optional: `weighed` (when the weigh-in happened), `times` and `counts` (the start time and count of each piece of yesterday's steps, one per line), and `sys`, `dia` and `bptimes` (the top number, bottom number and time of each blood pressure reading, one per line and in the same order). The reply is a sentence to show on the phone.
 - Steps are saved for yesterday and weight for today. Weight is in pounds unless it ends in `kg`. Blank and zero values are left out.
+- More optional fields: `fat` (today's body fat percentage), `rhr` (yesterday's resting heart rate), `active` and `resting` (yesterday's calories burned, one line per piece), and `sleep`, `sleepstart` and `sleepend` (the stage, start and end of each piece of sleep in the last 2 days).
+- Last night is the longest sleep that ended today, so naps aren't counted. It's saved with the day before it, next to that day's steps. Garmin doesn't pass its sleep score to Apple Health, so that is typed in on Today.
+- Calories burned need both kinds, and are left out if the day looks incomplete.
 - The pieces are saved as 96 quarter hours and shown by hour on Today. They're left out if they don't add up to the total.
 - A weight more than 20% away from the last one is refused. Steps from a Garmin file are kept over the Shortcut's.
 - Blood pressure readings can be up to 31 days old. Sending one again doesn't duplicate it, and one deleted in the app stays deleted. If the three lists don't line up, none of them are saved.
-- The key can only add steps, weight and blood pressure. It can't read anything. Only a scrambled copy is stored.
+- The key can only add these numbers. It can't read anything. Only a scrambled copy is stored.
 - iPhones block Health data while locked, so run it at a moment when the phone is in use, such as when the scale app closes.
 
 ## Privacy

@@ -2878,6 +2878,28 @@ button {
  .key-group{flex:none;height:44px;display:flex;align-items:center;gap:8px;background:var(--surface);border-radius:8px;padding:0 10px}.key-group strong{white-space:nowrap}
  .maptools{gap:8px;padding:0 10px}
 }
+/* Tree overview: dots, then names, then cards as you zoom in */
+.tree-canvas{will-change:auto}
+.tree-canvas.glide{transition:transform .45s cubic-bezier(.3,0,.1,1)}
+@media(prefers-reduced-motion:reduce){.tree-canvas.glide{transition:none}}
+.tree-canvas .dot-edges{display:none}
+.tree-canvas:not([data-level=cards]) .dot-edges{display:inline}
+.tree-canvas:not([data-level=cards]) .card-edges{display:none}
+.dot-edges .tree-edge{opacity:.8}.dot-edges .couple{stroke-dasharray:2 2;stroke-width:1.4}.dot-edges .tree-edge.highlighted{opacity:1}.dot-edges .tree-edge.dimmed{opacity:.13}
+.node-avatar{box-shadow:0 0 0 2px #fff,0 0 0 3.5px var(--c,transparent)}
+.tree-canvas:not([data-level=cards]) .person-node{pointer-events:none;background:none;border-color:transparent;box-shadow:none;transition:opacity .2s;outline:none}
+.tree-canvas:not([data-level=cards]) .person-node::before{content:"";position:absolute;left:101px;top:35px;width:calc(var(--dot)*var(--k)*1px);height:calc(var(--dot)*var(--k)*1px);border-radius:50%;transform:translate(-50%,-50%);background:var(--c)}
+.tree-canvas:not([data-level=cards]) .person-node:is(.selected,:focus-visible)::before{box-shadow:0 0 0 calc(var(--k)*2px) var(--bg),0 0 0 calc(var(--k)*4px) var(--ink)}
+.tree-canvas:not([data-level=cards]) .person-node.dimmed{opacity:.25}
+.tree-canvas:not([data-level=cards]) :is(.node-avatar,.node-dates,.node-place){display:none}
+.tree-canvas:not([data-level=cards]) .tree-gen-label{display:none}
+.tree-canvas[data-level=dots] .node-body{display:none}
+.tree-canvas[data-level=names] .node-name{position:absolute;left:-49px;width:300px;top:calc(35px + (var(--dot)/2 + 1)*var(--k)*1px);text-align:center;font:500 calc(var(--k)*11px)/1.2 var(--font-sans);text-shadow:0 0 calc(var(--k)*3px) var(--bg),0 0 calc(var(--k)*3px) var(--bg)}
+.tree-line-label{position:absolute;display:flex;align-items:center;gap:7px;height:26px;padding:0 9px 0 4px;margin-top:-28px;transform-origin:0 28px;transform:scale(var(--k));border-radius:8px;font:500 13px var(--font-sans);color:var(--ink);white-space:nowrap;text-shadow:0 0 3px var(--bg),0 0 3px var(--bg)}
+.tree-line-label:hover{background:rgba(30,28,25,.07)}
+.tree-line-label i{width:9px;height:9px;border-radius:50%}
+.tree-line-label b{font-weight:400;color:var(--ink-muted);font-variant-numeric:tabular-nums}
+@media(max-width:740px){.tree-line-label::after{content:"";position:absolute;inset:-9px 0}}
 </style>
 </head>
 <body>
@@ -2940,6 +2962,7 @@ button {
             <div id="treeNodes" class="tree-nodes"></div>
           </div>
         </div>
+        <div id="treeTip" class="map-tip" hidden></div>
         <aside id="personDrawer" class="person-drawer" hidden aria-label="Person details"></aside>
       </section>
 
@@ -3901,10 +3924,10 @@ function centerFocus(){
  const pos=treeLayout(getVisiblePeople(getTree())).positions.get(state.selectedPersonId);
  if(!pos)return fitTree();
  const vp=$("#treeViewport").getBoundingClientRect();
- const width=vp.width-(!$("#personDrawer").hidden&&innerWidth>850?390:0);
+ const width=vp.width-(!$("#personDrawer").hidden&&innerWidth>740?390:0);
  const scale=Math.min(1,Math.max(.64,width/1030));
- state.treeTransform={scale,x:width*(innerWidth<600?.69:.74)-(pos.x+102)*scale,y:vp.height*.5-(pos.y+34)*scale};
- applyTreeTransform();renderBottomRightControls();
+ const drawer=!$("#personDrawer").hidden;
+ moveTree({scale,x:width*(innerWidth<600?(drawer?.5:.69):.74)-(pos.x+102)*scale,y:vp.height*(drawer&&innerWidth<=740?.24:.5)-(pos.y+34)*scale},true);
 }
 
 </script><script>
@@ -4409,16 +4432,97 @@ function closeGroups(){
  const had=panel.contains(document.activeElement);panel.hidden=true;$('#groupsBtn').setAttribute('aria-expanded','false');if(had)$('#groupsBtn').focus();
 }
 const everyoneButton='<button class="show-all" onclick="chooseGroup(null)">Show everyone</button>';
-// In a group, relatives stay joined; people with no one beside them form a grid.
-function treeLayout(people){
- if(!activeGroup())return computeTreeLayout(people);
+// ---------------- TREE OVERVIEW ----------------
+// Each family line is its own block, packed to suit the screen. Relatives stay
+// joined; people with no relative in view form a small grid beside them.
+const overviewCache=new WeakMap();
+function treeInsets(){
+ const phone=innerWidth<=740,low=innerWidth<=1240;
+ return {top:phone?122:low?116:70,bottom:phone?128:76,side:phone?16:28};
+}
+function lineBlock(people){
  const ids=new Set(people.map(p=>p.id)),tied=p=>[...p.parents,...p.children,...p.spouses].some(i=>ids.has(i));
  const joined=people.filter(tied),loose=people.filter(p=>!tied(p)).sort((a,b)=>(a.birthYear||9999)-(b.birthYear||9999));
- const base=joined.length?computeTreeLayout(joined):{positions:new Map(),width:0,height:0};
- const positions=new Map(base.positions),left=base.width?base.width+110:0;
- const rows=Math.max(1,Math.ceil(Math.sqrt(loose.length*(innerWidth<600?4.6:1.7))));
- loose.forEach((p,i)=>positions.set(p.id,{x:left+Math.floor(i/rows)*236,y:48+(i%rows)*94}));
- return {positions,colWidth:318,colKeys:[],width:loose.length?left+Math.floor((loose.length-1)/rows)*236+212:base.width,height:Math.max(base.height,loose.length?Math.min(rows,loose.length)*94+48:0)};
+ const pos=new Map();let left=0;
+ if(joined.length){
+  const base=[...computeTreeLayout(joined).positions],x0=Math.min(...base.map(([,q])=>q.x)),y0=Math.min(...base.map(([,q])=>q.y));
+  for(const [id,q] of base)pos.set(id,{x:q.x-x0,y:q.y-y0});
+  left=Math.max(...[...pos.values()].map(q=>q.x))+318;
+ }
+ const rows=Math.max(1,Math.ceil(Math.sqrt(loose.length*1.7)));
+ loose.forEach((p,i)=>pos.set(p.id,{x:left+Math.floor(i/rows)*236,y:(i%rows)*94}));
+ const all=[...pos.values()];
+ return {pos,w:Math.max(...all.map(q=>q.x))+204,h:Math.max(...all.map(q=>q.y))+72};
+}
+function packBlocks(blocks,maxW,head,gap,minW){
+ const spots=[],left=[...blocks];let y=0,W=0;
+ while(left.length){
+  const lead=left.shift(),H=lead.h;let x=Math.max(lead.w,minW)+gap;
+  spots.push([lead,0,y+head]);
+  // Fill the space beside the leading block with columns of smaller ones.
+  for(;;){
+   let cy=0,cw=0;
+   for(let i=0;i<left.length;){
+    const b=left[i],w=Math.max(b.w,minW),need=cy?head+gap*.4+b.h:b.h;
+    if(x+w<=maxW&&cy+need<=Math.max(H,cy?0:b.h*(b.h<=H*1.15))){spots.push([b,x,y+head+cy+need-b.h]);cy+=need;cw=Math.max(cw,w);left.splice(i,1)}else i++;
+   }
+   if(!cy)break;
+   x+=cw+gap;
+  }
+  W=Math.max(W,x-gap);
+  y=Math.max(...spots.map(([b,,by])=>by+b.h))+gap*.5;
+ }
+ return {spots,W,H:y-gap*.5};
+}
+function treeLayout(people){
+ const tree=getTree();
+ if(state.treeScope==='ancestors'&&!activeGroup())return computeTreeLayout(people);
+ const box=$('#treeViewport').getBoundingClientRect(),w=box.width||innerWidth,key=people.map(p=>p.id).join('|')+w;
+ const cached=overviewCache.get(tree);if(cached?.key===key)return cached.value;
+ const by=new Map(people.map(p=>[p.id,p])),inset=treeInsets();
+ const blocks=familyLines(tree.people).map(l=>({l,members:l.ids.map(i=>by.get(i)).filter(Boolean)})).filter(b=>b.members.length).map(b=>({...lineBlock(b.members),line:b.l,count:b.members.length}));
+ blocks.sort((a,b)=>b.count-a.count||b.w-a.w);
+ const vw=Math.max(200,w-inset.side*2),vh=Math.max(200,(box.height||innerHeight)-inset.top-inset.bottom);
+ const widest=Math.max(...blocks.map(b=>b.w),1);
+ // Names keep their size on screen, so look for the largest scale at which
+ // the blocks still fit once room for the names is set aside.
+ const attempt=scale=>{
+  let top=null;
+  for(let i=0;i<=16;i++){
+   const p=packBlocks(blocks,Math.max(widest,vw/scale)*(1-i/16)+widest*i/16+1,28/scale,(innerWidth<=740?18:28)/scale,Math.min(innerWidth<=740?156:190,vw)/scale);
+   p.scale=Math.min(1,vw/p.W,vh/p.H);if(!top||p.scale>top.scale)top=p;
+  }
+  return top;
+ };
+ let lo=.004,hi=1,best=attempt(hi);
+ if(best.scale<1){best=attempt(lo);for(let n=0;n<13;n++){const mid=Math.sqrt(lo*hi),p=attempt(mid);if(p.scale>=mid*.999){lo=mid;best=p}else hi=mid}}
+ const positions=new Map(),labels=[];
+ for(const [b,x,y] of best.spots){
+  for(const [id,q] of b.pos)positions.set(id,{x:x+q.x,y:y+q.y});
+  labels.push({line:b.line,count:b.count,x,y,w:b.w,h:b.h});
+ }
+ const value={positions,colWidth:318,colKeys:[],labels,width:best.W,height:best.H};
+ overviewCache.set(tree,{key,value});return value;
+}
+function moveTree(t,glide){
+ const canvas=$('#treeCanvas');
+ canvas.classList.toggle('glide',!!glide&&!matchMedia('(prefers-reduced-motion:reduce)').matches);
+ state.treeTransform=t;applyTreeTransform();renderBottomRightControls();
+}
+function fitBox(b,max,glide){
+ const vp=$('#treeViewport').getBoundingClientRect(),inset=treeInsets();
+ const w=vp.width-(!$('#groupPanel').hidden&&innerWidth>850?380:0)-inset.side*2,h=vp.height-inset.top-inset.bottom;
+ const scale=Math.max(.012,Math.min(max,w/b.w,h/b.h));
+ moveTree({scale,x:inset.side+(w-b.w*scale)/2-b.x*scale,y:inset.top+(h-b.h*scale)/2-b.y*scale},glide);
+}
+const treeLevel=scale=>scale<.285?'dots':scale<.62?'names':'cards';
+function nearestInTree(e){
+ const {x,y,scale}=state.treeTransform,r=$('#treeViewport').getBoundingClientRect();
+ if(treeLevel(scale)==='cards')return null;
+ let best=null,d=e.pointerType==='touch'||matchMedia('(pointer:coarse)').matches?24:13;
+ const layout=treeLayout(getVisiblePeople(getTree()));
+ for(const [id,q] of layout.positions){const k=Math.hypot(x+(q.x+102)*scale-(e.clientX-r.left),y+(q.y+36)*scale-(e.clientY-r.top));if(k<d){d=k;best=id}}
+ return best;
 }
 </script>
   <script>
@@ -4567,6 +4671,7 @@ const state = {
   timelineMode: "lifelines", // "lifelines" | "events"
   timelineFilter: "all",
   group: null, // {tree, id}
+  treeFitted: null,
   placeYear: null, // null shows every year
   activePlaceName: null,
   // Pan/zoom per view
@@ -4711,7 +4816,7 @@ function switchView(viewName) {
   if (viewName === "tree") {
     renderTreeView();
     const shown = activeGroup()?.id || null;
-    if (shown !== (state.treeFitted || null)) {fitTree();state.treeFitted = shown;}
+    if (state.treeFitted === undefined || shown !== state.treeFitted) {fitTree();state.treeFitted = shown;}
   }
   if (viewName === "artifacts") renderArtifactsView();
   if (viewName === "timeline") renderTimeline();
@@ -4805,7 +4910,7 @@ function renderBottomRightControls() {
     `;
     $("#treeZoomOut").onclick = () => zoomTree(-0.15);
     $("#treeZoomIn").onclick = () => zoomTree(0.15);
-    $("#treeFitBtn").onclick = fitTree;
+    $("#treeFitBtn").onclick = () => fitTree(true);
   } else if (state.activeView === "artifacts") {
     const pct = Math.round(state.artifactsZoom * 100);
     slot.innerHTML = `
@@ -4913,11 +5018,15 @@ function applyTreeTransform() {
   const canvas = $("#treeCanvas");
   const { x, y, scale } = state.treeTransform;
   canvas.style.transform = `translate(${x}px, ${y}px) scale(${scale})`;
+  canvas.style.setProperty("--k", 1 / scale);
+  canvas.style.setProperty("--dot", Math.max(5.6, Math.min(12, 94 * scale * .5)).toFixed(2));
+  canvas.dataset.level = treeLevel(scale);
 }
 
 function zoomTree(delta,event) {
   const t=state.treeTransform, scale=Math.max(.015,Math.min(2.5,t.scale*Math.exp(delta*1.9)));
   const x=event?.clientX??innerWidth/2,y=event?.clientY??innerHeight/2;
+  $("#treeCanvas").classList.toggle("glide",!event);
   t.x=x-(x-t.x)*scale/t.scale;t.y=y-(y-t.y)*scale/t.scale;t.scale=scale;
   applyTreeTransform();renderBottomRightControls();
 }
@@ -4945,23 +5054,9 @@ function getVisiblePeople(tree) {
   return tree.people;
 }
 
-function fitTree() {
-  const tree = getTree();
-  const layout = treeLayout(getVisiblePeople(tree));
-  const vp = $("#treeViewport").getBoundingClientRect();
-  const padX = 90;
-  const padY = 120;
-  const free = vp.width - (!$("#groupPanel").hidden && innerWidth > 850 ? 380 : 0);
-  const scaleX = (free - padX) / layout.width;
-  const scaleY = (vp.height - padY) / layout.height;
-  const scale = Math.min(1.05, Math.max(.012, Math.min(scaleX, scaleY)));
-  state.treeTransform = {
-    scale,
-    x: Math.round((free - layout.width * scale) / 2),
-    y: Math.round((vp.height - layout.height * scale) / 2)
-  };
-  applyTreeTransform();
-  renderBottomRightControls();
+function fitTree(glide) {
+  const layout = treeLayout(getVisiblePeople(getTree()));
+  fitBox({x: 0, y: 0, w: layout.width, h: layout.height}, 1, glide === true);
 }
 
 function renderTreeView() {
@@ -4986,7 +5081,8 @@ function renderTreeView() {
   `).join("");
 
   // Share the parent-side trunk only when the recorded parent sets match.
-  const paths = [], families = new Map();
+  const paths = [], dotPaths = [], families = new Map(), colors = new Map();
+  for (const l of familyLines(tree.people)) for (const id of l.ids) colors.set(id, l.color);
   for(const child of visiblePeople){
     const sets=child.parentSets?.length?child.parentSets:[child.parents];
     for(const set of sets){
@@ -5008,6 +5104,10 @@ function renderTreeView() {
       const py=p.y+36;
       paths.push(`<path class="tree-edge ${style(lit&&lineage.has(ids[i]))}" d="M${p.x+204} ${py} C${x+24} ${py} ${x+16} ${y} ${junction} ${y}"/>`);
     }
+    for(const [i,p] of pts.entries())for(const id of kids){
+      const q=layout.positions.get(id),ax=p.x+102,ay=p.y+36,bx=q.x+102,by=q.y+36,m=(ax+bx)/2;
+      dotPaths.push(`<path class="tree-edge ${style(lit&&lineage.has(ids[i])&&lineage.has(id))}" style="stroke:${colors.get(id)}" d="M${ax} ${ay}C${m} ${ay} ${m} ${by} ${bx} ${by}"/>`);
+    }
     if(pts.length>1)paths.push(`<circle cx="${junction}" cy="${y}" r="3" fill="#946839"/>`);
     for(const id of kids){
       const q=layout.positions.get(id),cy=q.y+36;
@@ -5018,19 +5118,21 @@ function renderTreeView() {
     const a=layout.positions.get(p.id),b=layout.positions.get(sid);
     if(!b||a.y>=b.y||a.x!==b.x||b.y-a.y>165)continue;
     paths.push(`<path class="partner" d="M${a.x+102} ${a.y+72} V${b.y}"/>`);
+    dotPaths.push(`<path class="tree-edge couple ${!hasSel?"":lineage.has(p.id)&&lineage.has(sid)?"highlighted":"dimmed"}" style="stroke:${colors.get(p.id)}" d="M${a.x+102} ${a.y+36}V${b.y+36}"/>`);
   }
-  edgesSvg.innerHTML = paths.join("");
+  edgesSvg.innerHTML = `<g class="card-edges">${paths.join("")}</g><g class="dot-edges">${dotPaths.join("")}</g>`;
+  const lineLabels = (layout.labels || []).map((b, i) => `<button class="tree-line-label" data-block="${i}" style="left:${b.x}px;top:${b.y}px" title="Zoom to this family line"><i style="background:${b.line.color}"></i>${esc(b.line.name)}<b>${b.count}</b></button>`).join("");
 
-  nodesEl.innerHTML = genLabelsHtml + visiblePeople.map((p) => {
+  nodesEl.innerHTML = genLabelsHtml + lineLabels + visiblePeople.map((p) => {
     const pos = layout.positions.get(p.id);
-    const isSel = p.id === state.selectedPersonId;
+    const isSel = hasSel && p.id === state.selectedPersonId;
     const isAnc = hasSel && !isSel && lineage.has(p.id);
     const isDim = hasSel && !lineage.has(p.id);
     const sexCls = p.sex === "F" ? "f" : p.sex === "M" ? "m" : "";
     return `
       <div class="person-node ${isSel ? "selected" : ""} ${isAnc ? "ancestor" : ""} ${isDim ? "dimmed" : ""}"
            tabindex="0" role="button" aria-label="${esc(p.name)}" data-person-id="${esc(p.id)}"
-           style="left:${pos.x}px; top:${pos.y}px;">
+           style="left:${pos.x}px; top:${pos.y}px; --c:${colors.get(p.id)}">
         <div class="node-avatar ${sexCls}">${esc(initials(p))}</div>
         <div class="node-body">
           <div class="node-name">${esc(p.name)}</div>
@@ -5041,6 +5143,9 @@ function renderTreeView() {
     `;
   }).join("");
 
+  nodesEl.querySelectorAll(".tree-line-label").forEach((b) => {
+    b.onclick = () => fitBox((({x, y, w, h}) => ({x, y, w, h}))(layout.labels[b.dataset.block]), .9, true);
+  });
   nodesEl.querySelectorAll(".person-node").forEach((node) => {
     node.onkeydown=e=>{if(e.key==="Enter")selectPerson(node.dataset.personId)};
     node.addEventListener("click", (e) => {
@@ -5154,7 +5259,7 @@ function renderPersonDrawer(id) {
 
   $("#closeDrawerBtn").onclick = () => {drawer.hidden=true;renderTreeView()};
   $("#drawerClearFocusBtn").onclick = () => {
-    drawer.hidden=true;state.treeScope="full";state.group=null;paintGroups();renderTopCenterSlot();renderTreeView();fitTree();
+    drawer.hidden=true;state.treeScope="full";state.group=null;paintGroups();renderTopCenterSlot();renderTreeView();fitTree(true);
   };
   $("#drawerAddNoteBtn").onclick = () => openImportModal("artifact", p.id);
 
@@ -5718,28 +5823,62 @@ function handleGedcomFile(file) {
 
 // ---------------- PANNING HANDLERS ----------------
 function setupPanning() {
-  // Tree pan
-  const tvp = $("#treeViewport");
-  let dragging = false, startX = 0, startY = 0, origX = 0, origY = 0;
+  // Tree: drag from anywhere, pinch with two fingers, tap the nearest dot
+  const tvp = $("#treeViewport"), tip = $("#treeTip"), fingers = new Map();
+  let moved = false, last = null;
+  const middle = () => {
+    const p = [...fingers.values()], cx = p.reduce((t, q) => t + q.x, 0) / p.length, cy = p.reduce((t, q) => t + q.y, 0) / p.length;
+    return {cx, cy, n: p.length, spread: p.length > 1 ? Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y) : 0};
+  };
   tvp.addEventListener("pointerdown", (e) => {
-    if (e.target.closest(".person-node")) return;
-    dragging = true;
-    tvp.classList.add("panning");
-    startX = e.clientX;
-    startY = e.clientY;
-    origX = state.treeTransform.x;
-    origY = state.treeTransform.y;
+    if (e.button) return;
+    if (!fingers.size) moved = false;
+    fingers.set(e.pointerId, {x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY});
+    last = middle();
+    tip.hidden = true;
   });
   window.addEventListener("pointermove", (e) => {
-    if (!dragging) return;
-    state.treeTransform.x = origX + (e.clientX - startX);
-    state.treeTransform.y = origY + (e.clientY - startY);
+    const f = fingers.get(e.pointerId);
+    if (!f) return;
+    f.x = e.clientX; f.y = e.clientY;
+    if (!moved && fingers.size < 2 && Math.hypot(f.x - f.sx, f.y - f.sy) < 6) return;
+    moved = true;
+    tvp.classList.add("panning");
+    $("#treeCanvas").classList.remove("glide");
+    const now = middle(), t = state.treeTransform;
+    if (now.n > 1 && last.n > 1 && last.spread > 0) {
+      const scale = Math.max(.015, Math.min(2.5, t.scale * now.spread / last.spread));
+      t.x = last.cx - (last.cx - t.x) * scale / t.scale; t.y = last.cy - (last.cy - t.y) * scale / t.scale; t.scale = scale;
+    }
+    t.x += now.cx - last.cx; t.y += now.cy - last.cy;
+    last = now;
     applyTreeTransform();
   });
-  window.addEventListener("pointerup", () => {
-    dragging = false;
+  const lift = (e) => {
+    if (!fingers.delete(e.pointerId)) return;
+    if (fingers.size) {last = middle(); return;}
     tvp.classList.remove("panning");
+    if (moved) renderBottomRightControls();
+  };
+  window.addEventListener("pointerup", lift);
+  window.addEventListener("pointercancel", lift);
+  tvp.addEventListener("click", (e) => {
+    if (moved) {moved = false; e.stopPropagation(); e.preventDefault(); return;}
+    if (e.target.closest(".person-node,.tree-line-label")) return;
+    const id = nearestInTree(e);
+    if (id) {tip.hidden = true; selectPerson(id);}
+  }, true);
+  tvp.addEventListener("pointermove", (e) => {
+    if (e.pointerType !== "mouse" || fingers.size) return;
+    const id = nearestInTree(e), p = id && getPerson(id);
+    tvp.style.cursor = p ? "pointer" : "";
+    tip.hidden = !p;
+    if (!p) return;
+    tip.innerHTML = `<strong>${esc(p.name)}</strong>${esc(lifespan(p))}${p.birthPlace ? " · " + esc(shortPlace(p.birthPlace)) : ""}`;
+    tip.style.left = Math.min(e.clientX + 14, tvp.clientWidth - tip.offsetWidth - 10) + "px";
+    tip.style.top = e.clientY + 16 + "px";
   });
+  tvp.addEventListener("pointerleave", () => {tip.hidden = true;});
   tvp.addEventListener("wheel", (e) => {
     if (state.activeView !== "tree") return;
     e.preventDefault();
@@ -5754,7 +5893,7 @@ async function init() {
   await restoreMedia();
   renderTreeSwitcher();
   switchView("tree");
-  centerFocus();
+  state.treeScope === "full" ? fitTree() : centerFocus();
   setupPanning();
 
   // Bottom nav tabs
@@ -5902,7 +6041,11 @@ async function init() {
     }
   });
 
+  let lastWidth = innerWidth;
   window.addEventListener("resize", () => {
+    if (state.activeView === "tree" && innerWidth !== lastWidth) {renderTreeView(); $("#personDrawer").hidden ? fitTree() : centerFocus();}
+    else if (innerWidth !== lastWidth) state.treeFitted = undefined;
+    lastWidth = innerWidth;
     if (state.activeView === "places") atlasMap?.invalidateSize();
     if (state.activeView === "timeline" && state.timelineMode === "lifelines") renderLifelines();
   });

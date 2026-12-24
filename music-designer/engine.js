@@ -99,10 +99,11 @@ function normalize(s) {
   s.texture = clamp(s.texture == null ? 0.4 : +s.texture, 0, 1);
   s.tempo = clamp(+s.tempo || MODES[s.mode].tempo, 50, 150);
   s.seed = String(s.seed == null ? 'chill' : s.seed);
-  const tv = Object.assign({ on: false, first: 8, question: 20, answer: 5, qChime: true, aChime: true, duck: 0.45, chimeVol: 0.7, sync: false }, s.trivia || {});
+  const tv = Object.assign({ on: false, first: 8, question: 20, answer: 5, qChime: true, aChime: true, duck: 0.45, chimeVol: 0.7, sync: false, count: 0, countStyle: 'both', reveal: false }, s.trivia || {});
   tv.first = clamp(+tv.first || 0, 0, 600);
   tv.question = clamp(+tv.question || 1, 1, 600);
   tv.answer = clamp(+tv.answer || 0, 0, 600);
+  tv.count = Math.floor(Math.min(clamp(+tv.count || 0, 0, 10), tv.question * 0.6)); // leave some calm thinking time
   tv.duck = clamp(+tv.duck, 0, 1);
   tv.chimeVol = clamp(+tv.chimeVol, 0, 1);
   s.trivia = tv;
@@ -212,6 +213,42 @@ class Composer {
     return { lens, end: at() };
   }
 
+  /* What the answer reveal asks of the bar at tb: 'V' leans into the answer, 'I' is home just after it.
+     at = answer time when it falls inside this bar. */
+  cadence(tb, bar) {
+    const tv = this.s.trivia, len = tv.question + tv.answer;
+    if (!tv.on || !tv.reveal || tv.answer < 1 || len < bar * 3) return null;
+    const a0 = tv.first + tv.question, beat = bar / 4, e = 1e-6;
+    const next = a0 + Math.max(0, Math.ceil((tb - a0 - e) / len)) * len; // first answer at or after this bar line
+    if (next < tb + bar - e) return { tag: 'V', at: next };
+    const prev = next - len;
+    if (prev >= a0 - e && tb - prev < Math.min(tv.answer, bar * 2) - e) return { tag: 'I', soon: tb - prev < beat };
+    if (next < tb + bar + beat * 1.5) return { tag: 'V' };
+    return null;
+  }
+
+  /* Countdown and reveal sounds between t0 and t1, in this section's key. */
+  countdown(out, t0, t1, key, bar, keys) {
+    const tv = this.s.trivia; if (!tv.on || (!tv.count && !tv.reveal)) return;
+    const len = tv.question + tv.answer, N = tv.count, from = Math.max(0, t0);
+    for (let k = Math.max(0, Math.floor((from - tv.first) / len) - 1); tv.first + k * len < t1; k++) {
+      const a = tv.first + k * len + tv.question, inside = t => t >= from && t < t1;
+      for (let n = N; n >= 1; n--) {
+        const t = a - n; if (!inside(t)) continue;
+        const v = tv.chimeVol * (0.45 + 0.55 * (N - n + 1) / N);
+        if (v > 0 && tv.countStyle !== 'notes') out.push({ t, k: 'tick', m: n === 1 ? 88 : 84, v });
+        if (v > 0 && tv.countStyle !== 'ticks') { const i = 5 - n; out.push({ t, k: 'rise', m: 72 + key + 12 * Math.floor(i / 5) + PENTA[((i % 5) + 5) % 5], v, d: 0.9 }); }
+      }
+      if (N && inside(a - N)) [55, 62].forEach((m, j) => out.push({ t: a - N, k: 'swell', m: m + key % 12 - (key > 6 ? 12 : 0), v: 0.6, d: N, pan: j ? 0.3 : -0.3 }));
+      if (this.cadence(a, bar) && inside(a)) {
+        const toBar = bar - ((a - t0) % bar + bar) % bar, d = toBar < bar / 4 ? toBar + bar : toBar;
+        const home = [0, 'maj9'], notes = voice(key, home, 62, 50, 77, true);
+        notes.forEach((m, j) => out.push({ t: a + j * 0.03, k: keys, m, v: 0.68, d: Math.max(d, 1.2), pan: (j / (notes.length - 1) - 0.5) * 0.6 }));
+        out.push({ t: a, k: 'sub', m: chordRoot(key, home, 36), v: 0.8, d: Math.max(d, 1.2) });
+      }
+    }
+  }
+
   section(out) {
     const i = ++this.sec, S = this.s, P = this.P, E = S.energy;
     const H = this.rng('harm', i), R = this.rng('rhy', i), M = this.rng('mel', i), X = this.rng('hum', i);
@@ -296,13 +333,21 @@ class Composer {
     for (let p = 0; p < nPh; p++) {
       const pl = plan[p], prog = pl.prog, cb = (prog.bars || 1) * chordBars;
       const pt = t0 + starts[p] * bar, len = lens[p];
+      const cads = [], chords = [];
+      for (let b = 0; b < len; b++) {
+        const c = cads[b] = this.cadence(pt + b * bar, bar), was = b ? cads[b - 1] : null;
+        chords.push({
+          ch: c ? (c.tag === 'V' ? [7, 'sus'] : [0, 'maj9']) : prog.c[Math.floor(b / cb) % prog.c.length],
+          start: b % cb === 0 || (c && c.tag) !== (was && was.tag)
+        });
+      }
       if (pl.brk) { filt.push({ t: pt, v: base }); filt.push({ t: pt + bar, v: low * 1.4 }); filt.push({ t: pt + bar * (len - 1), v: low * 1.4 }); filt.push({ t: pt + bar * len, v: base }); }
       for (let b = 0; b < len; b++) {
         const tb = pt + b * bar, gb = starts[p] + b;
-        const ci = Math.floor(b / cb) % prog.c.length, ch = prog.c[ci];
-        const nextCh = fit && b === len - 1 && p < nPh - 1 ? plan[p + 1].prog.c[0] : prog.c[Math.floor((b + 1) / cb) % prog.c.length];
-        const hold = Math.min(cb, len - b); // bars this chord really lasts
-        const chordStart = b % cb === 0;
+        const ch = chords[b].ch, cad = cads[b], barFrom = out.length;
+        const nextCh = fit && b === len - 1 && p < nPh - 1 ? plan[p + 1].prog.c[0] : b < len - 1 ? chords[b + 1].ch : prog.c[Math.floor((b + 1) / cb) % prog.c.length];
+        const chordStart = chords[b].start;
+        let hold = 1; while (b + hold < len && !chords[b + hold].start) hold++; // bars this chord lasts
         const lastBar = gb === nBars - 1, lastPhrase = p === nPh - 1;
         const dl = (b < pl.intro || lastBar || (lastPhrase && b === len - 2 && R.p(0.35))) ? 0 : pl.drums;
         const bassOn = pl.bass && b >= (pl.intro ? Math.min(pl.intro, 4) : 0) && !lastBar;
@@ -425,8 +470,20 @@ class Composer {
             push({ t: T(tb, st, jz), k: melType, m, v: M.r(0.45, 0.62), d: Math.min(n.len * 2 * step, 2.2), pan: M.r(-0.25, 0.25) });
           }
         }
+
+        /* ---- answer reveal: clear the pitched parts so the home chord lands alone ---- */
+        if (cad && (cad.at != null || cad.soon)) {
+          const bars = out.splice(barFrom), a = cad.at;
+          for (const e of bars) {
+            if (e.m == null) { out.push(e); continue; }
+            if (cad.soon) { if (e.t >= tb + beat * 0.9) out.push(e); continue; } // home chord is still ringing
+            if (e.t >= a - 0.05 || a - tb < beat) continue;
+            out.push(e.t + e.d > a ? Object.assign(e, { d: Math.max(0.06, a - e.t) }) : e);
+          }
+        }
       }
     }
+    this.countdown(out, t0, tEnd, key, bar, keysType);
     if (fit && t0 < 0.01) {
       // Opening bar cut by 0:00: keep what is still ringing, drop the rest.
       const cut = out.splice(0);
@@ -466,7 +523,8 @@ class Composer {
         if (tv.aChime && tv.chimeVol > 0) [16, 12].forEach((iv, k) => { const sa = this.sectionAt(a); out.push({ t: a + k * 0.12, k: 'chime', m: 72 + (sa ? sa.key : key) + iv, v: tv.chimeVol * 0.45, d: 1.4 }); });
         if (tv.duck < 0.999 && tv.answer >= 1) {
           const D = this.auto.duck;
-          D.push({ t: a - 0.3, v: 1 }); D.push({ t: a + 0.2, v: tv.duck });
+          const late = tv.reveal && tv.answer >= 2 ? 1 : 0; // let the home chord speak before the dip
+          D.push({ t: late ? a + 0.4 : a - 0.3, v: 1 }); D.push({ t: late ? a + 1.2 : a + 0.2, v: tv.duck });
           D.push({ t: a + tv.answer - 0.45, v: tv.duck }); D.push({ t: a + tv.answer, v: 1 });
         }
       }
@@ -762,6 +820,24 @@ const INST = {
     const end = adsr(g.gain, t, 0.004, 0.16 * e.v, 1.8, 0, e.d, 1.0);
     g.connect(G.chime);
     [car, mod, sh].forEach(o => { o.start(t); o.stop(end); });
+  },
+  tick(G, e, t) {
+    const c = G.ctx, f = mtof(e.m), o = osc(c, 'sine', f), g = gain(c, 0);
+    o.frequency.setValueAtTime(f * 1.25, t); o.frequency.setTargetAtTime(f, t, 0.006);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.21 * e.v, t + 0.002); g.gain.setTargetAtTime(0, t + 0.003, 0.022);
+    o.connect(g); g.connect(G.chime); o.start(t); o.stop(t + 0.25);
+  },
+  rise(G, e, t) {
+    const c = G.ctx, f = mtof(e.m), a = osc(c, 'sine', f), h = osc(c, 'sine', f * 2), hg = gain(c, 0.18), g = gain(c, 0);
+    a.connect(g); h.connect(hg); hg.connect(g);
+    const end = adsr(g.gain, t, 0.012, 0.17 * e.v, 1.1, 0, e.d, 0.5);
+    g.connect(G.chime); [a, h].forEach(o => { o.start(t); o.stop(end); });
+  },
+  swell(G, e, t) {
+    const c = G.ctx, f = mtof(e.m), g = gain(c, 0), end = t + e.d + 0.6;
+    const os = [-5, 5].map(d => { const o = osc(c, 'triangle', f); o.detune.value = d; o.connect(g); return o; });
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.025 * e.v, t + e.d * 0.6); g.gain.linearRampToValueAtTime(0.075 * e.v, t + e.d); g.gain.setTargetAtTime(0, t + e.d, 0.1);
+    out(G, g, e.pan, 'pad'); os.forEach(o => { o.start(t); o.stop(end); });
   },
   tex(G, e, t) {
     const c = G.ctx, s = c.createBufferSource();

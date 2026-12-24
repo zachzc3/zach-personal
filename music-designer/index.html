@@ -144,10 +144,16 @@ footer{max-width:1240px;margin:0 auto;padding-bottom:40px;color:var(--mute);font
         </div>
         <label class="check"><input type="checkbox" id="tvSync" checked> Match the music to the rounds</label>
         <p class="hint" id="syncOut" style="margin:2px 0 0"></p>
+        <div class="grid3" style="grid-template-columns:repeat(2,minmax(0,1fr))">
+          <div><label for="tvCount">Countdown</label><select id="tvCount"><option value="0">Off</option><option value="3">3 seconds</option><option value="5" selected>5 seconds</option><option value="10">10 seconds</option></select></div>
+          <div><label for="tvStyle">Countdown sound</label><select id="tvStyle"><option value="both" selected>Both</option><option value="notes">Notes only</option><option value="ticks">Ticks only</option></select></div>
+        </div>
+        <p class="hint" id="countOut" style="margin:4px 0 0"></p>
+        <label class="check"><input type="checkbox" id="tvReveal" checked> Resolve the music when the answer shows</label>
         <label class="check"><input type="checkbox" id="tvQc" checked> Soft chime when a question appears</label>
         <label class="check"><input type="checkbox" id="tvAc" checked> Gentler chime when the answer shows</label>
         <div class="row"><label for="tvDuck">Music during answer time</label><output id="tvDuckOut"></output><input type="range" id="tvDuck" min="0" max="100" value="45"><div class="ends"><span>Very quiet</span><span>No dip</span></div></div>
-        <div class="row"><label for="tvVol">Chime volume</label><output id="tvVolOut"></output><input type="range" id="tvVol" min="0" max="100" value="70"></div>
+        <div class="row"><label for="tvVol">Chime and countdown volume</label><output id="tvVolOut"></output><input type="range" id="tvVol" min="0" max="100" value="70"></div>
         <p class="cues" id="cues"></p>
         <button id="copyCues">Copy cue times</button>
       </div>

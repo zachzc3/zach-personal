@@ -13,12 +13,13 @@ function settings() {
   return {
     mode: $('mode').value, mood: $('mood').value / 100, tempo: +$('tempo').value, energy: $('energy').value / 100, texture: $('texture').value / 100,
     seed: $('seed').value.trim() || 'chill',
-    trivia: { on: $('tvOn').checked, first: +$('tvFirst').value, question: +$('tvQ').value, answer: +$('tvA').value, qChime: $('tvQc').checked, aChime: $('tvAc').checked, duck: $('tvDuck').value / 100, chimeVol: $('tvVol').value / 100, sync: $('tvSync').checked }
+    trivia: { on: $('tvOn').checked, first: +$('tvFirst').value, question: +$('tvQ').value, answer: +$('tvA').value, qChime: $('tvQc').checked, aChime: $('tvAc').checked, duck: $('tvDuck').value / 100, chimeVol: $('tvVol').value / 100, sync: $('tvSync').checked, count: +$('tvCount').value, countStyle: $('tvStyle').value, reveal: $('tvReveal').checked }
   };
 }
 function lengthMin() { const v = $('len').value; return v === 'custom' ? Math.max(1, Math.min(60, Math.round(+$('customLen').value || 1))) : +v; }
-// Round settings travel as one part, e.g. r8-20-5-1-1-45-70-1 (decimal points become _ because parts split on dots).
-const roundsOf = v => 'r' + [v.first, v.question, v.answer, +v.qChime, +v.aChime, Math.round(v.duck * 100), Math.round(v.chimeVol * 100), +v.sync].join('-').replace(/\./g, '_');
+// Round settings travel as one part, e.g. r8-20-5-1-1-45-70-1-5-0-1 (decimal points become _ because parts split on dots).
+const COUNT_STYLES = ['both', 'notes', 'ticks'];
+const roundsOf = v => 'r' + [v.first, v.question, v.answer, +v.qChime, +v.aChime, Math.round(v.duck * 100), Math.round(v.chimeVol * 100), +v.sync, v.count, COUNT_STYLES.indexOf(v.countStyle), +v.reveal].join('-').replace(/\./g, '_');
 const recipeOf = s => [s.mode, 'm' + Math.round(s.mood * 100), 't' + s.tempo, 'e' + Math.round(s.energy * 100), 'x' + Math.round(s.texture * 100), ...(s.trivia.on ? [roundsOf(s.trivia)] : []), s.seed].join('.');
 function applyRecipe(txt) {
   const p = txt.trim().split('.'); if (p.length < 6 || !ME.MODES[p[0]]) return false;
@@ -27,10 +28,12 @@ function applyRecipe(txt) {
   if (Object.values(vals).some(isNaN)) return false;
   setMode(p[0], false);
   for (const k of SLIDERS) $(k).value = vals[k];
-  const rounds = p.length > 6 && /^r[\d_]+(-[\d_]+){7}$/.test(p[5]) ? p[5].slice(1).split('-').map(x => +x.replace('_', '.')) : null;
+  const rounds = p.length > 6 && /^r[\d_]+(-[\d_]+){7}(-(0|3|5|10)-[012]-[01])?$/.test(p[5]) ? p[5].slice(1).split('-').map(x => +x.replace('_', '.')) : null;
   $('tvOn').checked = !!rounds;
   if (rounds) {
-    ['tvFirst', 'tvQ', 'tvA', 'tvQc', 'tvAc', 'tvDuck', 'tvVol', 'tvSync'].forEach((id, k) => { const e = $(id); if (e.type === 'checkbox') e.checked = !!rounds[k]; else e.value = rounds[k]; });
+    if (rounds.length < 11) rounds.push(0, 0, 0); // codes from before the countdown existed
+    rounds[9] = COUNT_STYLES[rounds[9]];
+    ['tvFirst', 'tvQ', 'tvA', 'tvQc', 'tvAc', 'tvDuck', 'tvVol', 'tvSync', 'tvCount', 'tvStyle', 'tvReveal'].forEach((id, k) => { const e = $(id); if (e.type === 'checkbox') e.checked = !!rounds[k]; else e.value = rounds[k]; });
   }
   $('seed').value = p.slice(rounds ? 6 : 5).join('.');
   return true;
@@ -50,6 +53,9 @@ function labels() {
   $('tvDuckOut').textContent = s.trivia.duck >= 0.99 ? 'No dip' : Math.round(s.trivia.duck * 100) + '%';
   $('tvVolOut').textContent = Math.round(s.trivia.chimeVol * 100) + '%';
   $('tvBox').classList.toggle('off', !s.trivia.on);
+  $('tvStyle').disabled = s.trivia.count === 0;
+  const nt = ME.normalize(s).trivia;
+  $('countOut').textContent = s.trivia.count && nt.count < s.trivia.count ? (nt.count ? `Shortened to ${nt.count} second${nt.count > 1 ? 's' : ''} so it fits your question time.` : 'Question time is too short for a countdown.') : '';
   const fit = s.trivia.on && s.trivia.sync ? ME.fitRounds(ME.normalize(s).tempo, ME.normalize(s).trivia) : null;
   $('syncOut').textContent = fit ? `${fit.rounds > 1 ? `Every ${fit.rounds} rounds are` : 'Each round is'} ${fit.bars} bar${fit.bars > 1 ? 's' : ''} at ${+fit.bpm.toFixed(1)} bpm (you chose ${s.tempo}). ` + (fit.rounds === 1 ? 'Every question lands on a downbeat.' : 'Every question lands on a beat.') + ' New sections start only with a question.' : 'Off: the music runs on its own, separate from your questions.';
   $('customLen').closest('div').classList.toggle('off', $('len').value !== 'custom');

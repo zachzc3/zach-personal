@@ -32,6 +32,7 @@ const allItems = () => packs.flatMap(p => p.items);
 
 let saved = store.get("saved", []);
 let boxes = store.get("box", {});
+let due = store.get("due", {});   /* word -> day it should come back; words from before this existed count as due */
 let seen = store.get("seen", []);
 const isSaved = it => saved.some(s => keyOf(s) === keyOf(it));
 const addSeen = it => {
@@ -298,15 +299,22 @@ const daily = () => {
   if (d.last !== today() && d.last !== yesterday()) d.streak = 0;
   return d;
 };
-const dailyPool = () => {
-  const m = new Map();
-  [...saved, ...seen].forEach(it => { if (it.kind !== "phrase") m.set(keyOf(it), it); });
-  let list = [...m.values()];
-  if (list.length < 10) {
-    const p = packById(state.pack) || packs[0];
-    p.items.filter(i => i.kind !== "phrase").forEach(it => { if (list.length < 10 && !m.has(keyOf(it))) { list.push(it); m.set(keyOf(it), it); } });
-  }
-  return shuffle(list).sort((a, b) => (boxes[keyOf(a)] || 0) - (boxes[keyOf(b)] || 0)).slice(0, 10);
+/* Today's 10, in order: reviews that are due (least known first), saved words not reviewed yet,
+   other words you've met, new words from your topic, then the soonest upcoming reviews. */
+const dailyPool = n => {
+  const now = today(), met = new Map();
+  [...seen, ...saved].forEach(it => met.set(keyOf(it), it));
+  const all = shuffle([...met.values()]), k = keyOf;
+  const reviewed = it => k(it) in due || k(it) in boxes;
+  const byBox = (a, b) => (boxes[k(a)] || 0) - (boxes[k(b)] || 0);
+  const list = [
+    ...all.filter(it => reviewed(it) && isDue(it, now)).sort(byBox),
+    ...all.filter(it => !reviewed(it) && isSaved(it)),
+    ...all.filter(it => !reviewed(it) && !isSaved(it))
+  ];
+  if (list.length < n) list.push(...(packById(state.pack) || packs[0]).items.filter(it => it.kind !== "phrase" && !met.has(k(it)) && isDue(it, now)));
+  if (list.length < n) list.push(...all.filter(it => !isDue(it, now)).sort((a, b) => due[k(a)] < due[k(b)] ? -1 : 1));
+  return list.slice(0, n);
 };
 const streakLabel = () => { const d = daily(); $("#streakTab").textContent = d.streak ? `🔥${d.streak}` : ""; };
 
@@ -318,7 +326,7 @@ const renderPracticeSetup = () => {
   const d = daily(), left = Math.max(0, 10 - d.done);
   const opts = [`<option value="saved">My saved words (${saved.length})</option>`, ...packs.map(p => `<option value="${esc(p.id)}" ${p.id === state.pack ? "selected" : ""}>${esc(p.name)}</option>`)].join("");
   $("#practiceOut").innerHTML = `<section class="daily">
-      <div class="dtop"><div><p class="kicker light">Hoy</p><h2>Today's 10</h2><p>${left ? `Ten quick cards from words you've seen, tapped or saved. Words you miss come back sooner.` : `Done for today. Come back tomorrow to keep the streak going.`}</p></div>
+      <div class="dtop"><div><p class="kicker light">Hoy</p><h2>Today's 10</h2><p>${left ? `Ten quick cards from words and phrases you've seen, tapped or saved. Misses come back right away. The better you know one, the longer it waits.` : `Done for today. Come back tomorrow to keep the streak going.`}</p></div>
       <div class="streak"><span class="flame" aria-hidden="true">🔥</span><b>${d.streak}</b><span>day streak</span></div></div>
       <div class="dots" aria-label="${d.done} of 10 done today">${Array.from({ length: 10 }, (_, i) => `<span class="${i < d.done ? "on" : ""}"></span>`).join("")}</div>
       <button class="gold" data-act="daily">${left ? (d.done ? `Finish today's 10 (${left} left)` : "Start today's 10") : "Do 10 more"}</button>
@@ -334,7 +342,7 @@ const renderPracticeSetup = () => {
 };
 const startQuiz = (mode, src) => {
   let items;
-  if (mode === "daily") items = dailyPool();
+  if (mode === "daily") items = dailyPool(10 - daily().done || 10);
   else {
     items = pool(src);
     if (mode !== "flash") items = items.filter(i => i.kind !== "phrase" || mode === "listen");
@@ -342,7 +350,7 @@ const startQuiz = (mode, src) => {
     if (mode === "flash") items.sort((a, b) => (boxes[keyOf(a)] || 0) - (boxes[keyOf(b)] || 0) || Math.random() - 0.5);
     else shuffle(items);
   }
-  quiz = { mode, src, items: items.slice(0, mode === "daily" ? 10 : 12), i: 0, right: 0, done: 0, answered: false, flipped: false, all: mode === "daily" ? allItems() : pool(src) };
+  quiz = { mode, src, items: items.slice(0, 12), i: 0, right: 0, done: 0, answered: false, flipped: false, all: mode === "daily" ? allItems() : pool(src) };
   renderQuiz();
 };
 const choices = it => {
@@ -350,21 +358,21 @@ const choices = it => {
   const fill = others.length < 3 ? shuffle(quiz.all.filter(x => keyOf(x) !== keyOf(it) && !others.includes(x))).slice(0, 3 - others.length) : [];
   return shuffle([it, ...others, ...fill]);
 };
-const finishDaily = () => {
-  const d = daily(); const before = d.done;
-  d.done = Math.min(10, d.done + quiz.done);
-  if (before < 10 && d.done >= 10) { d.streak = d.last === yesterday() ? d.streak + 1 : d.last === today() ? d.streak : 1; d.last = today(); }
-  store.set("daily", d); streakLabel(); return d;
+/* counts each card as it's answered, so stopping early keeps your progress */
+const creditDaily = () => {
+  const d = daily();
+  d.done = Math.min(10, d.done + 1);
+  if (d.done >= 10 && d.last !== today()) { d.streak = d.last === yesterday() ? d.streak + 1 : 1; d.last = today(); }
+  store.set("daily", d); streakLabel();
 };
 const renderQuiz = () => {
   const q = quiz, el = $("#practiceOut");
   cardList = [];
   if (q.i >= q.items.length) {
-    const d = q.mode === "daily" && !q.finished ? finishDaily() : q.mode === "daily" ? daily() : null;
-    q.finished = true;
+    const d = q.mode === "daily" ? daily() : null;
     el.innerHTML = `<div class="qdone"><p class="big">${d ? "🔥" : q.mode === "flash" ? "🃏" : q.right >= q.done * 0.8 ? "🏆" : "💪"}</p>
-      <h2>${d ? `${d.streak}-day streak` : q.mode === "flash" ? `Done: ${q.right} of ${q.done} known` : `${q.right} of ${q.done} right`}</h2>
-      ${d ? `<p>${q.right} of ${q.done} known today.</p>` : ""}
+      <h2>${d ? (d.done >= 10 ? `${d.streak}-day streak` : `${d.done} of 10 today`) : q.mode === "flash" ? `Done: ${q.right} of ${q.done} known` : `${q.right} of ${q.done} right`}</h2>
+      ${d ? `<p>${q.right} of ${q.done} known this round.</p>` : ""}
       <div class="row center"><button class="primary" data-act="again">Go again</button><button class="ghost" data-act="endQuiz">Back to practice</button></div></div>`;
     return;
   }
@@ -390,7 +398,16 @@ const renderQuiz = () => {
   }
   if (q.answered) el.insertAdjacentHTML("beforeend", `<div class="row center"><button class="primary" data-act="next">Next</button></div>`);
 };
-const bump = (it, ok) => { const k = keyOf(it); boxes[k] = ok ? Math.min(4, (boxes[k] || 0) + 1) : 0; store.set("box", boxes); };
+/* Spaced review: a word moves up one level only when it's due, so repeats on the same day don't rush it. */
+const WAIT = [0, 1, 3, 7, 21];   /* days until it comes back, by level */
+const isDue = (it, now = today()) => !(due[keyOf(it)] > now);
+const bump = (it, ok) => {
+  const k = keyOf(it);
+  if (ok && !isDue(it)) return;
+  boxes[k] = ok ? Math.min(4, (boxes[k] || 0) + 1) : 0;
+  const d = new Date(); d.setDate(d.getDate() + WAIT[boxes[k]]); due[k] = dayStr(d);
+  store.set("box", boxes); store.set("due", due);
+};
 
 /* ---------- tabs ---------- */
 const tabs = ["learn", "game", "verbs", "practice", "saved", "res"];
@@ -500,7 +517,7 @@ document.addEventListener("click", e => {
   else if (a === "askTopic") askTopic(state.q);
   else if (a === "delPack") { custom = custom.filter(c => c.id !== state.pack); store.set("custom", custom); packs = buildPacks(); state.pack = "nfl"; renderLearn(); persist(); }
   else if (a === "flip") { quiz.flipped = true; sayItem(quiz.items[quiz.i]); renderQuiz(); }
-  else if (a === "fl-again" || a === "fl-got") { const ok = a === "fl-got"; const cur = quiz.items[quiz.i]; bump(cur, ok); addSeen(cur); quiz.done++; if (ok) quiz.right++; quiz.i++; quiz.flipped = false; renderQuiz(); }
+  else if (a === "fl-again" || a === "fl-got") { const ok = a === "fl-got"; const cur = quiz.items[quiz.i]; bump(cur, ok); addSeen(cur); if (quiz.mode === "daily") creditDaily(); quiz.done++; if (ok) quiz.right++; quiz.i++; quiz.flipped = false; renderQuiz(); }
   else if (a === "next") { quiz.i++; quiz.answered = false; quiz.opts = null; quiz.played = false; renderQuiz(); }
   else if (a === "replay") sayItem(quiz.items[quiz.i]);
   else if (a === "again") startQuiz(quiz.mode, quiz.src);

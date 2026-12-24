@@ -12,6 +12,8 @@ A gram-first, Cronometer-inspired calorie and macro tracker built for weighing f
 - **Scan a package**: Scan a barcode (camera, photo, or typed number) to look the product up in Open Food Facts, or photograph the Nutrition Facts panel to fill in the form. Scanned foods remember their barcode, so the next scan goes straight to logging.
 - **Checks on scanned numbers**: Anything missing stays blank, doubtful readings are highlighted, and the app warns when protein, carbs, and fat don't add up to the calories. Always compare with the package.
 - **Backup reminder**: The diary shows a reminder after 3 logged days with no backup, then when the last one is 7 days old and something has changed.
+- **More than one tab**: A tab picks up what another tab saved before it saves anything itself, so an old tab can't erase newer entries.
+- **Restoring a backup**: Shows what's here now next to what's in the file and asks first. Undo puts the old data back.
 - **Meal ideas (`#meals`)**: 19 high-protein meals built from Trader Joe's and Sam's Club products plus basics. They are ranked by how well they fit the calories and protein left that day, flag meals that go over or are high in sodium (above 900 mg), and log every ingredient in one tap with Undo.
 - **Shopping list (`#shopping`)**: Pick meals and how many times you'll make each. Ingredients are totaled by store with package counts, can be ticked off, and can be copied as text.
 - **Cooked-weight recipes (`#recipes`)**: Weigh raw ingredients once, enter the total cooked dish weight (or servings), and scoop/log exact gram portions later.

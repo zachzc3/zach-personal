@@ -55,6 +55,7 @@
     };
   }
 
+  let lastRaw = null; // the saved text this tab last read or wrote
   let state = loadState();
   let currentDate = toDateKey(new Date());
   let activeTab = "diary";
@@ -74,39 +75,71 @@
   let pendingRecipeIngredientFood = null;
 
   // ==================== STORAGE ====================
-  function loadState() {
+  // Fill in anything a saved copy or backup is missing
+  function normalizeState(parsed) {
     const def = createDefaultState();
+    return {
+      ...def,
+      ...parsed,
+      targets: { ...def.targets, ...(parsed.targets || {}) },
+      profile: { ...def.profile, ...(parsed.profile || {}) },
+      diary: parsed.diary || {},
+      weights: parsed.weights || {},
+      coachWeights: parsed.coachWeights || {},
+      customFoods: Array.isArray(parsed.customFoods) ? parsed.customFoods : [],
+      recipes: Array.isArray(parsed.recipes) ? parsed.recipes : [],
+      mealPlan: parsed.mealPlan || {},
+      shoppingDone: Array.isArray(parsed.shoppingDone) ? parsed.shoppingDone : [],
+      favorites: Array.isArray(parsed.favorites) ? parsed.favorites : [],
+      recentIds: Array.isArray(parsed.recentIds) ? parsed.recentIds : []
+    };
+  }
+
+  function loadState() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
-      if (!raw) return def;
-      const parsed = JSON.parse(raw);
-      return {
-        ...def,
-        ...parsed,
-        targets: { ...def.targets, ...(parsed.targets || {}) },
-        profile: { ...def.profile, ...(parsed.profile || {}) },
-        diary: parsed.diary || {},
-        weights: parsed.weights || {},
-        coachWeights: parsed.coachWeights || {},
-        customFoods: Array.isArray(parsed.customFoods) ? parsed.customFoods : [],
-        recipes: Array.isArray(parsed.recipes) ? parsed.recipes : [],
-        mealPlan: parsed.mealPlan || {},
-        shoppingDone: Array.isArray(parsed.shoppingDone) ? parsed.shoppingDone : [],
-        favorites: Array.isArray(parsed.favorites) ? parsed.favorites : [],
-        recentIds: Array.isArray(parsed.recentIds) ? parsed.recentIds : []
-      };
+      lastRaw = raw;
+      return raw ? normalizeState(JSON.parse(raw)) : createDefaultState();
     } catch (e) {
       console.warn("Could not load saved state, using defaults:", e);
-      return def;
+      return createDefaultState();
     }
   }
 
   function saveState() {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      const raw = JSON.stringify(state);
+      localStorage.setItem(STORAGE_KEY, raw);
+      lastRaw = raw;
+      return true;
     } catch (e) {
       showToast("Storage full — export a JSON backup.");
+      return false;
     }
+  }
+
+  // Each save writes everything, so a tab holding an old copy would erase what another
+  // tab logged. This picks up the other tab's save. Returns true if there was one.
+  function adoptNewerSave() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      // If storage was emptied, this tab may hold the only copy, so keep it
+      if (!raw || raw === lastRaw) return false;
+      state = normalizeState(JSON.parse(raw));
+      lastRaw = raw;
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function renderActiveTab() {
+    applyTheme();
+    switchTab(activeTab, false);
+  }
+
+  function refreshFromOtherTab() {
+    if (adoptNewerSave()) renderActiveTab();
   }
 
   // ==================== UTILITIES ====================
@@ -177,10 +210,7 @@
       btn.addEventListener("click", () => {
         onUndo();
         saveState();
-        if (activeTab === "diary") renderDiary();
-        if (activeTab === "trends") renderTrends();
-        if (activeTab === "meals") renderMeals();
-        if (activeTab === "shopping") renderShopping();
+        renderActiveTab();
         showToast("Undone");
       });
       el.appendChild(btn);
@@ -421,6 +451,7 @@
   // The Coach site (../coach/) keeps its own data under "coach_v1". Each site only writes
   // its own key: this one picks up scale weights and targets, and Coach reads the diary.
   function syncFromCoach() {
+    refreshFromOtherTab();
     let coach = null;
     try { coach = JSON.parse(localStorage.getItem("coach_v1")); } catch { return; }
     if (!coach) return;
@@ -451,7 +482,6 @@
     if (before) {
       showToast(`New targets from Coach: ${fmtInt(state.targets.cal)} kcal, ${fmtInt(state.targets.pro)}g protein`, () => {
         state.targets = before;
-        if (activeTab === "targets") renderTargetsView();
       });
     }
   }
@@ -895,7 +925,7 @@
           ...n
         };
       }
-      showToast(`Updated ${item.name}`);
+      showToast(idx >= 0 ? `Updated ${item.name}` : "That entry was removed in another tab");
     } else {
       state.diary[currentDate].push({
         id: uid("ent"),
@@ -968,7 +998,7 @@
       const dayList = getDayEntries(editingQuickDate);
       const idx = dayList.findIndex(x => x.id === editingQuickEntryId);
       if (idx >= 0) dayList[idx] = { id: editingQuickEntryId, ...entryData };
-      showToast("Quick entry updated");
+      showToast(idx >= 0 ? "Quick entry updated" : "That entry was removed in another tab");
     } else {
       state.diary[currentDate].push({ id: uid("qa"), ...entryData });
       showToast(`Added ${name}`);
@@ -2013,28 +2043,37 @@
   function importJsonBackup(file) {
     const reader = new FileReader();
     reader.onload = () => {
+      let restored;
       try {
         const parsed = JSON.parse(String(reader.result));
-        if (!parsed || typeof parsed !== "object" || !parsed.targets) {
+        const isObject = v => Boolean(v) && typeof v === "object" && !Array.isArray(v);
+        if (!isObject(parsed) || !isObject(parsed.targets) || (parsed.diary && !isObject(parsed.diary))) {
           throw new Error("Invalid backup file");
         }
-        const def = createDefaultState();
-        state = {
-          ...def,
-          ...parsed,
-          targets: { ...def.targets, ...parsed.targets },
-          profile: { ...def.profile, ...(parsed.profile || {}) },
-          coachTargetsAt: Date.now() // keep the restored targets
-        };
-        saveState();
-        syncFromCoach();
-        applyTheme();
-        renderDiary();
-        renderTargetsView();
-        showToast("Backup restored successfully");
+        restored = { ...normalizeState(parsed), coachTargetsAt: Date.now() }; // keep the restored targets
       } catch (err) {
         showToast("Could not import file — invalid MacroScale JSON.");
+        return;
       }
+      adoptNewerSave();
+      const summary = s => {
+        const days = Object.values(s.diary).filter(list => list && list.length);
+        const count = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+        return [count(days.length, "logged day"), count(days.flat().length, "food entry").replace("entrys", "entries"), count(Object.keys(s.weights).length, "weigh-in"),
+          count(s.customFoods.length, "custom food"), count(s.recipes.length, "recipe")].join(", ");
+      };
+      const made = restored.lastBackupAt ? ` from ${new Date(restored.lastBackupAt).toLocaleDateString()}` : "";
+      if (!confirm(`Replace everything in MacroScale with this backup?\n\nHere now: ${summary(state)}.\nBackup${made}: ${summary(restored)}.`)) return;
+      adoptNewerSave(); // another tab may have saved while the question was open
+      const before = state;
+      state = restored;
+      if (!saveState()) {
+        state = before;
+        return;
+      }
+      syncFromCoach();
+      renderActiveTab();
+      showToast("Backup restored", () => { state = before; });
     };
     reader.readAsText(file);
   }
@@ -2143,12 +2182,24 @@
     // Global Add button
     document.getElementById("btn-global-add").addEventListener("click", () => openLogFoodModal());
 
+    // Another tab saved something
+    window.addEventListener("storage", e => {
+      if (e.key === STORAGE_KEY) refreshFromOtherTab();
+      if (e.key === "coach_v1") syncFromCoach();
+    });
+    // A phone can put a tab to sleep so it misses that message. Check again just before
+    // anything here can save. Drawing waits until the tap has been handled.
+    ["click", "change", "submit", "keydown"].forEach(type => {
+      document.addEventListener(type, () => { if (adoptNewerSave()) setTimeout(renderActiveTab); }, true);
+    });
+
     // Moving to the new day after the page sat open
     document.addEventListener("visibilitychange", () => {
-      if (!document.hidden) checkForNewDay();
+      if (document.hidden) return;
+      refreshFromOtherTab();
+      checkForNewDay();
     });
-    window.addEventListener("focus", checkForNewDay);
-    window.addEventListener("storage", e => { if (e.key === "coach_v1") syncFromCoach(); });
+    window.addEventListener("focus", () => { refreshFromOtherTab(); checkForNewDay(); });
     window.addEventListener("pageshow", () => { checkForNewDay(); syncFromCoach(); });
     document.addEventListener("pointerdown", noteActivity, true);
     document.addEventListener("keydown", noteActivity, true);

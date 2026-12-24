@@ -23,6 +23,15 @@
 
   <main class="wrap">
     <div id="link-note" class="note hidden" role="status"><span id="link-text"></span> <a href="/SETLOG/Workout_Tracker.html#body">See it in SETLOG</a></div>
+    <section id="backup-banner" class="panel hidden" aria-label="Backup reminder">
+      <strong>Time to back up Coach</strong>
+      <p id="backup-text" class="small"></p>
+      <div class="actions">
+        <button type="button" class="btn primary" id="btn-backup-now">Back up now</button>
+        <button type="button" class="btn" id="btn-backup-later">Remind me later</button>
+      </div>
+      <p class="muted small">This file covers Coach only. MacroScale has its own backup.</p>
+    </section>
     <div id="report" class="hidden">
       <div id="bp-alert" class="panel alert hidden" role="alert">
         <strong id="bp-alert-reading"></strong>
@@ -162,6 +171,7 @@
       <details>
         <summary>Back up or remove</summary>
         <p class="small">Everything stays in this browser and is never uploaded. To restore a backup, choose it with the Add button above.</p>
+        <p class="muted small" id="last-backup"></p>
         <div class="actions">
           <button type="button" class="btn" id="btn-export">Download backup</button>
           <button type="button" class="btn danger hidden" id="btn-remove">Remove all health data</button>

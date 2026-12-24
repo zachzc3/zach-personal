@@ -9,6 +9,7 @@ A weekly read on weight, steps and calories, aimed at slow fat loss while keepin
 - **Weight, body fat, steps, and eaten minus burned**, plus weight and steps charts for 4 weeks, 3 months or 1 year.
 
 - **Measurements**: waist, hips, chest, upper arm, thigh and neck. The waist figure compares the latest size with the oldest one in the 90 days before it.
+- **Backup reminder**: shows after 3 days of data with no backup, then when the last one is 7 days old and something has changed. "Remind me later" hides it for 3 days. MacroScale has its own reminder and file.
 - **Blood pressure**: the average of the 7 days up to the last reading, its range, and a daily chart. A last reading above 180/120 in the past week shows what to do next.
 
 ## Getting data in

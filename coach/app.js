@@ -20,7 +20,10 @@
       bp: Array.isArray(saved?.bp) ? saved.bp : [], // [ { date, minutes, sys, dia, pulse } ]
       stepGoal: saved?.stepGoal || 12000,
       sentTargets: saved?.sentTargets || null, // { at, values } picked up by MacroScale
-      theme: saved?.theme || null
+      theme: saved?.theme || null,
+      lastBackupAt: saved?.lastBackupAt || null,     // ms timestamp of the last download
+      lastBackupHash: saved?.lastBackupHash || null, // what the data looked like then
+      backupSnoozeUntil: saved?.backupSnoozeUntil || 0
     };
   }
   function load() {
@@ -99,6 +102,41 @@
     return entries.reduce((s, e) => ({ cal: s.cal + (Number(e.cal) || 0), pro: s.pro + (Number(e.pro) || 0) }), { cal: 0, pro: 0 });
   }
 
+  // ==================== BACKUP REMINDER ====================
+  const DAY_MS = 24 * 60 * 60 * 1000;
+  function dataHash() {
+    const text = JSON.stringify([state.body, state.activity, state.tape, state.bp]);
+    let h = 5381;
+    for (let i = 0; i < text.length; i++) h = ((h * 33) ^ text.charCodeAt(i)) >>> 0;
+    return `${text.length}-${h}`;
+  }
+  // Same timing as MacroScale: after 3 days of data, then weekly, and only if something changed
+  function renderBackup() {
+    const now = Date.now(), at = state.lastBackupAt;
+    const age = at ? Math.floor((now - at) / DAY_MS) : null;
+    const changed = dataHash() !== state.lastBackupHash;
+    const dataDays = new Set([...Object.keys(state.body), ...Object.keys(state.activity), ...Object.keys(state.tape), ...state.bp.map(r => r.date)]).size;
+    const due = dataDays > 0 && (age == null ? dataDays >= 3 : age >= 7);
+    $("backup-banner").classList.toggle("hidden", !(due && changed && now >= state.backupSnoozeUntil));
+    $("backup-text").textContent = age == null
+      ? `You have ${days(dataDays)} of health data, and it exists only in this browser.`
+      : `Your last Coach backup was ${days(age)} ago, and your data has changed since.`;
+    $("last-backup").textContent = at
+      ? `Last backup: ${new Date(at).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}${changed ? " (changes since then)" : " (up to date)"}`
+      : "Last backup: never";
+  }
+  function downloadBackup() {
+    Object.assign(state, { lastBackupAt: Date.now(), lastBackupHash: dataHash(), backupSnoozeUntil: 0 });
+    save();
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(new Blob([JSON.stringify(state)], { type: "application/json" }));
+    link.download = `coach-backup-${todayKey()}.json`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    renderBackup();
+    showToast("Backup file downloaded");
+  }
+
   // ==================== PAGE ====================
   function render() {
     const weights = allWeights();
@@ -128,6 +166,7 @@
       : "MacroScale isn't connected yet. Open it once in this same browser and it will link up.";
     $("btn-remove").classList.toggle("hidden", !H.countOf(state));
     renderEntry(size, sizeUnit);
+    renderBackup();
     $("report").classList.toggle("hidden", !hasData);
     document.querySelector("main").classList.toggle("empty-state", !hasData);
     $("step-goal").value = state.stepGoal;
@@ -553,12 +592,12 @@
     try { await navigator.clipboard.writeText($("template").textContent); showToast("Copied"); }
     catch { showToast("Couldn't copy. Select the text instead."); }
   });
-  $("btn-export").addEventListener("click", () => {
-    const link = document.createElement("a");
-    link.href = URL.createObjectURL(new Blob([JSON.stringify(state)], { type: "application/json" }));
-    link.download = `coach-backup-${todayKey()}.json`;
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  $("btn-export").addEventListener("click", downloadBackup);
+  $("btn-backup-now").addEventListener("click", downloadBackup);
+  $("btn-backup-later").addEventListener("click", () => {
+    state.backupSnoozeUntil = Date.now() + 3 * DAY_MS;
+    save();
+    renderBackup();
   });
   $("btn-remove").addEventListener("click", () => {
     const before = { body: state.body, activity: state.activity, tape: state.tape, bp: state.bp };

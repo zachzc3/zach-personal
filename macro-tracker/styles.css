@@ -1280,6 +1280,8 @@ a.nav-tab { text-decoration: none; white-space: nowrap; }
 .scan-code-row { display: flex; gap: 8px; margin-bottom: 12px; }
 .scan-code-row .input { flex: 1; min-width: 0; }
 .input.check-me { border-color: var(--warn); box-shadow: 0 0 0 2px rgba(217, 119, 6, 0.25); }
+.week-text { margin-top: 10px; font-size: 14px; line-height: 1.5; resize: vertical; }
+
 .backup-banner {
   margin-bottom: 14px;
   padding: 12px 16px;

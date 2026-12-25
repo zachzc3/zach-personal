@@ -67,7 +67,7 @@ a{color:var(--blue)}pre{white-space:pre-wrap;font:inherit;background:var(--bg);p
 <section class="band"><div class="in"><h2 id="list">What to look into</h2><p class="soft">Tick things off as you handle them.</p><div id="items"></div></div></section>
 
 <section class="band alt"><div class="in"><h2 id="plan">Where the next dollar could go</h2>
-<p>This follows a commonly taught order: get the full match, then HSA, then Roth IRA, then more 401(k). It keeps your cash cushion and can use cash beyond it. Amounts are what goes into each account in the first year.</p>
+<p>This follows a commonly taught order: get the full match, then HSA, then Roth IRA, then more 401(k), then a regular investing account. It keeps your cash cushion and can use cash beyond it. Amounts are what goes into each account in the first year.</p>
 <div id="steps"></div><p id="stepnote" class="soft"></p>
 <h2 style="margin-top:44px">What to set up</h2><p id="setlead"></p><div class="figs" id="setup"></div><p id="setnote" class="small soft"></p></div></section>
 
@@ -119,8 +119,9 @@ const F=[
 ['salary','Yearly salary before tax','','Blank = estimated from your paycheck',1],
 ['pay','Take-home paycheck',2000,'Every two weeks',1],
 ['st','State income tax, %',2.5,'2.5 is Arizona\'s flat rate. Use 0 for states with none.'],
+['job','401(k) at your job?','unknown','HR can tell you',1,[['unknown','Not sure'],['yes','Yes'],['no','No']]],
 ['k','Your 401(k) contribution, % of pay','','Check a pay stub. Blank = 0%',1],
-['mr','Employer match, cents per dollar','','100 = dollar for dollar',1],
+['mr','Employer match, cents per dollar','','100 = dollar for dollar. Enter 0 if there\'s no match',1],
 ['mc','Match applies up to, % of pay','','For example, 4',1],
 ['hsa','HSA-eligible health plan?','unknown','Your plan documents will say',1,[['unknown','Not sure'],['yes','Yes'],['no','No']]],
 ['hsaNow','Going into an HSA now, per year',0,'Yours plus your employer\'s'],
@@ -161,29 +162,34 @@ const fed=x=>{let t=0,p=0;for(const[c,r]of[[12800,.1],[52025,.12],[109125,.22],[
 const net=(g,k=0,h=0)=>{const st=num('st')/100;const x=Math.max(0,g-k-h-16600);return g-k-h-fed(x)-x*st-(g-h)*.0765};
 function calc(){
  const o={};for(const f of ALL)o[f[0]]=f[5]?raw(f[0]):num(f[0]);
+ // A plan is certain once you contribute or know the match
+ o.no401=o.job==='no';if(o.no401)o.k=o.mr=o.mc=0;const kMax=o.no401?0:25500;o.maybe=o.job==='unknown'&&!o.k&&!o.mr;
  const take=o.pay*26,kp=o.k/100;
  if(o.salary)o.g=o.salary;else{let a=0,b=1e6;for(let i=0;i<60;i++){const m=(a+b)/2;net(m,Math.min(25500,m*kp),o.hsa==='yes'?Math.min(4500,o.hsaNow):0)<take?a=m:b=m}o.g=a}
  o.k0=Math.min(25500,o.g*kp);const mt=p=>Math.min(p,o.mc)/100*o.g*o.mr/100;
- o.known=o.mr>0&&o.mc>0;o.match0=mt(o.k);o.matchMiss=o.known?Math.max(0,mt(100)-o.match0):0;
+ o.known=o.no401||raw('mr')!==''&&(!o.mr||o.mc>0);o.hasMatch=o.known&&o.mr>0;o.match0=mt(o.k);o.matchMiss=o.known?Math.max(0,mt(100)-o.match0):0;
  const h0=o.hsa==='yes'?Math.min(4500,o.hsaNow):0;o.h0=h0;o.hRoom=o.hsa==='no'?0:4500-h0;o.hsaSave=net(o.g,o.k0,h0+o.hRoom)-net(o.g,o.k0,h0)+o.hRoom;
  o.idle=Math.max(0,o.check-o.spend)*o.apy/100;o.roll=Math.max(0,o.best-o.later)/100*o.save;
  o.cash=o.check+o.save;o.mo=o.spend?o.cash/o.spend:0;o.extra=Math.max(0,o.cash-o.months*o.spend);
- o.left=Math.max(0,take-o.spend*12);o.pool=o.left*o.use/100;
+ o.short=Math.max(0,o.spend*12-take);o.left=Math.max(0,take-o.spend*12);o.pool=o.left*o.use/100;
+ // Roth IRA room shrinks between $158,000 and $173,000 of income (2027, single)
+ o.rothMax=7500*Math.max(0,Math.min(1,(173000-(o.g-o.k0-h0))/15000));
  // Fill the accounts in order with this much take-home money
  const alloc=pool=>{let b=pool,k=o.k0,h=h0,used=0;
  const cost=(k2,h2)=>net(o.g,k,h)-net(o.g,k2,h2);
  const fill=(max,f)=>{if(max<=0||b<=0)return 0;let a=max;if(f(max)>b){a=0;let z=max;for(let i=0;i<50;i++){const m=(a+z)/2;f(m)<b?a=m:z=m}used+=b;b=0;return a}const c=f(a);used+=c;b-=c;return a};
- const x1=o.known?fill(Math.max(0,Math.min(25500,o.g*o.mc/100)-k),d=>cost(k+d,h)):0;k+=x1;
+ const x1=o.known?fill(Math.max(0,Math.min(kMax,o.g*o.mc/100)-k),d=>cost(k+d,h)):0;k+=x1;
  const x2=o.hsa==='yes'?fill(o.hRoom,d=>cost(k,h+d)):0;h+=x2;
- const x3=fill(7500,d=>d);const x4=fill(25500-k,d=>cost(k+d,h));k+=x4;
- const m1=o.known&&o.g?mt(k/o.g*100):0;return{x1,x3,x4,h,k,m1,used,sum:k+m1+h+x3}};
+ const x3=fill(o.rothMax,d=>d);const x4=fill(kMax-k,d=>cost(k+d,h));k+=x4;
+ const m1=o.known&&o.g?mt(k/o.g*100):0;const x5=pool<1e9?b:0;return{x3,x5,h,k,m1,used,sum:k+m1+h+x3+x5}};
  o.full=alloc(1e9);const gap=Math.max(0,o.full.used-o.pool);
- let bank=o.usex==='yes'?o.extra:0;o.draw=Math.min(gap,bank);o.drawYears=o.draw?bank/gap:0;
+ let bank=o.usex==='yes'&&!o.short?o.extra:0;o.draw=Math.min(gap,bank);o.drawYears=o.draw?bank/gap:0;
  const p=o.first=alloc(o.pool+o.draw);o.base=alloc(o.pool);
  // Yearly savings while the extra cash lasts, then from pay alone
  const sched=[];if(o.draw)while(bank>1&&sched.length<80){const d=Math.min(gap,bank);sched.push(alloc(o.pool+d).sum);bank-=d}
  const planAt=i=>i<sched.length?sched[i]:o.base.sum;
- o.steps=[['401(k) up to the match',o.known?p.x1:null,'Enter your match above'],['Employer match added',o.known?p.m1:null,'Free money, once you know the terms'],['HSA',o.hsa==='yes'?p.h:o.hsa==='no'?0:null,'Only with an eligible plan'],['Roth IRA',p.x3,''],[o.known?'More 401(k)':'401(k)',p.x4+(o.known?0:o.k0),'']];
+ const kMatch=o.hasMatch?Math.min(p.k,o.g*o.mc/100):0;
+ o.steps=[!o.known||o.hasMatch?['401(k) up to the match',o.known?kMatch:null,'Enter your match above']:0,!o.known||o.hasMatch?['Employer match added',o.known?p.m1:null,'Free money, once you know the terms']:0,['HSA',o.hsa==='yes'?p.h:o.hsa==='no'?0:null,'Only with an eligible plan'],['Roth IRA',p.x3,''],o.no401?0:[o.hasMatch?'More 401(k)':'401(k)',p.k-kMatch,''],p.x5>1?['Regular investing account',p.x5,'']:0].filter(Boolean);
  o.now=o.k0+o.match0+h0+o.roth;o.plan=p.sum;
  o.need=Math.max(0,o.rspend-o.ss)*12/.04;
  const run=c=>{const a=[o.inv];const n=Math.max(1,Math.min(80,Math.round(o.retire-o.age)));for(let i=0;i<n;i++)a.push(a[i]*(1+o.ret/100)+c(i)*(1+o.ret/200));return a};
@@ -198,9 +204,10 @@ const day=d=>d.toLocaleDateString('en-US',{month:'long',day:'numeric',year:'nume
 function moves(o){
  const now=new Date(),taxDay=new Date(2027,3,15),jan=new Date(2027,0,1),M=[];
  const by=d=>d<now?'Now':'By '+day(d);
- if(!o.known)M.push(['match','This week','Ask HR about the 401(k) and match',`Each 1% of pay they match is worth about ${usd(o.g*.01)} a year. The questions are ready to copy below.`]);
+ if(o.short>1)M.push(['gap','This month',`Close a ${usd(o.short/12)} monthly gap`,'Your spending is higher than your pay, so the plan adds no new savings until they balance.']);
+ if(!o.known)M.push(['match','This week',o.maybe?'Ask HR about the 401(k) and match':'Ask HR about the 401(k) match',`Each 1% of pay they match is worth about ${usd(o.g*.01)} a year. The questions are ready to copy below.`]);
  else if(o.matchMiss>1)M.push(['match','Next paycheck',`Raise your 401(k) to ${o.mc}% of pay`,`That collects ${usd(o.matchMiss)} a year in employer match you're missing.`]);
- if(o.plan>o.now+100)M.push(['plan',now<jan?'From January 2027':'This month',`Raise your yearly savings to ${usd(o.plan)}`,`You save ${usd(o.now)} now. `+(o.draw>1?`This uses ${usd(o.draw)} a year of your ${usd(o.extra)} in cash beyond a ${o.months}-month cushion.`:'This comes from what your budget leaves over.')+(o.k0<1&&!o.known?' It needs a 401(k) at work.':'')]);
+ if(o.plan>o.now+100)M.push(['plan',now<jan?'From January 2027':'This month',`Raise your yearly savings to ${usd(o.plan)}`,`You save ${usd(o.now)} now. `+(o.draw>1?`This uses ${usd(o.draw)} a year of your ${usd(o.extra)} in cash beyond a ${o.months}-month cushion.`:'This comes from what your budget leaves over.')+(o.maybe?' It needs a 401(k) at work.':'')]);
  if(o.over>1)M.push(['rothx',by(taxDay),`Check ${usd(o.over)} of Roth deposits`,'They look over the yearly limit unless part was a rollover. Extra money left in is taxed 6% a year.']);
  if(o.taxOn&&o.hi.f+o.hi.s>50)M.push(['owe',by(taxDay),`Set aside up to ${usd(o.hi.f+o.hi.s)} for 2026 taxes`,'This is the high estimate from the tax check below. Missing withheld amounts would lower it.']);
  if(o.roll>1){const d=raw('promo')?new Date(raw('promo')+'T00:00'):null;M.push(['promo',d&&!isNaN(d)?by(d):'This month','Compare savings rates',`Moving from ${o.later}% to ${o.best}% would earn about ${usd(o.roll)} more a year.`])}
@@ -213,12 +220,13 @@ function drawSetup(o){
  if(p.k>1)L.push([pct.toFixed(1)+'%','of each paycheck to the 401(k), about '+usd(p.k/26)]);
  if(p.x3>1)L.push([usd(p.x3/12),'a month to the Roth IRA']);
  if(p.h>1)L.push([usd(p.h/12),'a month to the HSA, counting employer money']);
+ if(p.x5>1)L.push([usd(p.x5/12),'a month to a regular investing account']);
  if(o.draw>1)L.push([usd(o.draw/12),'a month from savings to checking']);
- if(p.k>1||p.h>1)L.push([usd(chk),`take-home per paycheck, down from about ${usd(was)}`]);
+ if(was-chk>1)L.push([usd(chk),`take-home per paycheck, down from about ${usd(was)}`]);
  $('setup').innerHTML=L.map(x=>`<div><b>${x[0]}</b><span class="soft">${x[1]}</span></div>`).join('');
- const left=(chk*26-p.x3+o.draw)/12;
+ const left=(chk*26-p.x3-p.x5+o.draw)/12;
  $('setlead').textContent=L.length?`These settings turn the plan into automatic transfers. You'd have about ${usd(left)} a month to live on, against ${usd(o.spend)} of planned spending.`:'Nothing to set up yet with these numbers.';
- $('setnote').textContent=L.length?'Estimates for a full year. Some plans cap the percentage you can put in, and most ask for a whole number, so round to fit. With 26 paychecks, most months have two and two months have three.'+(o.known?'':' The 401(k) part only works if your employer offers one.'):''}
+ $('setnote').textContent=L.length?'Estimates for a full year. Some plans cap the percentage you can put in, and most ask for a whole number, so round to fit. With 26 paychecks, most months have two and two months have three.'+(o.maybe?' The 401(k) part only works if your employer offers one.':''):''}
 function drawSpend(o){
  const b=S.b,el=$('spend');if(!b){el.innerHTML='<p>Read your workbook above to compare your budget with what you really spent in the last three full months.</p>';return}
  const mon=s=>new Date(s+'-15T00:00').toLocaleDateString('en-US',{month:'long'}),tb=b.lines.reduce((a,x)=>a+x[1],0),ta=b.lines.reduce((a,x)=>a+x[2],0),mx=Math.max(1,...b.lines.flatMap(x=>[x[1],x[2]])),quiet=b.lines.filter(x=>x[4]);
@@ -271,7 +279,7 @@ function draw(){
  $('src').textContent=Object.keys(S.v).length?'Based on the numbers saved in this browser. Tick one off in the list below and the next one takes its place.':'These are example numbers. Enter your own below, or read them from your workbook.';
  $('lead').textContent='a year you may be able to pick up. '+usd(sure)+' comes from numbers you have now'+(may?', and '+usd(may)+' depends on your health plan.':'.')+(o.known?'':' Any 401(k) match would be on top: each 1% of pay matched is worth about '+usd(per)+' a year.');
  $('bars').innerHTML=rows.map(r=>`<div class="bar ${r[2]?'q':''}"><div><span>${r[0]}</span><b>${r[3]==='unknown'?'Ask HR':usd(r[1])+(r[2]?' if eligible':'')}</b></div><i style="width:${r[3]==='unknown'?100:Math.max(.5,r[1]/mx*100)}%"></i></div>`).join('')+'<p class="small">Striped bars depend on something you still need to confirm.</p>';
- const L=moves(o),mv=k=>L.find(m=>m[0]===k),extra=[['plan','Biggest change'],['rothx','Tax season'],['owe','Tax season']].filter(x=>mv(x[0])).map(([k,tag])=>{const m=mv(k);return[k,tag,m[2],m[3],m[1]]});
+ const L=moves(o),mv=k=>L.find(m=>m[0]===k),extra=[['gap','First'],['plan','Biggest change'],['rothx','Tax season'],['owe','Tax season']].filter(x=>mv(x[0])).map(([k,tag])=>{const m=mv(k);return[k,tag,m[2],m[3],m[1]]});
  const need=o.months*o.spend,I=extra.concat([
  ['match','Ask HR','Find out your 401(k) match',o.known?(o.matchMiss>1?`You're contributing ${o.k}% but the match runs to ${o.mc}%. Closing that gap adds this much each year.`:'You\'re getting the full match.'):'This is usually the first thing to check, because a match is part of your pay.',o.known?usd(o.matchMiss)+' a year':'Unknown'],
  ['hsa','Ask HR','See if you can use an HSA','Money goes in before tax, grows untaxed and comes out untaxed for medical costs. You need an HSA-eligible plan. A higher deductible can cost more if you expect a lot of care, so compare total yearly cost.',o.hsa==='no'?'Not eligible':'Up to '+usd(o.hsaSave)+' a year'],
@@ -281,11 +289,11 @@ function draw(){
  ['roth','Each year','Use your IRA room','The limit is $7,500 for 2026 and again for 2027 if you\'re under 50. You have until the April tax deadline to fund the year before.',usd(Math.max(0,7500-o.roth))+' of room'],
  ['tax','Tax season','Gather the easy-to-miss tax forms','Unemployment, bank interest and gambling winnings are all federally taxable. Collect any 1099-G, 1099-INT and W-2G forms before you file.','Avoid a bill'],
  ['dis','Ask HR','Check your disability coverage','Your paycheck is what funds this whole plan. Find out how much of it is covered if you can\'t work.','Protection'],
- ['old','10 minutes','Search for forgotten money','Search missingmoney.com for every state you\'ve lived in. Also confirm nothing is left in a former employer\'s 401(k), HSA or stock plan.','Unknown']].filter(i=>!(i[0]==='roth'&&o.roth>=7500||i[0]==='cash'&&mv('plan')&&o.draw>1||i[0]==='hsa'&&o.hsa==='no'||i[0]==='idle'&&o.idle<1||i[0]==='promo'&&o.roll<1)),S.n);
+ ['old','10 minutes','Search for forgotten money','Search missingmoney.com for every state you\'ve lived in. Also confirm nothing is left in a former employer\'s 401(k), HSA or stock plan.','Unknown']].filter(i=>!(i[0]==='roth'&&(o.roth>=7500||o.rothMax<1)||i[0]==='match'&&o.known&&!o.hasMatch||i[0]==='cash'&&mv('plan')&&o.draw>1||i[0]==='hsa'&&o.hsa==='no'||i[0]==='idle'&&o.idle<1||i[0]==='promo'&&o.roll<1)),S.n);
  $('items').innerHTML=I.map(i=>`<div class="item ${S.t[i[0]]?'done':''}"><input type="checkbox" id="t-${esc(i[0])}" data-t="${esc(i[0])}" ${S.t[i[0]]?'checked':''} aria-label="Done: ${esc(i[2])}"><div><span class="tag">${esc(i[1])}</span><h3>${esc(i[2])}</h3><p>${esc(i[3])}</p></div><div class="amt">${esc(i[4])}</div></div>`).join('');
  const sm=Math.max(1,...o.steps.map(s=>s[1]||0));
  $('steps').innerHTML=o.steps.map(s=>`<div class="step"><div><strong>${s[0]}</strong>${s[1]===null&&s[2]?`<div class="small soft">${s[2]}</div>`:''}</div><span><i style="width:${(s[1]||0)/sm*100}%"></i></span><b>${s[1]===null?'Unknown':usd(s[1])}</b></div>`).join('');
- $('stepnote').textContent=`Based on ${usd(o.left)} a year left after your budget, using ${o.use}% of it (${usd(o.pool)})`+(o.draw>1?`, plus ${usd(o.draw)} a year from extra cash. The extra cash lasts about ${o.drawYears.toFixed(1)} years at that pace, then savings drop to ${usd(o.base.sum)} a year.`:'.')+(o.k0<1&&!o.known?' The 401(k) amount only works if your employer offers one.':'')+` Pre-tax money costs less than a dollar of take-home per dollar saved, so the total can be higher.`+(o.salary?'':` Your salary is estimated at about ${usd(Math.round(o.g/1e3)*1e3)}; if health insurance or a 401(k) already comes out of your check, the real figure is higher.`);
+ $('stepnote').textContent=`Based on ${usd(o.left)} a year left after your budget, using ${o.use}% of it (${usd(o.pool)})`+(o.draw>1?`, plus ${usd(o.draw)} a year from extra cash. The extra cash lasts about ${o.drawYears.toFixed(1)} years at that pace, then savings drop to ${usd(o.base.sum)} a year.`:'.')+(o.maybe?' The 401(k) amount only works if your employer offers one.':'')+(o.rothMax<7500?' Your Roth IRA amount is limited by your income. This is an estimate based on salary alone.':'')+` ${o.first.k>1||o.first.h>1?'Pre-tax money costs less than a dollar of take-home per dollar saved, so the total can be higher.':''}`+(o.salary?'':` Your salary is estimated at about ${usd(Math.round(o.g/1e3)*1e3)}; if health insurance or a 401(k) already comes out of your check, the real figure is higher.`);
  const n=o.A.length-1;$('rlead').innerHTML=`A rough target for ${usd(o.rspend)} a month is <strong>${usd(o.need)}</strong>, using the 4% guideline${o.ss?' after Social Security':' and counting no Social Security yet'}.`;
  $('figs').innerHTML=[[usd(o.A[n]),`at ${Math.round(o.age+n)}, saving ${usd(o.now)} a year as you do now`,'--blue'],[usd(o.B[n]),`at ${Math.round(o.age+n)}, saving ${usd(o.plan)} in the first year with the order above`+(o.draw>1?`, and ${usd(o.base.sum)} once the extra cash runs out`:'')+``,'--hot'],['Age '+o.hitA,'reaching the target at your current pace','--blue'],['Age '+o.hitB,'reaching the target with the order above','--hot']].map(x=>`<div><b style="color:var(${x[2]})">${x[0]}</b><span class="soft">${x[1]}</span></div>`).join('');
  drawStand(o);drawWhat(o);drawMoves();drawSetup(o);drawSpend(o);drawTax(o);chart()}

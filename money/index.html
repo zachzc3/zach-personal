@@ -21,7 +21,8 @@ p{margin:0 0 1em;max-width:70ch}.soft{color:var(--soft)}.small{font-size:14px}
 .bar i{display:block;height:20px;background:#ff5f96;margin-top:4px;min-width:3px}.bar.q i{background:repeating-linear-gradient(45deg,#7ea2ff 0 7px,#3e61b8 7px 14px)}
 .alt{background:var(--panel)}
 .moves{list-style:none;counter-reset:m;padding:0;margin:26px 0 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:26px 32px}.moves li{counter-increment:m;border-top:3px solid #ff5f96;padding-top:14px}.moves h2{font-size:22px;line-height:1.25}.moves h2::before{content:counter(m) ". "}.moves b{color:#ff8fb5}.moves p{font-size:16px}
-.found{background:var(--bg);border:2px solid var(--hot);border-radius:6px;padding:18px;margin-top:18px}.note{border-left:4px solid var(--hot);padding-left:14px}
+.spend{display:grid;grid-template-columns:minmax(0,220px) minmax(0,1fr) 190px;gap:4px 16px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}.spend .t{position:relative;height:18px;background:var(--panel)}.spend i{display:block;height:100%;background:var(--blue)}.spend.up i{background:var(--hot)}.spend .t span{position:absolute;top:-4px;bottom:-4px;width:3px;background:var(--ink)}.spend .n{text-align:right}
+.alt .spend .t{background:var(--bg)}.found{background:var(--bg);border:2px solid var(--hot);border-radius:6px;padding:18px;margin-top:18px}.note{border-left:4px solid var(--hot);padding-left:14px}
 form{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:18px 22px}
 label{display:block;font-weight:600;font-size:15px}label small{display:block;font-weight:400;color:var(--soft);font-size:13px;line-height:1.35;margin-top:4px}
 input,select,button{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--soft);border-radius:6px;min-height:44px;padding:8px 10px;width:100%;margin-top:4px}
@@ -37,7 +38,7 @@ button{width:auto;margin:4px 6px 4px 0;cursor:pointer;font-weight:600;padding-in
 svg{display:block;width:100%;height:330px}svg text{fill:var(--soft);font-size:13px}
 .scroll{overflow-x:auto}table{border-collapse:collapse;width:100%}td,th{text-align:left;padding:9px 12px 9px 0;border-bottom:1px solid var(--line);vertical-align:top}
 a{color:var(--blue)}pre{white-space:pre-wrap;font:inherit;background:var(--bg);padding:18px;border-radius:6px;margin:0 0 14px}
-@media(max-width:760px){.hero{grid-template-columns:minmax(0,1fr)}.step{grid-template-columns:minmax(0,1fr) auto}.step span{grid-column:1/-1;order:3}.item{grid-template-columns:30px minmax(0,1fr)}.item .amt{grid-column:2;text-align:left;max-width:none}}
+@media(max-width:760px){.spend{grid-template-columns:minmax(0,1fr) auto}.spend .t{grid-column:1/-1;order:3}.hero{grid-template-columns:minmax(0,1fr)}.step{grid-template-columns:minmax(0,1fr) auto}.step span{grid-column:1/-1;order:3}.item{grid-template-columns:30px minmax(0,1fr)}.item .amt{grid-column:2;text-align:left;max-width:none}}
 </style>
 </head>
 <body>
@@ -53,22 +54,25 @@ a{color:var(--blue)}pre{white-space:pre-wrap;font:inherit;background:var(--bg);p
 
 <section class="band"><div class="in hero"><div><h2>Money on the table</h2><div class="big" id="total"></div><p id="lead"></p></div><div id="bars"></div></div></section>
 
-<section class="band alt"><div class="in"><h2>What to look into</h2><p class="soft">Tick things off as you handle them.</p><div id="items"></div></div></section>
+<section class="band alt"><div class="in"><h2>Budget and real spending</h2><div id="spend"></div></div></section>
 
-<section class="band"><div class="in"><h2>Where the next dollar could go</h2>
+<section class="band"><div class="in"><h2>What to look into</h2><p class="soft">Tick things off as you handle them.</p><div id="items"></div></div></section>
+
+<section class="band alt"><div class="in"><h2>Where the next dollar could go</h2>
 <p>This follows a commonly taught order: get the full match, then HSA, then Roth IRA, then more 401(k). It keeps your cash cushion and can use cash beyond it. Amounts are what goes into each account in the first year.</p>
-<div id="steps"></div><p id="stepnote" class="soft"></p></div></section>
+<div id="steps"></div><p id="stepnote" class="soft"></p>
+<h2 style="margin-top:44px">What to set up</h2><p id="setlead"></p><div class="figs" id="setup"></div><p id="setnote" class="small soft"></p></div></section>
 
-<section class="band alt"><div class="in"><h2>Retirement outlook</h2><p id="rlead"></p><div class="figs" id="figs"></div>
+<section class="band"><div class="in"><h2>Retirement outlook</h2><p id="rlead"></p><div class="figs" id="figs"></div>
 <svg id="chart" role="img" aria-label="Projected retirement savings by age"></svg>
 <p class="small soft">In today's dollars, using a steady return after inflation. Real markets go up and down, and a bad stretch near retirement matters a lot. Taxes on withdrawals aren't included. The 4% guideline was built for about 30 years of retirement, and Social Security can't start before 62, so stopping work much earlier would take more than this target. Both lines count all your investments, including the regular brokerage accounts. Cash counts only once the plan moves it into an account, so part of the gap between the lines is money you already have.</p></div></section>
 
-<section class="band"><div class="in"><h2>2026 tax check</h2>
+<section class="band alt"><div class="in"><h2>2026 tax check</h2>
 <p>A rough look at the return due April 15, 2027. Copy withheld amounts from your final pay stub, W-2 and 1099 forms. Blank counts as $0.</p>
 <form id="tx" onsubmit="return false"></form><div class="figs" id="taxfigs"></div><p id="taxnote"></p><p id="rothnote" class="note"></p>
 <p class="small soft">Estimate for a single filer taking the standard deduction, with no credits. Interest and dividends are taxed as ordinary income here. State tax uses your flat rate on the same income, as if one state taxed everything.</p></div></section>
 
-<section class="band alt"><div class="in"><h2>Questions for HR</h2><p>The largest unknowns depend on these answers. Copy this into an email.</p>
+<section class="band"><div class="in"><h2>Questions for HR</h2><p>The largest unknowns depend on these answers. Copy this into an email.</p>
 <pre id="hr">Hi, I'd like to make sure I'm using my benefits fully. Could you help with these?
 
 1. Do we have a 401(k)? When am I eligible, and am I enrolled now?
@@ -82,7 +86,7 @@ a{color:var(--blue)}pre{white-space:pre-wrap;font:inherit;background:var(--bg);p
 
 Thanks!</pre><button id="copy" type="button">Copy questions</button></div></section>
 
-<section class="band"><div class="in"><h2>Limits and sources</h2><div class="scroll"><table>
+<section class="band alt"><div class="in"><h2>Limits and sources</h2><div class="scroll"><table>
 <tr><th>Single filer, under 50</th><th>2026</th><th>2027</th></tr>
 <tr><td>401(k), your own contributions</td><td>$24,500</td><td>$25,500</td></tr>
 <tr><td>IRA, Roth and traditional combined</td><td>$7,500</td><td>$7,500</td></tr>
@@ -192,6 +196,31 @@ function moves(o){
  return M}
 function drawMoves(){const L=moves(O).filter(m=>!S.t[m[0]]).slice(0,3);
  $('moves').innerHTML=L.map(m=>`<li><b>${esc(m[1])}</b><h2>${esc(m[2])}</h2><p>${esc(m[3])}</p></li>`).join('')||'<li><h2>All caught up</h2><p>Every move here is ticked off or already covered.</p></li>'}
+function drawSetup(o){
+ const p=o.first,pct=o.g?p.k/o.g*100:0,was=o.pay,chk=was-(net(o.g,o.k0,o.h0)-net(o.g,p.k,p.h))/26,L=[];
+ if(p.k>1)L.push([pct.toFixed(1)+'%','of each paycheck to the 401(k), about '+usd(p.k/26)]);
+ if(p.x3>1)L.push([usd(p.x3/12),'a month to the Roth IRA']);
+ if(p.h>1)L.push([usd(p.h/12),'a month to the HSA, counting employer money']);
+ if(o.draw>1)L.push([usd(o.draw/12),'a month from savings to checking']);
+ if(p.k>1||p.h>1)L.push([usd(chk),`take-home per paycheck, down from about ${usd(was)}`]);
+ $('setup').innerHTML=L.map(x=>`<div><b>${x[0]}</b><span class="soft">${x[1]}</span></div>`).join('');
+ const left=(chk*26-p.x3+o.draw)/12;
+ $('setlead').textContent=L.length?`These settings turn the plan into automatic transfers. You'd have about ${usd(left)} a month to live on, against ${usd(o.spend)} of planned spending.`:'Nothing to set up yet with these numbers.';
+ $('setnote').textContent=L.length?'Estimates for a full year. Some plans cap the percentage you can put in, and most ask for a whole number, so round to fit. With 26 paychecks, most months have two and two months have three.'+(o.known?'':' The 401(k) part only works if your employer offers one.'):''}
+function drawSpend(o){
+ const b=S.b,el=$('spend');if(!b){el.innerHTML='<p>Read your workbook above to compare your budget with what you really spent in the last three full months.</p>';return}
+ const mon=s=>new Date(s+'-15T00:00').toLocaleDateString('en-US',{month:'long'}),tb=b.lines.reduce((a,x)=>a+x[1],0),ta=b.lines.reduce((a,x)=>a+x[2],0),mx=Math.max(1,...b.lines.flatMap(x=>[x[1],x[2]])),quiet=b.lines.filter(x=>x[4]);
+ const amt=v=>v<0?usd(-v)+' back':usd(v);
+ el.innerHTML=`<p>From ${mon(b.from)} to ${mon(b.to)} you averaged <strong>${usd(ta)}</strong> a month against a budget of <strong>${usd(tb)}</strong>. Work trips and their reimbursements are left out.</p>`
+ +(quiet.length?`<p class="note">Nothing logged lately for ${quiet.map(x=>`${esc(x[0])} (last entry ${esc(x[3]||'none')})`).join(', ')}. If you did spend there, the real average is higher.</p>`:'')
+ +b.lines.map(x=>`<div class="spend ${x[2]>x[1]*1.05?'up':''}"><strong>${esc(x[0])}</strong><div class="t"><i style="width:${Math.max(0,x[2])/mx*100}%"></i><span style="left:min(${x[1]/mx*100}%,calc(100% - 3px))"></span></div><div class="n"><strong>${amt(x[2])}</strong> <span class="small soft">of ${usd(x[1])}</span></div></div>`).join('')
+ +'<p class="small soft" style="margin-top:14px">The dark line marks the budget. Pink means more than 5% over budget. "Back" means repayments or refunds were more than spending.</p>'
+ +(b.other.length?`<h3 style="margin-top:28px">Not in your budget</h3><p>${b.other.map(x=>`${esc(x[0])}: ${x[1]<0?usd(-x[1])+' a month out':usd(x[1])+' a month in'}`).join('. ')}.</p>`:'')
+ +(ta>0&&!quiet.length&&Math.abs(ta-o.spend)>1?`<p><button type="button" id="useavg">Plan with ${usd(ta)} a month instead</button></p>`:'');
+ if($('useavg'))$('useavg').onclick=()=>{S.v.spend=String(Math.round(ta));store();form();draw()}}
+// Keep only the expected shape, since this can come from a loaded file
+const cleanB=b=>{try{const n=x=>{if(!isFinite(x))throw 0;return +x};if(!/^\d{4}-\d\d$/.test(b.from)||!/^\d{4}-\d\d$/.test(b.to))return null;return{from:b.from,to:b.to,lines:b.lines.map(x=>[String(x[0]),n(x[1]),n(x[2]),String(x[3]||''),x[4]?1:0]),other:b.other.map(x=>[String(x[0]),n(x[1])])}}catch(e){return null}};
+S.b=cleanB(S.b);
 function drawTax(o){
  const w=(a,b)=>{const f=x=>x<0?usd(-x)+' back':usd(x)+' owed';return Math.abs(a-b)<1?f(a):f(a)+' to '+f(b)};
  $('taxfigs').innerHTML=o.taxOn?[['Federal',w(o.lo.f,o.hi.f)],['State',w(o.lo.s,o.hi.s)]].map(x=>`<div><b style="font-size:24px">${x[1]}</b><span class="soft">${x[0]}, estimated</span></div>`).join(''):'';
@@ -222,14 +251,14 @@ function draw(){
  ['roth','Each year','Use your IRA room','The limit is $7,500 for 2026 and again for 2027 if you\'re under 50. You have until the April tax deadline to fund the year before.',usd(Math.max(0,7500-o.roth))+' of room'],
  ['tax','Tax season','Gather the easy-to-miss tax forms','Unemployment, bank interest and gambling winnings are all federally taxable. Collect any 1099-G, 1099-INT and W-2G forms before you file.','Avoid a bill'],
  ['dis','Ask HR','Check your disability coverage','Your paycheck is what funds this whole plan. Find out how much of it is covered if you can\'t work.','Protection'],
- ['old','10 minutes','Search for forgotten money','Search missingmoney.com for every state you\'ve lived in. Also confirm nothing is left in a former employer\'s 401(k), HSA or stock plan.','Unknown']],S.n);
+ ['old','10 minutes','Search for forgotten money','Search missingmoney.com for every state you\'ve lived in. Also confirm nothing is left in a former employer\'s 401(k), HSA or stock plan.','Unknown']].filter(i=>!(i[0]==='roth'&&o.roth>=7500||i[0]==='cash'&&mv('plan')&&o.draw>1||i[0]==='hsa'&&o.hsa==='no'||i[0]==='idle'&&o.idle<1||i[0]==='promo'&&o.roll<1)),S.n);
  $('items').innerHTML=I.map(i=>`<div class="item ${S.t[i[0]]?'done':''}"><input type="checkbox" id="t-${esc(i[0])}" data-t="${esc(i[0])}" ${S.t[i[0]]?'checked':''} aria-label="Done: ${esc(i[2])}"><div><span class="tag">${esc(i[1])}</span><h3>${esc(i[2])}</h3><p>${esc(i[3])}</p></div><div class="amt">${esc(i[4])}</div></div>`).join('');
  const sm=Math.max(1,...o.steps.map(s=>s[1]||0));
  $('steps').innerHTML=o.steps.map(s=>`<div class="step"><div><strong>${s[0]}</strong>${s[1]===null&&s[2]?`<div class="small soft">${s[2]}</div>`:''}</div><span><i style="width:${(s[1]||0)/sm*100}%"></i></span><b>${s[1]===null?'Unknown':usd(s[1])}</b></div>`).join('');
  $('stepnote').textContent=`Based on ${usd(o.left)} a year left after your budget, using ${o.use}% of it (${usd(o.pool)})`+(o.draw>1?`, plus ${usd(o.draw)} a year from extra cash. The extra cash lasts about ${o.drawYears.toFixed(1)} years at that pace, then savings drop to ${usd(o.base.sum)} a year.`:'.')+(o.k0<1&&!o.known?' The 401(k) amount only works if your employer offers one.':'')+` Pre-tax money costs less than a dollar of take-home per dollar saved, so the total can be higher.`+(o.salary?'':` Your salary is estimated at about ${usd(Math.round(o.g/1e3)*1e3)}; if health insurance or a 401(k) already comes out of your check, the real figure is higher.`);
  const n=o.A.length-1;$('rlead').innerHTML=`A rough target for ${usd(o.rspend)} a month is <strong>${usd(o.need)}</strong>, using the 4% guideline${o.ss?' after Social Security':' and counting no Social Security yet'}.`;
  $('figs').innerHTML=[[usd(o.A[n]),`at ${Math.round(o.age+n)}, saving ${usd(o.now)} a year as you do now`,'--blue'],[usd(o.B[n]),`at ${Math.round(o.age+n)}, saving ${usd(o.plan)} in the first year with the order above`+(o.draw>1?`, and ${usd(o.base.sum)} once the extra cash runs out`:'')+``,'--hot'],['Age '+o.hitA,'reaching the target at your current pace','--blue'],['Age '+o.hitB,'reaching the target with the order above','--hot']].map(x=>`<div><b style="color:var(${x[2]})">${x[0]}</b><span class="soft">${x[1]}</span></div>`).join('');
- drawMoves();drawTax(o);chart()}
+ drawMoves();drawSetup(o);drawSpend(o);drawTax(o);chart()}
 function form(){for(const[id,A]of[['f',F],['tx',T]])$(id).innerHTML=A.map(f=>`<label class="${f[4]?'need':''}" for="i-${f[0]}">${f[1]}${Array.isArray(f[5])?`<select id="i-${f[0]}">${f[5].map(x=>`<option value="${x[0]}">${x[1]}</option>`).join('')}</select>`:`<input id="i-${f[0]}" ${f[5]==='date'?'type="date"':'type="number" min="0" step="any" inputmode="decimal"'}>`}<small>${f[3]}</small></label>`).join('');for(const f of ALL)$('i-'+f[0]).value=raw(f[0])}
 for(const id of ['f','tx'])$(id).addEventListener('input',e=>{S.v[e.target.id.slice(2)]=e.target.value;store();draw()});
 $('items').addEventListener('change',e=>{S.t[e.target.dataset.t]=e.target.checked;store();e.target.closest('.item').classList.toggle('done',e.target.checked);drawMoves()});
@@ -237,8 +266,8 @@ $('reset').onclick=()=>{S={v:{},t:{},n:[]};store();form();draw();$('msg').textCo
 $('load').onclick=()=>$('file').click();
 $('file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const j=JSON.parse(await f.text());if(!j||typeof j.v!=='object'||!j.v)throw 0;const v={};for(const x of ALL)if(x[0] in j.v)v[x[0]]=Array.isArray(x[5])?(x[5].some(z=>z[0]===j.v[x[0]])?j.v[x[0]]:x[2]):String(j.v[x[0]]);
 const up=Array.isArray(j.u)&&Object.keys(S.v).length?j.u:null; // a workbook refresh keeps what was typed here
-S={v:up?Object.assign({},v,S.v,Object.fromEntries(up.filter(k=>k in v).map(k=>[k,v[k]]))):v,t:Object.assign({},j.t&&typeof j.t==='object'?j.t:{},up?S.t:{}),n:Array.isArray(j.n)?j.n.filter(a=>Array.isArray(a)&&a.length===5&&/^[a-z0-9]+$/.test(a[0])).map(a=>a.map(String)):[]};store();form();draw();$('msg').textContent=(up?'Updated from your file. Anything you typed for other fields was kept.':'Loaded.')+' These numbers stay in this browser.'}catch(x){$('msg').textContent='That file didn\'t work. Choose the .json file saved from this page.'}};
-$('savef').onclick=()=>{const v={};for(const x of ALL)v[x[0]]=raw(x[0]);const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({v,t:S.t,n:S.n},null,1)],{type:'application/json'}));a.download='my-money-numbers.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)};
+S={v:up?Object.assign({},v,S.v,Object.fromEntries(up.filter(k=>k in v).map(k=>[k,v[k]]))):v,t:Object.assign({},j.t&&typeof j.t==='object'?j.t:{},up?S.t:{}),n:Array.isArray(j.n)?j.n.filter(a=>Array.isArray(a)&&a.length===5&&/^[a-z0-9]+$/.test(a[0])).map(a=>a.map(String)):[],b:cleanB(j.b)||S.b};store();form();draw();$('msg').textContent=(up?'Updated from your file. Anything you typed for other fields was kept.':'Loaded.')+' These numbers stay in this browser.'}catch(x){$('msg').textContent='That file didn\'t work. Choose the .json file saved from this page.'}};
+$('savef').onclick=()=>{const v={};for(const x of ALL)v[x[0]]=raw(x[0]);const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({v,t:S.t,n:S.n,b:S.b||undefined},null,1)],{type:'application/json'}));a.download='my-money-numbers.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)};
 $('copy').onclick=async()=>{const t=$('hr').textContent;try{await navigator.clipboard.writeText(t)}catch(e){const r=document.createRange();r.selectNodeContents($('hr'));const s=getSelection();s.removeAllRanges();s.addRange(r);document.execCommand('copy')}$('copy').textContent='Copied'};
 // Workbook reader: an .xlsx is a zip of XML files. Nothing leaves the browser.
 async function readBook(buf){
@@ -255,7 +284,7 @@ const iso=n=>new Date(Math.round((n-25569)*864e5)).toISOString().slice(0,10);
 async function fromBook(buf){
  const get=await readBook(buf),D=await get('Daily Costs');if(!D||!D.length||!('Cost in US' in D[0]))throw Error('I couldn\'t find a "Daily Costs" sheet with a "Cost in US" column.');
  const P=await get('Portfolio Transactions')||[],B=await get('Budgets')||[],out=[],r2=n=>Math.round(n*100)/100,add=(k,v,how)=>{if(isFinite(v)&&v!==null)out.push([k,String(r2(v)),how])};
- const R=D.filter(r=>typeof r.Date==='number').map(r=>({d:iso(r.Date),i:String(r.Item||''),c:r.Category,a:String(r.Payment||''),n:+r['Cost in US']||0,s:+r['Running Total']||0}));
+ const R=D.filter(r=>typeof r.Date==='number').map(r=>({d:iso(r.Date),i:String(r.Item||''),c:r.Category,a:String(r.Payment||''),n:+r['Cost in US']||0,l:String(r.Location||''),t:String(r.Trip||''),s:+r['Running Total']||0}));
  const last=R.reduce((m,r)=>r.d>m?r.d:m,''),ago=new Date(Date.parse(last)-90*864e5).toISOString().slice(0,10),sum=(a,f)=>a.reduce((t,x)=>t+f(x),0);
  const total=(R.find(r=>/starting balance/i.test(r.i))||{s:0}).s+sum(R,r=>r.n);
  const pay=R.filter(r=>r.c==='PAYDAY'&&/pay ?check/i.test(r.i)).sort((a,b)=>a.d<b.d?-1:1).pop();if(pay)add('pay',pay.n,'Latest paycheck, '+pay.d);
@@ -271,6 +300,13 @@ async function fromBook(buf){
  const Y=R.filter(r=>r.d.startsWith('2026')),G=Y.filter(r=>r.c==='Gambling');
  if(Y.length){add('tu',sum(Y.filter(r=>/unemployment/i.test(r.i)),r=>r.n),'What reached your bank. Use the 1099-G if tax was withheld');add('ti',sum(Y.filter(r=>/interest/i.test(r.i)&&r.n>0),r=>r.n),'Interest rows in 2026');
   add('tg',sum(G.filter(r=>r.n>0&&!/repay/i.test(r.i)),r=>r.n),'Money in from apps, leaving out repayments');add('tl',-sum(G.filter(r=>r.n<0||/repay/i.test(r.i)),r=>r.n),'Money sent to apps, minus repayments')}
+ // Budget against the last three full months logged
+ if(bud){const m=k=>{const d=new Date(Date.UTC(+last.slice(0,4),+last.slice(5,7)-1-k,1));return d.toISOString().slice(0,7)},from=m(3),to=m(1),old=new Date(Date.parse(last)-45*864e5).toISOString().slice(0,10);
+  const X=R.filter(r=>r.d.slice(0,7)>=from&&r.d.slice(0,7)<=to&&!/work trip/i.test(r.t)&&!/reimburse/i.test(r.i)),L={},cat={};
+  for(const b of B)if(b.Category&&b['Budget Line']){cat[b.Category]=b['Budget Line'];(L[b['Budget Line']]=L[b['Budget Line']]||[0,0,''])[0]+=+b['Monthly Budget']||0}
+  const O2={};for(const r of X)if(cat[r.c])L[cat[r.c]][1]-=r.n/3;else if(r.c&&!['Banking','PAYDAY','Interest'].includes(r.c))O2[r.c]=(O2[r.c]||0)+r.n/3;
+  for(const r of R)if(cat[r.c]&&r.n<0&&r.d>L[cat[r.c]][2])L[cat[r.c]][2]=r.d;
+  out.b={from,to,lines:Object.entries(L).map(([k,x])=>[k,x[0],r2(x[1]),x[2],x[0]>=100&&x[2]<old?1:0]).sort((a,b)=>b[1]-a[1]),other:Object.entries(O2).map(([k,x])=>[k,r2(x)]).filter(x=>Math.abs(x[1])>=1).sort((a,b)=>a[1]-b[1])}}
  return out}
 let W=null;
 $('wb').onclick=()=>$('wbf').click();
@@ -278,7 +314,7 @@ $('wbf').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)re
  try{W=await fromBook(await f.arrayBuffer());const nm=k=>ALL.find(x=>x[0]===k)[1],m=v=>v===''?'Blank':usd(+v);
  box.innerHTML=`<h3>Found in your workbook</h3><p>Untick anything you don't want to change.</p><div class="scroll"><table><tr><th>Use</th><th>Number</th><th>Workbook</th></tr>${W.map((x,i)=>`<tr><td><input type="checkbox" data-w="${i}" checked aria-label="Use ${esc(nm(x[0]))}"></td><td><strong>${esc(nm(x[0]))}</strong><div class="small soft">${esc(x[2])}</div></td><td><strong>${m(x[1])}</strong><div class="small soft">${raw(x[0])===''?'was blank':'was '+m(raw(x[0]))}</div></td></tr>`).join('')}</table></div><p style="margin-top:14px"><button type="button" id="wuse">Use ticked numbers</button> <button type="button" id="wno">Cancel</button></p>`;
  $('wno').onclick=()=>{box.hidden=true;W=null};
- $('wuse').onclick=()=>{let n=0;for(const c of box.querySelectorAll('[data-w]'))if(c.checked){const x=W[c.dataset.w];S.v[x[0]]=x[1];n++}store();form();draw();box.hidden=true;W=null;$('msg').textContent=`Updated ${n} numbers from your workbook. Age, salary, savings rates and tax withheld aren't in it, so enter those yourself.`}
+ $('wuse').onclick=()=>{let n=0;for(const c of box.querySelectorAll('[data-w]'))if(c.checked){const x=W[c.dataset.w];S.v[x[0]]=x[1];n++}if(W.b)S.b=W.b;store();form();draw();box.hidden=true;W=null;$('msg').textContent=`Updated ${n} numbers from your workbook. Age, salary, savings rates and tax withheld aren't in it, so enter those yourself.`}
  }catch(x){W=null;box.textContent=(x instanceof Error&&/^(That|I c)/.test(x.message)?x.message:'That workbook couldn\'t be read.')+' Nothing was changed.'}};
 form();draw();const ro=new ResizeObserver(chart);ro.observe($('chart'));
 }

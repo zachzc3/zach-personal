@@ -66,3 +66,6 @@ tbody th { color: var(--ink); font-size: 16px; font-weight: 600; } .none { color
   .actions .btn { flex: 1 1 140px; }
   th, td { padding-right: 6px; font-size: 15px; } thead th { font-size: 13px; }
 }
+
+/* iPhones zoom the page when a field under 16px gets focus */
+@media(pointer:coarse){input:not([type=checkbox],[type=radio],[type=range],[type=color],[type=file],[type=button],[type=submit]),select,textarea{font-size:16px!important}}

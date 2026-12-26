@@ -228,6 +228,7 @@ body.nomic .mic{display:none}
 .vinf{background:none;border:0;padding:0;font:800 30px/1 "Barlow Condensed";color:var(--v)}
 .badge{font-size:12px;font-weight:700;background:color-mix(in srgb,var(--v) 18%,transparent);color:var(--v);border-radius:999px;padding:3px 9px;white-space:nowrap}
 .badge.reg{background:color-mix(in srgb,var(--ok) 15%,transparent);color:var(--ok)}
+@media(max-width:359px){.vt{table-layout:fixed}.vf{overflow-wrap:anywhere}}
 .vt{width:100%;border-collapse:separate;border-spacing:0 4px}
 .vt thead th{font-size:12px;color:var(--mute);text-align:left;font-weight:700;padding:0 6px}
 .vt th{text-align:left;width:46%}.vt td{padding:0}
@@ -285,7 +286,7 @@ footer{color:var(--mute);font-size:13px;padding:20px 0 40px;border-top:1px solid
   <div class="wrap">
     <h1>Spanish by topic</h1>
     <p>Type what you're watching or doing. See the Spanish for it with pictures, hear it, and save the words you want to keep.</p>
-    <form id="qform" role="search"><input id="q" type="search" placeholder="Look up a word or topic: fumble, kickoff, kitchen, airport…" aria-label="Look up a word or topic, in English or Spanish" autocomplete="off"><button type="submit">Look up</button></form>
+    <form id="qform" role="search"><input id="q" type="search" placeholder="Try fumble or kitchen" aria-label="Look up a word or topic, in English or Spanish" autocomplete="off"><button type="submit">Look up</button></form>
   </div>
 </header>
 <nav aria-label="Sections"><div class="wrap" role="tablist">

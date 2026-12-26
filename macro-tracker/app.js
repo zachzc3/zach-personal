@@ -1769,6 +1769,73 @@
     renderBarChartSvg("chart-calories", days, "cal", state.targets.cal, "var(--accent)", "kcal");
     renderBarChartSvg("chart-protein", days, "pro", state.targets.pro, "var(--pro)", "g");
     renderWeightChartSvg("chart-weight", days, isImp, unit);
+    renderWeekText();
+  }
+
+  // ==================== COPY MY WEEK ====================
+  const FULL_LOG_KCAL = 800; // the same cutoff Coach uses for a fully logged day
+
+  // Plain text for the 7 days up to yesterday. Empty if there is nothing to report.
+  function weekText() {
+    let coach = null;
+    try { coach = JSON.parse(localStorage.getItem("coach_v1")); } catch { /* no steps then */ }
+    const isImp = state.profile.unitSystem === "imperial";
+    const unit = isImp ? "lb" : "kg";
+    const today = toDateKey(new Date());
+    const days = Array.from({ length: 7 }, (_, i) => {
+      const key = shiftDateKey(today, i - 7);
+      const entries = getDayEntries(key), sum = sumEntries(entries), kg = state.weights[key];
+      return {
+        key, logged: entries.length > 0, full: sum.cal >= FULL_LOG_KCAL, cal: sum.cal, pro: sum.pro,
+        weight: kg ? (isImp ? kg * KG_TO_LB : kg) : null,
+        steps: coach?.activity?.[key]?.steps ?? null
+      };
+    });
+    const full = days.filter(d => d.full), weighed = days.filter(d => d.weight != null), walked = days.filter(d => d.steps != null);
+    if (!days.some(d => d.logged) && !weighed.length && !walked.length) return "";
+
+    const avg = (list, field) => list.reduce((s, d) => s + d[field], 0) / list.length;
+    const date = (key, extra) => parseDateKey(key).toLocaleDateString(undefined, { month: "short", day: "numeric", ...extra });
+    const count = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+    const lines = [`My week: ${date(days[0].key)} to ${date(days[6].key, { year: "numeric" })}`, ""];
+    if (full.length) {
+      lines.push(`Calories: ${fmtInt(avg(full, "cal"))} a day on average (target ${fmtInt(state.targets.cal)})`,
+        `Protein: ${fmtInt(avg(full, "pro"))} g a day on average (target ${fmtInt(state.targets.pro)} g)`);
+    }
+    lines.push(`Food logged in full: ${full.length} of 7 days`);
+    if (weighed.length) {
+      const range = weighed.length > 1 ? `, first ${fmt1(weighed[0].weight)}, last ${fmt1(weighed.at(-1).weight)}` : "";
+      lines.push(`Weight: ${fmt1(avg(weighed, "weight"))} ${unit} average (${count(weighed.length, "weigh-in")}${range})`);
+    } else lines.push("Weight: no weigh-ins");
+    lines.push(walked.length ? `Steps: ${fmtInt(avg(walked, "steps"))} a day on average (${count(walked.length, "day")} of data)` : "Steps: no data");
+    lines.push("", "Day by day");
+    days.forEach(d => {
+      const bits = [d.logged ? `${fmtInt(d.cal)} cal, ${fmtInt(d.pro)} g protein${d.full ? "" : " (partly logged)"}` : "no food logged"];
+      if (d.weight != null) bits.push(`${fmt1(d.weight)} ${unit}`);
+      if (d.steps != null) bits.push(`${fmtInt(d.steps)} steps`);
+      lines.push(`${date(d.key, { weekday: "short" })}: ${bits.join(", ")}`);
+    });
+    return lines.join("\n");
+  }
+
+  function renderWeekText() {
+    const text = weekText();
+    document.getElementById("week-text").value = text || "Nothing logged in the last 7 finished days yet.";
+    return text;
+  }
+
+  async function copyWeek() {
+    const text = renderWeekText();
+    if (!text) return showToast("Nothing to copy yet");
+    try {
+      await navigator.clipboard.writeText(text);
+      showToast("Your week is copied");
+    } catch {
+      const box = document.getElementById("week-text");
+      box.focus();
+      box.select();
+      showToast("Couldn't copy it for you. The text is selected, so copy it yourself.");
+    }
   }
 
   function renderBarChartSvg(containerId, days, field, target, barColor, unit) {
@@ -2598,6 +2665,8 @@
       document.querySelectorAll("#trends-range-control .seg-btn").forEach(b => b.classList.toggle("active", b === btn));
       renderTrends();
     });
+
+    document.getElementById("btn-copy-week").addEventListener("click", copyWeek);
 
     // Charts are drawn to fit, so redraw them when the width changes
     let chartWidth = window.innerWidth;

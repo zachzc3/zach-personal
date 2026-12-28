@@ -160,6 +160,8 @@ begin
   select k.user_id into owner_id from public.fit_key k
     where k.key_hash = encode(sha256(convert_to(btrim(coalesce($1->>'key', ''), E' \n\r\t'), 'UTF8')), 'hex');
   if owner_id is null then return 'Fitness: wrong key. Nothing was saved.'; end if;
+  -- One send at a time, so two runs of the Shortcut can't undo each other
+  perform pg_advisory_xact_lock(hashtextextended('fit_send ' || owner_id, 0));
 
   -- The phone's own date, because the server runs on another time zone
   raw := btrim(coalesce($1->>'date', ''), E' \n\r\t');
@@ -167,6 +169,8 @@ begin
   if day is null or abs(day - (now() at time zone 'utc')::date) > 1 then
     return 'Fitness: the date is missing or wrong. Set "date" to Current Date. Nothing was saved.';
   end if;
+  -- A save from an open page waits until this is done, so neither writes over the other
+  perform 1 from public.fit_items where user_id = owner_id and (id like 'body/activity/%' or id like 'body/body/%') and right(id, 10) >= (day - 32)::text order by id for update;
 
   -- Steps for several days: each day is added up from its pieces, and "steps" is ignored because it's the total of them all
   select coalesce(bool_or(at::date < day - 1), false), count(*), count(n) filter (where at is not null), min(at::date) into many, pieces, matched, first_day from public.fit_pieces($1, day - 1);
@@ -213,15 +217,13 @@ begin
       -- A day from a Garmin file has calories too, and is the better source
       if coalesce(old->>'kcal', '') <> '' and coalesce(old->>'steps', '') <> '' and old->>'phone' is null then
         done := done || ('steps for ' || to_char(day - 1, 'FMMon FMDD') || ' were already there from Garmin')::text;
-        fresh := old;
+        fresh := '{}';
       else
-        fresh := '{"kcal":null,"active":null,"rhr":null}'::jsonb || coalesce(old, '{}') || jsonb_build_object('steps', num);
+        fresh := jsonb_build_object('steps', num);
         done := done || (to_char(num, 'FM999,999') || ' steps for ' || to_char(day - 1, 'FMMon FMDD'))::text;
       end if;
       if quarters is not null then fresh := fresh || jsonb_build_object('quarters', quarters); end if;
-      insert into public.fit_items as f (user_id, id, value) values (owner_id, item, fresh)
-        on conflict (user_id, id) do update set value = excluded.value, deleted = false
-        where f.deleted or f.value is distinct from excluded.value;
+      perform public.fit_put(owner_id, day - 1, fresh);
     end if;
   end if;
 
@@ -385,10 +387,7 @@ begin
   end if;
 
   if extra <> '{}' then
-    fresh := '{"steps":null,"kcal":null,"active":null,"rhr":null}'::jsonb || coalesce(old, '{}') || extra;
-    insert into public.fit_items as f (user_id, id, value) values (owner_id, item, fresh)
-      on conflict (user_id, id) do update set value = excluded.value, deleted = false
-      where f.deleted or f.value is distinct from excluded.value;
+    perform public.fit_put(owner_id, day - 1, extra);
   end if;
 
   if concat($1->>'cardio', $1->>'cardiostart', $1->>'cardioend') ~ '\S' then
@@ -425,8 +424,7 @@ begin
         end if;
         select jsonb_agg(x order by x->>'at' nulls last) into list from jsonb_array_elements(list || jsonb_build_array(jsonb_strip_nulls(jsonb_build_object('at', w.at, 'kind', w.kind, 'min', w.mins,
           'km', case when w.km > 0.05 and w.km < 500 then w.km end)))) x;
-        insert into public.fit_items as f (user_id, id, value) values (owner_id, item, '{"steps":null,"kcal":null,"active":null,"rhr":null}'::jsonb || coalesce(old, '{}') || jsonb_build_object('cardio', list))
-          on conflict (user_id, id) do update set value = excluded.value, deleted = false;
+        perform public.fit_put(owner_id, w.on_day, jsonb_build_object('cardio', list));
         added := added + 1;
       end loop;
       if lifted > 0 then done := done || case lifted when 1 then '1 new lifting session' else lifted || ' new lifting sessions' end::text; end if;

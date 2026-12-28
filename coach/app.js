@@ -19,6 +19,7 @@
       tape: saved?.tape || {},          // { "YYYY-MM-DD": { waist, hips, chest, arm, thigh, neck } } in cm
       bp: Array.isArray(saved?.bp) ? saved.bp : [], // [ { date, minutes, sys, dia, pulse } ]
       stepGoal: saved?.stepGoal || 12000,
+      ...(saved?.places ? { places: saved.places } : {}), // { home, stays } from Trends in the Fitness app
       sentTargets: saved?.sentTargets || null, // { at, values } picked up by MacroScale
       theme: saved?.theme || null,
       lastBackupAt: saved?.lastBackupAt || null,     // ms timestamp of the last download

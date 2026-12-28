@@ -138,7 +138,7 @@
     const nights = pick7(a => a.sleep?.asleep), scores = pick7(a => a.sleepScore), sl = weekly(nights, today), sc = weekly(scores, today);
     const night = k => k === H.shift(today, -1) ? "Last night" : `Night of ${short(k)}`, at = t => clock(+t.slice(11, 13), +t.slice(14, 16));
     if (sl) {
-      const n = coach.activity[sl.last].sleep, score = scores[sl.last];
+      const n = FitPlaces.night(coach.places, H.shift(sl.last, 1), coach.activity[sl.last].sleep), score = scores[sl.last];
       stat("Sleep, 7-day average", span(sl.now), `${night(sl.last)}: ${span(n.asleep)}, ${at(n.start)} to ${at(n.end)}`,
         [n.deep + n.rem > 0 && `Deep ${span(n.deep)}, REM ${span(n.rem)}`, score && `Score ${score}`].filter(Boolean).join(". "));
     } else if (!sc) stat("Sleep", "—", "From your Shortcut");

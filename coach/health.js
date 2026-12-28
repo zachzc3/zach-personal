@@ -248,7 +248,7 @@ window.MacroCoach = (() => {
   }
 
   async function readAppleXml(stream, onProgress) {
-    const first = { kg: {}, fat: {}, bmi: {}, waist: {} }, sums = { steps: {}, active: {}, resting: {} }, rhr = {}, pressure = {}, sleep = {}, workouts = [];
+    const first = { kg: {}, fat: {}, bmi: {}, waist: {} }, sums = { steps: {}, active: {}, resting: {} }, rhr = {}, pressure = {}, sleep = {}, zone = {}, workouts = [];
     const minuteOf = t => Math.floor(Date.parse(t.slice(0, 10) + "T" + t.slice(11, 16) + "Z") / 60000); // the clock time where it was recorded
     const toKm = (n, unit) => n * ({ km: 1, mi: 1.609344, m: 0.001, yd: 0.0009144, ft: 0.0003048 }[unit] || 0);
     const keepWorkout = tag => {
@@ -269,7 +269,11 @@ window.MacroCoach = (() => {
       if (!/^\d{4}-\d\d-\d\d \d\d:\d\d/.test(at)) return;
       if (type === "sleep") {
         const kind = STAGES.find(([re]) => re.test(a.value || ""))?.[1], from = minuteOf(at), to = minuteOf(a.endDate || "");
-        if (kind && to > from && to - from < 960) (sleep[a.sourceName || ""] ??= []).push([from, to, kind]);
+        if (kind && to > from && to - from < 960) {
+          (sleep[a.sourceName || ""] ??= []).push([from, to, kind]);
+          const z = / ([+-])(\d\d)(\d\d)$/.exec(a.endDate);
+          if (z) zone[a.endDate.slice(0, 10)] = (z[1] === "-" ? -1 : 1) * (z[2] * 60 + +z[3]); // minutes from UTC
+        }
         return;
       }
       if (!(n > 0)) return;
@@ -349,7 +353,7 @@ window.MacroCoach = (() => {
       const day = n.end.slice(0, 10), old = byNight[day];
       if (!old || src === "Connect" || (old.src !== "Connect" && n.asleep > old.n.asleep)) byNight[day] = { src, n };
     }
-    for (const { n } of Object.values(byNight)) if (!exported || n.end.slice(0, 10) <= exported) dayOf(shift(n.end.slice(0, 10), -1)).sleep = n;
+    for (const [day, { n }] of Object.entries(byNight)) if (!exported || day <= exported) dayOf(shift(day, -1)).sleep = zone[day] == null ? n : { ...n, off: zone[day] };
     return got;
   }
 

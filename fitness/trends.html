@@ -34,6 +34,32 @@
       <div id="charts"></div>
     </section>
 
+    <section class="nights" id="nights-section" aria-labelledby="nights-title" hidden>
+      <h2 id="nights-title">Bedtime and sunrise</h2>
+      <div class="days"><button type="button" id="nights-prev" aria-label="Earlier month">‹</button><strong id="nights-month"></strong><button type="button" id="nights-next" aria-label="Later month">›</button></div>
+      <p id="nights-note" role="status"></p>
+      <p id="nights-ask" hidden>Pick your home city under Where you were to see when the sun rose.</p>
+      <p id="nights-key"></p>
+      <div id="nights" tabindex="0" role="group" aria-label="Sleep each night. Use the up and down arrow keys to read each one."></div>
+      <details><summary>Show as a table</summary><table id="nights-table"></table></details>
+      <details id="places"><summary>Where you were</summary>
+        <p class="fine">Home is used for every day that isn't in the list. Dates are the mornings you woke up there. If your city isn't here, pick the closest one.</p>
+        <div class="fields"><label>Home<select id="p-home"></select></label></div>
+        <form id="p-add" autocomplete="off">
+          <h3>Add a place</h3>
+          <div class="fields">
+            <label>City<select id="p-city"></select></label>
+            <label>First morning<input id="p-from" type="date" /></label>
+            <label>Last morning<input id="p-to" type="date" /></label>
+          </div>
+          <button class="btn">Add place</button>
+          <p id="p-note" role="status"></p>
+        </form>
+        <ul class="rows" id="p-list"></ul>
+      </details>
+      <p class="fine">Times are on the clock where you were. They run from when you fell asleep to when you last woke up, so time lying awake first isn't counted. Sunrise is calculated from the date and city, and is good to a minute or two on flat ground.</p>
+    </section>
+
     <section class="week" aria-labelledby="week-title">
       <h2 id="week-title">Last 7 days</h2>
       <table><thead><tr><th scope="col">Day</th><th scope="col">Calories</th><th scope="col">Protein</th><th scope="col">Steps</th><th scope="col">Workout</th></tr></thead><tbody id="week"></tbody></table>
@@ -61,6 +87,8 @@
   <script src="config.js"></script>
   <script src="sync.js"></script>
   <script src="bar.js"></script>
+  <script src="places.js"></script>
   <script src="trends.js"></script>
+  <script src="nights.js"></script>
 </body>
 </html>

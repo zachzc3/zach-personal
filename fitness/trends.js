@@ -132,7 +132,9 @@
 
   // ==================== CHARTS ====================
   const RANGES = { month: 30, "3months": 91, year: 365, all: 0 };
-  let range = RANGES[location.hash.slice(1)] == null ? "year" : location.hash.slice(1), drawn = "";
+  // The address holds the range, then the month shown under Bedtime and sunrise: #year,2026-08
+  const asked = () => location.hash.slice(1).split(",")[0];
+  let range = RANGES[asked()] == null ? "year" : asked(), drawn = "";
   const longDate = k => asDate(k).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
 
   // need: how many days of 7 make a fair average. A weigh-in stands on its own, but one night or one day of steps doesn't.
@@ -243,8 +245,8 @@
     for (const p of pts) (groups[dots ? p.k : p.k.slice(0, 7)] ??= []).push(p.v);
     fig.querySelector("table").innerHTML = `<thead><tr><th scope="col">${dots ? "Day" : "Month"}</th><th scope="col">${dots ? c.name : "Average"}</th>${dots ? "" : `<th scope="col">Days</th>`}</tr></thead><tbody>${Object.keys(groups).sort().reverse().map(k => `<tr><th scope="row">${dots ? longDate(k) : asDate(`${k}-01`).toLocaleDateString(undefined, { month: "short", year: "numeric" })}</th><td>${c.fmt(mean(groups[k]))}</td>${dots ? "" : `<td>${groups[k].length}</td>`}</tr>`).join("")}</tbody>`;
   }
-  $("ranges").addEventListener("click", e => { const r = e.target.closest("button")?.dataset.range; if (r) { range = r; history.replaceState(null, "", `#${r}`); render(); } });
-  window.addEventListener("hashchange", () => { const r = location.hash.slice(1); if (RANGES[r] != null) { range = r; render(); } });
+  $("ranges").addEventListener("click", e => { const r = e.target.closest("button")?.dataset.range; if (r) { range = r; history.replaceState(null, "", `#${r}${/,\d{4}-\d\d$/.exec(location.hash)?.[0] || ""}`); render(); } });
+  window.addEventListener("hashchange", () => { const r = asked(); if (RANGES[r] != null) { range = r; render(); } });
   let wait;
   window.addEventListener("resize", () => { clearTimeout(wait); wait = setTimeout(render, 150); });
 

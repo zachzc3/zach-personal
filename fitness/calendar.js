@@ -71,7 +71,7 @@
       minutes: cardio.filter(c => c.kind !== "Walk" && !c.unsure).reduce((n, c) => n + c.min, 0) || null,
       unsure: cardio.some(c => c.unsure),
       // The night is saved with the day before it, and shown on the morning it ended
-      sleep: before.sleep?.asleep > 0 ? before.sleep : null, score: before.sleepScore,
+      sleep: before.sleep?.asleep > 0 ? FitPlaces.night(data.coach.places, k, before.sleep) : null, score: before.sleepScore,
       kg: data.kg[k], body: data.coach.body?.[k], tape: data.coach.tape?.[k],
       bp: (Array.isArray(data.coach.bp) ? data.coach.bp : []).filter(r => r.date === k), food: data.food.diary?.[k] || []
     };

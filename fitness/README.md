@@ -67,6 +67,14 @@ Runs, rides, stairs, sports and other cardio are kept on their day, from an Appl
 - Ranges over about 3 months leave out the single-day dots, and their tables show a row a month.
 - Body fat is the scale's estimate.
 
+### Bedtime and sunrise
+
+A row for every night of a month, from falling asleep to waking up, with the sunrise where you were. The address keeps the month, such as `trends.html#year,2026-08`.
+
+- Sunrise is worked out in `places.js` by [NOAA's method](https://gml.noaa.gov/grad/solcalc/calcdetails.html), so nothing is looked up online.
+- Home and trips are set under "Where you were". They're saved with the body data, so they sync privately and aren't in this repo.
+- An Apple Health export writes every time in the zone the phone was in on the day of the export. Nights from one keep that zone (`off`, minutes from UTC), so they can be shown on the clock where you were. The Shortcut sends local time already.
+
 ## When nothing new arrives
 
 Today shows a notice when the newest steps are from more than two days ago, after a sync has finished. Usually Garmin Connect hasn't synced, so the Shortcut has nothing to send. Hide keeps it away until newer steps arrive and then stop again. It only appears for someone whose steps come from the Shortcut.
@@ -92,6 +100,7 @@ The Coach page reads an Apple Health export, and the result syncs like everythin
 | `app.js`, `styles.css` | Today. The greeting uses the name in the Workouts settings |
 | `calendar.html`, `calendar.js` | Calendar |
 | `trends.html`, `trends.js` | Trends |
+| `nights.js`, `places.js` | Bedtime and sunrise, and where each night was |
 | `sync.js` | Splits, merges and syncs the data |
 | `bar.js` | The menu and sign-in on every page |
 | `config.js` | Project address and public key |

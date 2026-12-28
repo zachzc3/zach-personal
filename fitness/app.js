@@ -84,6 +84,7 @@
   let shownCardio = 6;
   const cardioOf = a => Array.isArray(a?.cardio) ? a.cardio.filter(c => c && !c.gone && c.min > 0) : [];
   const counted = a => cardioOf(a).filter(c => c.kind !== "Walk" && !c.unsure).reduce((n, c) => n + c.min, 0);
+  const lifted = a => Array.isArray(a?.lifts) && a.lifts.length > 0; // from Garmin or Strong, without exercises
   const mins = m => m < 60 ? `${Math.round(m)}m` : span(m);
 
   function changeCardio(day, change) {
@@ -163,10 +164,10 @@
     ].map(([label, get, fmt, word]) => { const a = range(now, get), b = range(then, get); return { label, a, b, fmt, word, now: a.length ? mean(a) : null, then: b.length ? mean(b) : null }; });
     const cell = (v, n, r) => v == null ? `<td class="none">—</td>` : `<td>${r.fmt(v)}${n < 7 ? `<small>${n} ${r.word}${n === 1 ? "" : "s"}</small>` : ""}</td>`;
     const change = (d, fmt) => fmt(Math.abs(d)) === fmt(0) ? "Same" : `${d > 0 ? "+" : "−"}${fmt(Math.abs(d))}`;
-    const did = list => list.filter(k => trained[k] > 0), w = [did(now).length, did(then).length], sets = [now, then].map(l => l.reduce((n, k) => n + (trained[k] || 0), 0));
+    const did = list => list.filter(k => trained[k] > 0 || lifted(acts[k])), anyLifts = Object.keys(trained).length || Object.values(acts).some(lifted), w = [did(now).length, did(then).length], sets = [now, then].map(l => l.reduce((n, k) => n + (trained[k] || 0), 0));
     const gap = m => Math.round(m) < 60 ? `${Math.round(m)}m` : span(m);
     $("check").innerHTML = rows.filter(r => r.a.length || r.b.length).map(r => `<tr><th scope="row">${r.label}</th>${cell(r.now, r.a.length, r)}${cell(r.then, r.b.length, r)}${r.a.length > 2 && r.b.length > 2 ? `<td>${change(r.now - r.then, r.fmt === span ? gap : r.fmt)}</td>` : `<td class="none">—</td>`}</tr>`).join("") +
-      (Object.keys(trained).length ? `<tr><th scope="row">Workout days</th>${w.map((n, i) => `<td>${n}${sets[i] ? `<small>${sets[i]} sets</small>` : ""}</td>`).join("")}<td>${change(w[0] - w[1], whole)}</td></tr>` : "");
+      (anyLifts ? `<tr><th scope="row">Lifting days</th>${w.map((n, i) => `<td>${n}${sets[i] ? `<small>${sets[i]} set${sets[i] === 1 ? "" : "s"}</small>` : ""}</td>`).join("")}<td>${change(w[0] - w[1], whole)}</td></tr>` : "");
     const moved = [now, then].map(l => l.reduce((n, k) => n + counted(acts[k]), 0));
     if (Object.values(acts).some(a => cardioOf(a).length)) $("check").innerHTML += `<tr><th scope="row">Cardio total</th>${moved.map(m => `<td>${mins(m)}</td>`).join("")}<td>${change(moved[0] - moved[1], mins)}</td></tr>`;
     $("check-week").textContent = `${short(now[0])} to ${short(end)}`;
@@ -180,7 +181,7 @@
     const nudge = sl.a.length > 2 && sl.now < SLEEP_MIN ? `sleep. You averaged ${span(sl.now)} over ${sl.a.length} nights, and the <a href="https://www.cdc.gov/sleep/about/index.html">CDC suggests</a> at least 7 hours for adults.`
       : ca.a.length < 4 ? `logging food. ${ca.a.length ? `${ca.a.length} of 7 days were` : "No days were"} fully logged, so the food averages don't say much yet.`
       : goal > 0 && pr.now < goal * 0.9 ? `protein. You averaged ${grams(pr.now)} against your ${grams(goal)} target.`
-      : Object.keys(trained).length && !w[0] && !moved[0] ? "a workout. None were logged this week."
+      : anyLifts && !w[0] && !moved[0] ? "a workout. None were logged this week."
       : st.a.length > 2 && st.b.length > 2 && st.now < st.then * 0.85 ? `steps. You averaged ${whole(st.now)} a day, down from ${whole(st.then)}.` : "";
     $("check-focus").innerHTML = weeksBack ? "" : nudge ? `<strong>One thing to work on:</strong> ${nudge}` : "Nothing stands out this week. Keep doing what you're doing.";
   }
@@ -252,7 +253,7 @@
     const cell = v => v ? `<td>${v}</td>` : `<td class="none">—</td>`;
     $("week").innerHTML = [0, 1, 2, 3, 4, 5, 6].map(i => {
       const k = H.shift(today, -i), e = eaten(food, k);
-      return `<tr><th scope="row">${i ? asDate(k).toLocaleDateString(undefined, { weekday: "short" }) : "Today"}</th>${cell(e.cal && whole(e.cal))}${cell(e.pro && `${whole(e.pro)} g`)}${cell(steps[k] && whole(steps[k]))}${cell(k in trained && `${trained[k]} set${trained[k] === 1 ? "" : "s"}`)}</tr>`;
+      return `<tr><th scope="row">${i ? asDate(k).toLocaleDateString(undefined, { weekday: "short" }) : "Today"}</th>${cell(e.cal && whole(e.cal))}${cell(e.pro && `${whole(e.pro)} g`)}${cell(steps[k] && whole(steps[k]))}${cell(k in trained ? `${trained[k]} set${trained[k] === 1 ? "" : "s"}` : lifted(coach.activity?.[k]) && "Lifted")}</tr>`;
     }).join("");
   }
 

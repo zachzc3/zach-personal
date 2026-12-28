@@ -216,18 +216,18 @@ window.MacroCoach = (() => {
   const cardioKind = type => { const t = String(type).toLowerCase().replace(/^hkworkoutactivitytype/, "").replace(/[^a-z]/g, ""); return CARDIO.find(([re]) => re.test(t))?.[1]; };
 
   // Apps copy workouts to each other, so when two sources cover the same time only one counts: Garmin, then a watch, then Strava.
-  // Garmin also files lifting under HIIT, so its HIIT is dropped when a lifting app covers it and otherwise left for the person to decide.
+  // Garmin files lifting under HIIT, so its HIIT counts as lifting.
   const rank = w => w.src === "Connect" ? 0 : w.src === "Strava" ? 2 : 1;
   const same = (a, b) => Math.min(a.to, b.to) - Math.max(a.from, b.from) > 0.5 * Math.min(a.to - a.from, b.to - b.from);
+  const garminLift = w => w.src === "Connect" && cardioKind(w.type) === "HIIT", isLift = w => /strength/i.test(w.type) || garminLift(w);
   function pickCardio(list) {
-    const lifting = list.filter(w => /strength/i.test(w.type)), kept = [], days = {};
-    for (const w of list.filter(w => cardioKind(w.type) && w.to > w.from).sort((a, b) => rank(a) - rank(b) || a.from - b.from)) {
+    const lifting = list.filter(isLift), kept = [], days = {};
+    for (const w of list.filter(w => cardioKind(w.type) && !isLift(w) && w.to > w.from).sort((a, b) => rank(a) - rank(b) || a.from - b.from)) {
       const kind = cardioKind(w.type), min = Math.round(w.min);
       if (min < 1 || min > 1440 || (kind === "HIIT" && lifting.some(l => same(l, w))) || kept.some(k => k.src !== w.src && same(k, w))) continue;
       kept.push(w);
       const at = new Date(w.from * 60000).toISOString(), one = { at: at.slice(11, 16), kind, min };
       if (w.km > 0.05 && w.km < 500) one.km = Math.round(w.km * 100) / 100;
-      if (kind === "HIIT" && w.src === "Connect") one.unsure = true;
       (days[at.slice(0, 10)] ??= []).push(one);
     }
     for (const list of Object.values(days)) list.sort((a, b) => a.at.localeCompare(b.at));
@@ -237,12 +237,13 @@ window.MacroCoach = (() => {
   // Lifting from another app, such as Strong: only when and how long, because the export has no exercises
   function pickLifts(list) {
     const kept = [], days = {};
-    for (const w of list.filter(w => /strength/i.test(w.type) && w.to > w.from && w.min >= 1 && w.min <= 1440).sort((a, b) => a.from - b.from)) {
+    for (const w of list.filter(w => isLift(w) && w.to > w.from && w.min >= 1 && w.min <= 1440).sort((a, b) => garminLift(a) - garminLift(b) || a.from - b.from)) {
       if (kept.some(k => same(k, w))) continue;
       kept.push(w);
       const at = new Date(w.from * 60000).toISOString();
-      (days[at.slice(0, 10)] ??= []).push({ at: at.slice(11, 16), min: Math.round(w.min) });
+      (days[at.slice(0, 10)] ??= []).push({ at: at.slice(11, 16), min: Math.round(w.min), ...(garminLift(w) ? { hiit: true } : {}) });
     }
+    for (const list of Object.values(days)) list.sort((a, b) => a.at.localeCompare(b.at));
     return days;
   }
 

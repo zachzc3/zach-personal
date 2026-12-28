@@ -34,6 +34,7 @@ With `config.js` blank, everything stays in the browser and there is no sign-in 
 - The Shortcut sends a POST with a JSON body to `<project URL>/rest/v1/rpc/fit_send?apikey=<publishable key>`. The text fields are `key`, `date` (the phone's current date), `steps` and `weight`. The rest are optional: `weighed` (when the weigh-in happened), `times` and `counts` (the start time and count of each piece of yesterday's steps, one per line), and `sys`, `dia` and `bptimes` (the top number, bottom number and time of each blood pressure reading, one per line and in the same order). The reply is a sentence to show on the phone.
 - Steps are saved for yesterday and weight for today. Weight is in pounds unless it ends in `kg`. Blank and zero values are left out.
 - More optional fields: `fat` (today's body fat percentage), `rhr` (yesterday's resting heart rate), `active` and `resting` (yesterday's calories burned, one line per piece), and `sleep`, `sleepstart` and `sleepend` (the stage, start and end of each piece of sleep in the last 2 days).
+- Steps, sleep, resting heart rate and calories burned can cover the last 7 days, so a missed day fills itself in. Then `rhrtimes`, `activetimes` and `restingtimes` are needed too (the start date of each number), and `steps` is ignored because each day is added up from `times` and `counts`. The oldest day is skipped because it may be cut short, and an earlier day is only filled in or raised, never lowered.
 - Last night is the longest sleep that ended today, so naps aren't counted. It's saved with the day before it, next to that day's steps. Garmin doesn't pass its sleep score to Apple Health, so that is typed in on Today.
 - Calories burned need both kinds, and are left out if the day looks incomplete.
 - The pieces are saved as 96 quarter hours and shown by hour on Today. They're left out if they don't add up to the total.
@@ -47,7 +48,7 @@ With `config.js` blank, everything stays in the browser and there is no sign-in 
 Runs, rides, stairs, sports and other cardio are kept on their day, from an Apple Health export, the Shortcut or typed on Today.
 
 - When two apps recorded the same time, one is kept: Garmin, then a watch, then Strava.
-- Garmin files lifting under HIIT. Its HIIT is dropped when a lifting app covers the same time, and otherwise shown as "HIIT or lifting" and not counted until "Count it" is tapped.
+- Garmin files lifting under HIIT, so its HIIT is saved as lifting. On the Calendar, "It was HIIT" switches one to cardio and "It was lifting" switches it back.
 - Walks are listed but not added to cardio minutes, because steps already cover them.
 - Shortcuts has no action of its own for workouts. The free Actions app adds Find Workout. The optional fields are `cardio`, `cardiostart` and `cardioend` (type, start and end, one line per workout), plus `cardiosource` and `cardiodistance`, which are used only if every workout has one. Up to 31 days can be sent, and sending a workout again doesn't duplicate it.
 

@@ -1,4 +1,4 @@
-// Calendar: a month at a time of what the other pages save. It only reads, and changes nothing.
+// Calendar: a month at a time of what the other pages save. The only thing it changes is whether a session was lifting or HIIT.
 (() => {
   "use strict";
   const H = window.MacroCoach, $ = id => document.getElementById(id);
@@ -38,12 +38,36 @@
     data = { food, coach, sessions, acts: coach.activity || {}, kg: weights(food, coach), metric: food.profile?.unitSystem === "metric" };
     today = dayKey(new Date());
   }
+  // Garmin files lifting under HIIT, so its sessions count as lifting until switched here
+  const minute = t => { const m = /^(\d\d):(\d\d)/.exec(t || ""); return m ? m[1] * 60 + +m[2] : null; };
+  function switchKind(day, at, toCardio) {
+    let coach;
+    try { coach = JSON.parse(localStorage.getItem("coach_v1")); } catch { return; }
+    const a = coach?.activity?.[day];
+    if (!a) return;
+    const cardio = (a.cardio || []).map(c => ({ ...c })), lifts = (a.lifts || []).map(l => ({ ...l }));
+    const c = cardio.find(x => x.at === at && x.kind === "HIIT"), l = lifts.findIndex(x => x.at === at);
+    if (toCardio && l >= 0) { if (c) delete c.gone; else cardio.push({ at, kind: "HIIT", min: lifts[l].min }); lifts.splice(l, 1); }
+    else if (!toCardio && c && !c.gone) { c.gone = true; if (l < 0) lifts.push({ at, min: c.min, hiit: true }); }
+    else return;
+    const order = (x, y) => (x.at || "99").localeCompare(y.at || "99");
+    coach.activity[day] = { ...a, cardio: cardio.sort(order), lifts: lifts.sort(order) };
+    try { localStorage.setItem("coach_v1", JSON.stringify(coach)); } catch { $("said").textContent = "This browser is out of storage space, so nothing was changed."; return; }
+    FitSync.changed();
+    render();
+    $("said").textContent = toCardio ? "Switched to cardio." : "Switched to lifting.";
+  }
+
   function dayOf(k) {
     const a = data.acts[k] || {}, before = data.acts[H.shift(k, -1)] || {};
     const cardio = (Array.isArray(a.cardio) ? a.cardio : []).filter(c => c && !c.gone && c.min > 0), sessions = data.sessions[k] || [];
     return {
       steps: a.steps > 0 ? a.steps : null, kcal: a.kcal, rhr: a.rhr, cardio, sessions,
-      lifts: sessions.length || !Array.isArray(a.lifts) ? [] : a.lifts,
+      // A workout logged in Workouts has the exercises, so it's shown instead of the same one from Garmin or Strong
+      lifts: (Array.isArray(a.lifts) ? a.lifts : []).map(l => ({ ...l, hiit: l.hiit || (a.cardio || []).some(c => c.gone && c.kind === "HIIT" && c.at === l.at) })).filter(l => !sessions.some(s => {
+        const t = new Date(s.date), from = t.getHours() * 60 + t.getMinutes(), long = s.finishedAt ? Math.min(240, (new Date(s.finishedAt) - t) / 60000) : 60, at = minute(l.at);
+        return !l.hiit || at == null || (at < from + long + 30 && at + l.min > from - 30);
+      })),
       minutes: cardio.filter(c => c.kind !== "Walk" && !c.unsure).reduce((n, c) => n + c.min, 0) || null,
       unsure: cardio.some(c => c.unsure),
       // The night is saved with the day before it, and shown on the morning it ended
@@ -95,6 +119,7 @@
     }).join("");
     $("cal-key").innerHTML = v ? v.key.map((t, i) => `<span><i class="l${i + 1}"></i>${t}</span>`).join("") + `<span><i></i>${v.none}</span>`
       : `<span><b class="m L">L</b>Lifting</span><span><b class="m C">C</b>Cardio</span>${past.some(d => d.unsure && !d.sessions.length && !d.lifts.length) ? `<span><b class="m Q">?</b>HIIT or lifting</span>` : ""}<span><b class="m W">W</b>Weigh-in</span><span>Then hours slept and steps</span>`;
+    $("said").textContent = "";
     drawDay();
   }
 
@@ -108,9 +133,9 @@
         const ex = (s.exercises || []).map(e => ({ name: e.name, sets: (e.sets || []).filter(x => x.done), weighted: e.usesWeight })).filter(e => e.sets.length);
         return [`<strong>${esc(s.name || "Workout")}</strong>${min > 0 && min < 360 ? ` ${span(min)}` : ""}`, ...ex.map(e => { const top = Math.max(0, ...e.sets.map(x => Number(x.weight) || 0)); return `${esc(e.name)} ${small(`${plural(e.sets.length, "set")}${e.weighted && top ? `, up to ${one(top)} lb` : ""}`)}`; })];
       }),
-      ...d.lifts.map(l => `${span(l.min)}${l.at ? ` ${small(`at ${clock(l.at)}`)}` : ""}`)
+      ...d.lifts.map(l => `<strong>${span(l.min)}</strong>${l.at ? ` ${small(`at ${clock(l.at)}`)}` : ""}${l.hiit && l.at ? ` <button type="button" class="link" data-cardio="${esc(l.at)}">It was HIIT</button>` : ""}`)
     ]);
-    put("Cardio", d.cardio.map(c => `<strong>${esc(c.unsure ? "HIIT or lifting" : c.kind)}</strong> ${span(c.min)}${dist(c.km)}${c.at ? ` ${small(`at ${clock(c.at)}`)}` : ""}`));
+    put("Cardio", d.cardio.map(c => `<strong>${esc(c.unsure ? "HIIT or lifting" : c.kind)}</strong> ${span(c.min)}${dist(c.km)}${c.at ? ` ${small(`at ${clock(c.at)}`)}` : ""}${c.kind === "HIIT" && c.at ? ` <button type="button" class="link" data-lift="${esc(c.at)}">It was lifting</button>` : ""}`));
     const s = d.sleep;
     put("Sleep the night before", [s && `<strong>${span(s.asleep)}</strong>${s.start && s.end ? ` ${small(`${clock(s.start.slice(11))} to ${clock(s.end.slice(11))}`)}` : ""}`,
       s && (s.deep || s.rem) && small(`Deep ${span(s.deep || 0)}, REM ${span(s.rem || 0)}, awake ${span(s.awake || 0)}`), d.score > 0 && `Sleep score ${whole(d.score)}`]);
@@ -151,6 +176,7 @@
     // On a phone the details can start below the screen
     if ($("one-title").getBoundingClientRect().top > innerHeight - 120) $("one-title").scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   };
+  $("one").onclick = e => { const b = e.target.closest("button"); if (b) { switchKind(chosen, b.dataset.cardio ?? b.dataset.lift, b.dataset.cardio != null); $("one-title").focus({ preventScroll: true }); } };
   $("cal").onkeydown = e => {
     const by = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[e.key], k = e.target.dataset?.day;
     if (!by || !k) return;

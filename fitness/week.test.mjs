@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { openPage, readText } from "../tests/fake-page.mjs";
 
 const at = f => readText(new URL(f, import.meta.url)), html = at("./trends.html");
-const scripts = ["../coach/health.js", "./places.js", "./week.js"].map(at), trends = at("./trends.js").replace("    drawCharts({", "    void ({").replace("FitSync.onStatus", "FitSync.onStatus ??= () => {}; FitSync.onStatus");
+const scripts = ["../coach/health.js", "./places.js", "./fatloss.js", "./week.js"].map(at), trends = at("./trends.js").replace("    drawCharts({", "    void ({").replace("FitSync.onStatus", "FitSync.onStatus ??= () => {}; FitSync.onStatus");
 const key = n => { const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() - n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 const noon = n => { const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() - n); return d.toISOString(); };
 const press = (weight, reps) => ({ name: "Demo\nPress", usesWeight: true, sets: [{ done: true, isWarmup: true, weight: 999, reps: 1 }, { done: true, weight, reps }, { done: true, weight, reps: reps - 2 }, { done: false, weight: 500, reps: 5 }] });

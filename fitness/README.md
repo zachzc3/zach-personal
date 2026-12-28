@@ -108,6 +108,16 @@ It compares the last 7 full days with the 7 before, and the arrows go back throu
 
 Copies the week being shown as plain text, to paste into a chat with an AI: targets, averages against the week before, each day, lifting with the best set and the time before, cardio, blood pressure and waist. It says what wasn't recorded. It leaves out names, places and logins, and the page sends it nowhere. `week.js` writes it.
 
+## Fat loss check
+
+On Trends, it reads weight, waist and lifts over the last 8 weeks together and says what they fit, such as losing fat while keeping muscle. It is a best guess, and it says what's missing instead of guessing when there isn't enough. `fatloss.js` works it out.
+
+- **Weight:** a straight line through weekly averages, from at least 8 weigh-ins in 4 different weeks, spanning 4 weeks or more, the newest within 14 days. Steady is under 0.1% of body weight a week and fast is over 1%, the same as Body. The 1% sits between the 0.7% and 1.4% a week compared in [Garthe and others, 2011](https://pubmed.ncbi.nlm.nih.gov/21558571/), a study of 24 athletes.
+- **Waist:** the same kind of line through at least 4 measurements. Under half an inch (1.27 cm) counts as steady.
+- **Lifts:** the best set of each workout as an estimated one-rep max (Epley: weight × (1 + reps ÷ 30)), then the median of the last 4 weeks against the 4 before. A lift needs 2 workouts in each, and 3 lifts are needed. Under 5% is steady for one lift, and under 3% for the median of all of them. Assisted lifts, warm-ups and sets over 15 reps are left out.
+
+The waist and lift cutoffs are this app's own guesses. A weight or waist line also has to differ clearly from flat (Student's t, 98% for weight and 95% for waist), so ordinary ups and downs aren't called a change. `fatloss.test.mjs` measures how often that happens on made-up data.
+
 ## Older history
 
 The Coach page reads an Apple Health export or a full Garmin export, and the result syncs like everything else.
@@ -131,6 +141,7 @@ Garmin's export has nights and steps that never reached Apple Health. It adds mi
 | `nights.js`, `places.js` | Bedtime and sunrise, and where each night was |
 | `sync.js` | Splits, merges and syncs the data |
 | `bar.js` | The menu and sign-in on every page |
+| `fatloss.js` | The fat loss check |
 | `week.js` | The text for Copy my week |
 | `backup.html`, `backup.js` | Backup and restore |
 | `sync.test.mjs`, `backup.test.mjs` | Tests with made-up data. Run `node --test fitness/*.test.mjs` |

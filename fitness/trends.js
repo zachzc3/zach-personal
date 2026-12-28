@@ -147,6 +147,38 @@
     catch { $("copy-see").open = true; $("copy-text").focus({ preventScroll: true }); $("copy-text").select(); $("copy-note").textContent = "This browser didn't allow copying. The text is selected below, so copy it from there."; }
   };
 
+  // ==================== FAT LOSS CHECK ====================
+  function drawFatLoss({ food, coach, sessions, allWeights, metric, today }) {
+    const r = FatLoss.check({ kg: allWeights, tape: coach.tape, sessions, today, dayKey }), { weight, waist, lifts } = r;
+    $("fatloss-section").hidden = weight.missing === "none" && waist.missing === "none" && lifts.missing === "none";
+    if ($("fatloss-section").hidden) return;
+    const unit = metric ? "kg" : "lb", size = metric ? "cm" : "in", big = kg => one(metric ? kg : kg * H.LB), long = cm => one(metric ? cm : cm / H.CM_PER_IN);
+    const signed = pct => `${pct > 0 ? "+" : pct < 0 ? "−" : ""}${whole(Math.abs(pct))}%`, moved = { down: "Down", up: "Up", steady: "Steady" };
+    const lack = (t, word, how) => t.missing === "none" ? ["No data", `No ${word}s in the last 8 weeks. ${how}`]
+      : t.missing === "old" ? ["Out of date", `The newest ${word} is from ${short(t.to)}. ${how}`]
+      : t.missing === "few" ? ["Not enough yet", `${t.count} ${word}${t.count === 1 ? "" : "s"} in the last 8 weeks. It needs ${t.need}, over at least 4 weeks.`]
+      : t.missing === "gaps" ? ["Not enough yet", `Your ${word}s fall in fewer than 4 different weeks. ${how}`]
+      : ["Not enough yet", `Your ${word}s only go back to ${short(t.from)}. It needs at least 4 weeks from first to last.`];
+    const pace = weight.missing ? 0 : Math.abs(weight.perWeek) * (metric ? 1 : H.LB);
+    const rows = [
+      ["Weight", ...(weight.missing ? lack(weight, "weigh-in", "Step on the scale most mornings.") : [moved[weight.way], `${weight.way === "steady" ? "No clear change" : `About ${pace.toFixed(pace < 1 ? 2 : 1)} ${unit} a week, or ${Math.abs(weight.pct).toFixed(1)}%`}. Newest: ${big(weight.last)} ${unit} on ${short(weight.to)}.`])],
+      ["Waist", ...(waist.missing ? lack(waist, "measurement", 'Measure about once a week and add it on <a href="../coach/">Body</a>.') : [moved[waist.way], `${waist.way === "steady" ? "No clear change" : `About ${long(Math.abs(waist.change))} ${size} ${waist.way === "down" ? "smaller" : "larger"}`} since ${short(waist.from)}. Newest: ${long(waist.last)} ${size} on ${short(waist.to)}.`])],
+      ["Lifts", ...(lifts.missing === "none" ? ["No data", "No weighted lifts logged in Workouts in the last 8 weeks."]
+        : lifts.missing ? ["Not enough yet", `${lifts.list.length || "No"} lift${lifts.list.length === 1 ? "" : "s"} can be compared so far, and it needs 3. Each one has to be logged at least twice in the last 4 weeks and twice in the 4 before.`]
+        : [moved[lifts.way], `The middle change across ${lifts.list.length} lifts is ${signed(lifts.pct)}. ${["up", "steady", "down"].map(k => [lifts.list.filter(l => l.way === k).length, k]).filter(([n]) => n).map(([n, k]) => `${n} ${k}`).join(", ")}.`])]
+    ];
+    // Protein only comes up when lifts are slipping, and only from days that look fully logged
+    let extra = "";
+    if (lifts.way === "down" && food.targets?.pro > 0) {
+      const logged = Array.from({ length: 28 }, (_, i) => eaten(food, H.shift(today, -1 - i))).filter(e => e.cal >= FULL_LOG);
+      if (logged.length >= 10 && mean(logged.map(e => e.pro)) < food.targets.pro * 0.9) extra = ` Your protein averaged ${whole(mean(logged.map(e => e.pro)))} g over ${logged.length} logged days, under your ${whole(food.targets.pro)} g target, so start there.`;
+    }
+    $("fatloss-say").innerHTML = `<strong>${r.title}.</strong> ${r.text}${extra}`;
+    $("fatloss").innerHTML = rows.map(([name, state, why]) => `<tr><th scope="row">${name}</th><td><strong>${state}</strong><small>${why}</small></td></tr>`).join("");
+    $("fatloss-more").hidden = !lifts.list.length;
+    $("fatloss-lifts").innerHTML = lifts.list.map(l => `<tr><th scope="row">${esc(l.name)}</th><td>${moved[l.way]} (${signed(l.pct)})</td></tr>`).join("");
+  }
+
   // ==================== CHARTS ====================
   const RANGES = { month: 30, "3months": 91, year: 365, all: 0 };
   // The address holds the range, then the month shown under Bedtime and sunrise: #year,2026-08
@@ -277,6 +309,7 @@
     for (const x of sessions) { const k = dayKey(new Date(x.date)); trained[k] = (trained[k] || 0) + (x.exercises || []).reduce((n, e) => n + (e.sets || []).filter(y => y.done).length, 0); }
     drawCardio(coach.activity || {}, metric, today, coach.places);
     drawCheck({ food, coach, sessions, trained, allWeights, metric, today });
+    drawFatLoss({ food, coach, sessions, allWeights, metric, today });
     const cell = v => v ? `<td>${v}</td>` : `<td class="none">—</td>`;
     $("week").innerHTML = [0, 1, 2, 3, 4, 5, 6].map(i => {
       const k = H.shift(today, -i), e = eaten(food, k);

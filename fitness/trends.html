@@ -33,6 +33,14 @@
         <details id="copy-see"><summary>See what's copied</summary><textarea id="copy-text" rows="14" readonly aria-label="Your week as text"></textarea></details>
       </div>
     </section>
+    <section class="fatloss" id="fatloss-section" aria-labelledby="fatloss-title" hidden>
+      <h2 id="fatloss-title">Fat loss check</h2>
+      <p id="fatloss-say"></p>
+      <table><tbody id="fatloss"></tbody></table>
+      <details id="fatloss-more" hidden><summary>Each lift</summary><table><tbody id="fatloss-lifts"></tbody></table></details>
+      <p class="fine">A best guess from the last 8 weeks, not a body scan. Lifts compare your usual best set in the last 4 weeks with the 4 before, as an estimated one-rep max. Lifts done fewer than twice in either stretch, assisted lifts and sets over 15 reps aren't used. In <a href="https://pubmed.ncbi.nlm.nih.gov/21558571/">a small study of athletes</a>, losing about 0.7% of body weight a week was better for muscle than 1.4%. The cutoffs for "steady" are this app's own guesses: 0.1% a week for weight, half an inch (1.3 cm) for waist, 5% for one lift and 3% for all of them together. Weight and waist also have to move clearly more than their usual ups and downs.</p>
+    </section>
+
     <section class="charts" id="charts-section" aria-labelledby="charts-title" hidden>
       <h2 id="charts-title">Over time</h2>
       <div class="views" id="ranges" role="group" aria-label="How far back"><button type="button" data-range="month">Month</button><button type="button" data-range="3months">3 months</button><button type="button" data-range="year">Year</button><button type="button" data-range="all">All</button></div>
@@ -102,6 +110,7 @@
   <script src="bar.js"></script>
   <script src="places.js"></script>
   <script src="sleep.js"></script>
+  <script src="fatloss.js"></script>
   <script src="week.js"></script>
   <script src="trends.js"></script>
   <script src="habits.js"></script>

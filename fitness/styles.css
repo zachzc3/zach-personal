@@ -160,3 +160,8 @@ figure { margin: 0; }
 /* Copy my week */
 .copy-week { margin-top: 20px; max-width: 760px; } #copy-note:not(:empty) { margin-top: 10px; }
 .copy-week textarea { display: block; width: 100%; margin-top: 4px; padding: 12px; border: 1px solid var(--steel); border-radius: 10px; background: var(--bg); color: var(--ink); font: 14px/1.5 inherit; font-family: inherit; resize: vertical; }
+
+/* Fat loss check */
+#fatloss-say { max-width: 62ch; }
+.fatloss td { text-align: left; } .fatloss th { width: 5em; vertical-align: top; } .fatloss details th { width: auto; } .fatloss details td { text-align: right; }
+#fatloss small { display: block; margin-top: 2px; max-width: 62ch; font-size: 14px; color: var(--soft); }

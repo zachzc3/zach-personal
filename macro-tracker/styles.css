@@ -1364,6 +1364,12 @@ a.nav-tab { text-decoration: none; white-space: nowrap; }
   }
 }
 
+@media (min-width: 681px) and (max-width: 860px) {
+  .topbar-inner { gap: 10px; padding: 10px 14px; }
+  .brand-mark, .btn kbd { display: none; }
+  .nav-tab { padding: 6px 9px; }
+}
+
 @media (max-width: 680px) {
   .topbar-inner { flex-wrap: wrap; padding: 10px 14px; gap: 10px; }
   .main-content { padding: 14px 14px 44px; }

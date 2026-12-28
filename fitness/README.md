@@ -51,6 +51,13 @@ Runs, rides, stairs, sports and other cardio are kept on their day, from an Appl
 - Walks are listed but not added to cardio minutes, because steps already cover them.
 - Shortcuts has no action of its own for workouts. The free Actions app adds Find Workout. The optional fields are `cardio`, `cardiostart` and `cardioend` (type, start and end, one line per workout), plus `cardiosource` and `cardiodistance`, which are used only if every workout has one. Up to 31 days can be sent, and sending a workout again doesn't duplicate it.
 
+## Calendar
+
+`calendar.html` shows a month at a time from what the other pages save. Days are marked L for lifting, C for cardio and W for a weigh-in, or shaded by sleep, steps or cardio. Tap a day for everything on it. The address keeps the day and view, such as `calendar.html#2026-03-14,sleep`.
+
+- Sleep is shown on the day you woke up, as Apple Health does.
+- Lifting from an Apple Health export has only a time and length. A workout logged in Workouts on the same day is shown instead.
+
 ## Weekly check-in
 
 Today compares the last 7 full days with the 7 before, and the arrows go back through earlier weeks. Food averages only use days with at least 800 calories logged. A change is shown only with 3 days in both weeks. The one thing to work on is picked in this order: sleep under 7 hours ([CDC](https://www.cdc.gov/sleep/about/index.html)), food logged on fewer than 4 days, protein under 90% of target, no workouts, then steps down by more than 15%.
@@ -70,6 +77,7 @@ The Coach page reads an Apple Health export, and the result syncs like everythin
 | File | What it does |
 |---|---|
 | `app.js`, `styles.css` | Today. The greeting uses the name in the Workouts settings |
+| `calendar.html`, `calendar.js` | Calendar |
 | `sync.js` | Splits, merges and syncs the data |
 | `bar.js` | The menu and sign-in on every page |
 | `config.js` | Project address and public key |

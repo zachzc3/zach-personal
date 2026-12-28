@@ -217,9 +217,9 @@ window.MacroCoach = (() => {
 
   // Apps copy workouts to each other, so when two sources cover the same time only one counts: Garmin, then a watch, then Strava.
   // Garmin also files lifting under HIIT, so its HIIT is dropped when a lifting app covers it and otherwise left for the person to decide.
+  const rank = w => w.src === "Connect" ? 0 : w.src === "Strava" ? 2 : 1;
+  const same = (a, b) => Math.min(a.to, b.to) - Math.max(a.from, b.from) > 0.5 * Math.min(a.to - a.from, b.to - b.from);
   function pickCardio(list) {
-    const rank = w => w.src === "Connect" ? 0 : w.src === "Strava" ? 2 : 1;
-    const same = (a, b) => Math.min(a.to, b.to) - Math.max(a.from, b.from) > 0.5 * Math.min(a.to - a.from, b.to - b.from);
     const lifting = list.filter(w => /strength/i.test(w.type)), kept = [], days = {};
     for (const w of list.filter(w => cardioKind(w.type) && w.to > w.from).sort((a, b) => rank(a) - rank(b) || a.from - b.from)) {
       const kind = cardioKind(w.type), min = Math.round(w.min);
@@ -231,6 +231,18 @@ window.MacroCoach = (() => {
       (days[at.slice(0, 10)] ??= []).push(one);
     }
     for (const list of Object.values(days)) list.sort((a, b) => a.at.localeCompare(b.at));
+    return days;
+  }
+
+  // Lifting from another app, such as Strong: only when and how long, because the export has no exercises
+  function pickLifts(list) {
+    const kept = [], days = {};
+    for (const w of list.filter(w => /strength/i.test(w.type) && w.to > w.from && w.min >= 1 && w.min <= 1440).sort((a, b) => a.from - b.from)) {
+      if (kept.some(k => same(k, w))) continue;
+      kept.push(w);
+      const at = new Date(w.from * 60000).toISOString();
+      (days[at.slice(0, 10)] ??= []).push({ at: at.slice(11, 16), min: Math.round(w.min) });
+    }
     return days;
   }
 
@@ -329,6 +341,7 @@ window.MacroCoach = (() => {
       got.bp = got.bp.filter(r => r.date <= exported);
     }
     for (const [day, list] of Object.entries(pickCardio(workouts))) if (!exported || day <= exported) dayOf(day).cardio = list;
+    for (const [day, list] of Object.entries(pickLifts(workouts))) if (!exported || day <= exported) dayOf(day).lifts = list;
     // Two sleep apps can cover the same night, so each night comes from one of them: Garmin, or else the longest
     const byNight = {};
     for (const [src, pieces] of Object.entries(sleep)) for (const n of nights(pieces)) {

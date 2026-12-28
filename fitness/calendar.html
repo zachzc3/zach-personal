@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; connect-src 'self' https://*.supabase.co; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'" />
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="theme-color" content="#16181d" />
+  <meta name="apple-mobile-web-app-title" content="Fitness" />
+  <title>Calendar - Fitness</title>
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" href="icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="icon-180.png" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <main>
+    <section class="cal-page" aria-labelledby="cal-title">
+      <div class="cal-top">
+        <h1 id="cal-title" aria-live="polite"></h1>
+        <label class="jump"><select id="jump" aria-label="Go to month"></select></label>
+        <div class="days"><button type="button" id="prev" aria-label="Earlier month">‹</button><button type="button" id="next" aria-label="Later month">›</button></div>
+      </div>
+      <p id="cal-sum"></p>
+      <div class="views" id="views" role="group" aria-label="Show"><button type="button" data-view="all">Overview</button><button type="button" data-view="sleep">Sleep</button><button type="button" data-view="steps">Steps</button><button type="button" data-view="cardio">Cardio</button></div>
+      <div class="dow" id="dow" aria-hidden="true"></div>
+      <div id="cal"></div>
+      <p id="cal-key"></p>
+    </section>
+    <section class="day" aria-labelledby="one-title">
+      <h2 id="one-title" tabindex="-1"></h2>
+      <div id="one"></div>
+    </section>
+  </main>
+  <script src="../coach/health.js"></script>
+  <script src="config.js"></script>
+  <script src="sync.js"></script>
+  <script src="bar.js"></script>
+  <script src="calendar.js"></script>
+</body>
+</html>

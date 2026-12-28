@@ -1,7 +1,7 @@
-// The bar across the top of Today, Food, Workouts and Body, with the sign-in. Load after sync.js.
+// The bar across the top of Today, Food, Workouts, Calendar and Body, with the sign-in. Load after sync.js.
 (() => {
   "use strict";
-  const LINKS = [["Today", "/zach-personal/fitness/"], ["Food", "/zach-personal/macro-tracker/"], ["Workouts", "/SETLOG/Workout_Tracker.html"], ["Body", "/zach-personal/coach/"]];
+  const LINKS = [["Today", "/zach-personal/fitness/"], ["Food", "/zach-personal/macro-tracker/"], ["Workouts", "/SETLOG/Workout_Tracker.html"], ["Calendar", "/zach-personal/fitness/calendar.html"], ["Body", "/zach-personal/coach/"]];
   const here = location.pathname.replace(/index\.html$/, "");
   const host = document.createElement("div");
   const root = host.attachShadow({ mode: "open" });
@@ -17,6 +17,8 @@
     .ok i { background: #35b36b; } .busy i { background: #4c8df0; } .held i, .error i { background: #ff6b57; } .offline i { background: #f0c419; }
     [hidden] { display: none !important; }
     :focus-visible { outline: 3px solid #8ab8ff; outline-offset: -3px; }
+    @media (max-width: 480px) { a { flex: 1 1 auto; font-size: 13px; padding: 0 2px; } .cloud { padding: 0 6px; font-size: 12px; } .cloud span { gap: 4px; } }
+    @media (max-width: 350px) { .cloud b { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
     dialog { width: min(400px, calc(100vw - 32px)); padding: 22px; border: 0; border-radius: 16px; background: #fff; color: #16181d; font-weight: 400; }
     dialog::backdrop { background: rgb(0 0 0 / .55); }
     h2 { margin: 0 0 6px; font-size: 21px; } p { margin: 0 0 14px; }

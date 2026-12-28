@@ -42,13 +42,14 @@
     return "";
   }
 
-  function drawCardio(acts, metric, today) {
+  function drawCardio(acts, metric, today, places) {
     const all = Object.keys(acts).filter(k => k <= today).sort().reverse().flatMap(day => cardioOf(acts[day]).map(c => ({ ...c, day, at: c.at || "" })).reverse())
       .map((c, i) => ({ ...c, i })), week = [0, 1, 2, 3, 4, 5, 6].map(i => H.shift(today, -i));
     const total = week.reduce((n, k) => n + counted(acts[k]), 0), walks = all.filter(c => c.kind === "Walk" && week.includes(c.day));
     $("cardio-sum").innerHTML = !all.length ? "Nothing yet. Add a session below." : `<strong>${mins(total)}</strong> in the last 7 days${walks.length ? `, plus ${walks.length} walk${walks.length === 1 ? "" : "s"} (${mins(walks.reduce((n, c) => n + c.min, 0))}) that your steps already cover` : ""}. The <a href="https://www.cdc.gov/physical-activity-basics/guidelines/adults.html">CDC suggests</a> 150 minutes of moderate or 75 of hard activity a week.`;
     $("cardio-list").innerHTML = all.slice(0, shownCardio).map(c => {
-      const name = c.unsure ? "HIIT or lifting" : c.kind, when = `${short(c.day)}${c.day.slice(0, 4) === today.slice(0, 4) ? "" : `, ${c.day.slice(0, 4)}`}${/^\d\d:\d\d$/.test(c.at) ? ` at ${clock(...c.at.split(":").map(Number))}` : ""}`;
+      const [at, late] = FitPlaces.time(places, c.day, c.at, c.off);
+      const name = c.unsure ? "HIIT or lifting" : c.kind, when = `${short(c.day)}${c.day.slice(0, 4) === today.slice(0, 4) ? "" : `, ${c.day.slice(0, 4)}`}${/^\d\d:\d\d$/.test(at) ? ` at ${clock(...at.split(":").map(Number))}${late}` : ""}`;
       const dist = c.km > 0 ? `, ${one(metric ? c.km : c.km / 1.609344)} ${metric ? "km" : "mi"}` : "";
       return `<li><span><strong>${esc(name)}</strong> ${mins(c.min)}${dist}<small>${esc(when)}${c.unsure ? ". Not counted yet" : ""}</small></span>${c.unsure ? `<button type="button" class="link" data-count="${c.i}">Count it</button>` : ""}<button type="button" class="link" data-remove="${c.i}" aria-label="Remove ${esc(name)}, ${esc(when)}">Remove</button></li>`;
     }).join("");
@@ -257,7 +258,7 @@
     for (const [k, a] of Object.entries(coach.activity || {})) if (a?.steps > 0) steps[k] = a.steps;
     const trained = {};
     for (const x of sessions) { const k = dayKey(new Date(x.date)); trained[k] = (trained[k] || 0) + (x.exercises || []).reduce((n, e) => n + (e.sets || []).filter(y => y.done).length, 0); }
-    drawCardio(coach.activity || {}, metric, today);
+    drawCardio(coach.activity || {}, metric, today, coach.places);
     drawCheck({ food, coach, trained, allWeights, metric, today });
     const cell = v => v ? `<td>${v}</td>` : `<td class="none">—</td>`;
     $("week").innerHTML = [0, 1, 2, 3, 4, 5, 6].map(i => {

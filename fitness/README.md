@@ -73,7 +73,7 @@ A row for every night of a month, from falling asleep to waking up, with the sun
 
 - Sunrise is worked out in `places.js` by [NOAA's method](https://gml.noaa.gov/grad/solcalc/calcdetails.html), so nothing is looked up online.
 - Home and trips are set under "Where you were". They're saved with the body data, so they sync privately and aren't in this repo.
-- An Apple Health export writes every time in the zone the phone was in on the day of the export. Nights from one keep that zone (`off`, minutes from UTC), so they can be shown on the clock where you were. The Shortcut sends local time already.
+- An Apple Health export writes every time in the zone the phone was in on the day of the export. Nights, cardio, lifting, weigh-ins and blood pressure from one keep that zone (`off`, minutes from UTC), so they can be shown on the clock where you were. Each stays on the day it was saved with, so something done after midnight there says so. The Shortcut sends local time already.
 
 ## When nothing new arrives
 

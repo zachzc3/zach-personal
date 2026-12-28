@@ -118,8 +118,8 @@
     const move = (r, fmt) => { if (r.before == null) return `As of ${short(r.last)}`; const d = r.now - r.before; return `${fmt(Math.abs(d)) === fmt(0) ? "Same as" : `${d > 0 ? "Up" : "Down"} ${fmt(Math.abs(d))} from`} 4 weeks earlier. ${short(r.last)}`; };
     const allWeights = weights(food, coach), w = weekly(allWeights, today), kg = n => one(metric ? n : n * H.LB), unit = metric ? "kg" : "lb";
     // The time belongs to one weight, so it's left out if that day's weight was changed afterwards
-    const seen = w && coach.body?.[w.last]?.weighed, timed = /^\d\d:\d\d$/.test(seen?.at) && Math.abs(seen.kg - allWeights[w.last]) < 0.06;
-    w ? stat("Weight, 7-day average", `${kg(w.now)} ${unit}`, move(w, kg), `Last: ${kg(allWeights[w.last])} ${unit}, ${w.last === today ? "today" : short(w.last)}${timed ? ` at ${clock(+seen.at.slice(0, 2), +seen.at.slice(3))}` : ""}`) : stat("Weight", "—", "Add it below");
+    const seen = w && coach.body?.[w.last]?.weighed, [seenAt, seenNote] = FitPlaces.time(coach.places, w?.last, seen?.at, seen?.off), timed = /^\d\d:\d\d$/.test(seen?.at) && Math.abs(seen.kg - allWeights[w.last]) < 0.06;
+    w ? stat("Weight, 7-day average", `${kg(w.now)} ${unit}`, move(w, kg), `Last: ${kg(allWeights[w.last])} ${unit}, ${w.last === today ? "today" : short(w.last)}${timed ? ` at ${clock(+seenAt.slice(0, 2), +seenAt.slice(3))}${seenNote}` : ""}`) : stat("Weight", "—", "Add it below");
     const steps = {};
     for (const [k, a] of Object.entries(coach.activity || {})) if (a?.steps > 0) steps[k] = a.steps;
     const s = weekly(steps, H.shift(today, -1));

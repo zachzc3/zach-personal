@@ -47,6 +47,17 @@ window.FitPlaces = (() => {
     try { return { ...sleep, start: there(sleep.start), end: there(sleep.end) }; } catch { return sleep; }
   }
 
+  // The same for one time of day, such as a run's or a weigh-in's. It stays on the day it was saved with, so the note says when
+  // the local clock had already passed midnight. Returns [HH:MM, note].
+  function time(places, day, at, off) {
+    const place = of(places, day);
+    if (!place || !Number.isFinite(off) || !/^\d\d:\d\d$/.test(at || "")) return [at, ""];
+    try {
+      const there = wall(Date.parse(`${day}T${at}:00Z`) - off * 60000, place.tz), d = there.slice(0, 10);
+      return [there.slice(11), d > day ? ", after midnight" : d < day ? ", the night before" : ""];
+    } catch { return [at, ""]; }
+  }
+
   // Sunrise by NOAA's method (gml.noaa.gov/grad/solcalc), good to about a minute. The sun's top edge at the horizon is 90.833 degrees.
   // Returns minutes after midnight on that day's clock, or null where the sun doesn't rise.
   function sunrise(place, day) {
@@ -68,5 +79,5 @@ window.FitPlaces = (() => {
     return off * 1440 + +at.slice(11, 13) * 60 + +at.slice(14, 16);
   }
 
-  return { CITIES, of, night, sunrise };
+  return { CITIES, of, night, time, sunrise };
 })();

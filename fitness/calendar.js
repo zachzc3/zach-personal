@@ -46,9 +46,9 @@
     const a = coach?.activity?.[day];
     if (!a) return;
     const cardio = (a.cardio || []).map(c => ({ ...c })), lifts = (a.lifts || []).map(l => ({ ...l }));
-    const c = cardio.find(x => x.at === at && x.kind === "HIIT"), l = lifts.findIndex(x => x.at === at);
-    if (toCardio && l >= 0) { if (c) delete c.gone; else cardio.push({ at, kind: "HIIT", min: lifts[l].min }); lifts.splice(l, 1); }
-    else if (!toCardio && c && !c.gone) { c.gone = true; if (l < 0) lifts.push({ at, min: c.min, hiit: true }); }
+    const c = cardio.find(x => x.at === at && x.kind === "HIIT"), l = lifts.findIndex(x => x.at === at), off = (c || lifts[l])?.off;
+    if (toCardio && l >= 0) { if (c) delete c.gone; else cardio.push({ at, kind: "HIIT", min: lifts[l].min, off }); lifts.splice(l, 1); }
+    else if (!toCardio && c && !c.gone) { c.gone = true; if (l < 0) lifts.push({ at, min: c.min, hiit: true, off }); }
     else return;
     const order = (x, y) => (x.at || "99").localeCompare(y.at || "99");
     coach.activity[day] = { ...a, cardio: cardio.sort(order), lifts: lifts.sort(order) };
@@ -126,6 +126,7 @@
   function drawDay() {
     const k = chosen, d = dayOf(k), out = [], put = (title, lines) => { lines = lines.filter(Boolean); if (lines.length) out.push(`<div><h3>${title}</h3>${lines.map(l => `<p>${l}</p>`).join("")}</div>`); };
     const small = t => `<small>${t}</small>`;
+    const when = x => { const [at, note] = FitPlaces.time(data.coach.places, k, x?.at, x?.off); return at && clock(at) ? ` ${small(`at ${clock(at)}${note}`)}` : ""; };
     $("one-title").textContent = asDate(k).toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric", year: "numeric" });
     put("Lifting", [
       ...d.sessions.flatMap(s => {
@@ -133,18 +134,18 @@
         const ex = (s.exercises || []).map(e => ({ name: e.name, sets: (e.sets || []).filter(x => x.done), weighted: e.usesWeight })).filter(e => e.sets.length);
         return [`<strong>${esc(s.name || "Workout")}</strong>${min > 0 && min < 360 ? ` ${span(min)}` : ""}`, ...ex.map(e => { const top = Math.max(0, ...e.sets.map(x => Number(x.weight) || 0)); return `${esc(e.name)} ${small(`${plural(e.sets.length, "set")}${e.weighted && top ? `, up to ${one(top)} lb` : ""}`)}`; })];
       }),
-      ...d.lifts.map(l => `<strong>${span(l.min)}</strong>${l.at ? ` ${small(`at ${clock(l.at)}`)}` : ""}${l.hiit && l.at ? ` <button type="button" class="link" data-cardio="${esc(l.at)}">It was HIIT</button>` : ""}`)
+      ...d.lifts.map(l => `<strong>${span(l.min)}</strong>${when(l)}${l.hiit && l.at ? ` <button type="button" class="link" data-cardio="${esc(l.at)}">It was HIIT</button>` : ""}`)
     ]);
-    put("Cardio", d.cardio.map(c => `<strong>${esc(c.unsure ? "HIIT or lifting" : c.kind)}</strong> ${span(c.min)}${dist(c.km)}${c.at ? ` ${small(`at ${clock(c.at)}`)}` : ""}${c.kind === "HIIT" && c.at ? ` <button type="button" class="link" data-lift="${esc(c.at)}">It was lifting</button>` : ""}`));
+    put("Cardio", d.cardio.map(c => `<strong>${esc(c.unsure ? "HIIT or lifting" : c.kind)}</strong> ${span(c.min)}${dist(c.km)}${when(c)}${c.kind === "HIIT" && c.at ? ` <button type="button" class="link" data-lift="${esc(c.at)}">It was lifting</button>` : ""}`));
     const s = d.sleep;
     put("Sleep the night before", [s && `<strong>${span(s.asleep)}</strong>${s.start && s.end ? ` ${small(`${clock(s.start.slice(11))} to ${clock(s.end.slice(11))}`)}` : ""}`,
       s && (s.deep || s.rem) && small(`Deep ${span(s.deep || 0)}, REM ${span(s.rem || 0)}, awake ${span(s.awake || 0)}`), d.score > 0 && `Sleep score ${whole(d.score)}`]);
     put("Activity", [d.steps && `<strong>${whole(d.steps)}</strong> steps`, d.kcal > 0 && `${whole(d.kcal)} calories burned ${small("Garmin estimate")}`, d.rhr > 0 && `Resting heart rate ${whole(d.rhr)}`]);
     const sum = f => d.food.reduce((n, e) => n + (Number(e[f]) || 0), 0);
     put("Food", d.food.length ? [`<strong>${whole(sum("cal"))}</strong> calories, ${whole(sum("pro"))} g protein`, small(`${whole(sum("carb"))} g carbs, ${whole(sum("fat"))} g fat`), ...d.food.slice(0, 12).map(e => `${esc(e.name)} ${small(`${whole(Number(e.cal) || 0)} cal`)}`), d.food.length > 12 && small(`and ${d.food.length - 12} more`)] : []);
-    const at = d.body?.weighed && d.body.weighed.kg === d.kg ? clock(d.body.weighed.at) : "", cm = d.tape?.waist;
-    put("Body", [d.kg && `<strong>${weight(d.kg)}</strong>${at ? ` ${small(`at ${at}`)}` : ""}`, d.body?.fat > 0 && `Body fat ${one(d.body.fat)}% ${small("scale estimate")}`, cm > 0 && `Waist ${data.metric ? `${one(cm)} cm` : `${one(cm / H.CM_PER_IN)} in`}`]);
-    put("Blood pressure", d.bp.map(r => `<strong>${whole(r.sys)}/${whole(r.dia)}</strong>${r.minutes != null ? ` ${small(`at ${clock(`${String(Math.floor(r.minutes / 60)).padStart(2, "0")}:${String(r.minutes % 60).padStart(2, "0")}`)}`)}` : ""}`));
+    const at = d.body?.weighed && d.body.weighed.kg === d.kg ? when(d.body.weighed) : "", cm = d.tape?.waist;
+    put("Body", [d.kg && `<strong>${weight(d.kg)}</strong>${at}`, d.body?.fat > 0 && `Body fat ${one(d.body.fat)}% ${small("scale estimate")}`, cm > 0 && `Waist ${data.metric ? `${one(cm)} cm` : `${one(cm / H.CM_PER_IN)} in`}`]);
+    put("Blood pressure", d.bp.map(r => `<strong>${whole(r.sys)}/${whole(r.dia)}</strong>${r.minutes != null ? when({ at: `${String(Math.floor(r.minutes / 60)).padStart(2, "0")}:${String(r.minutes % 60).padStart(2, "0")}`, off: r.off }) : ""}`));
     $("one").innerHTML = out.join("") || `<p>${k === today ? "Nothing yet today." : "Nothing recorded this day."}</p>`;
   }
 

@@ -226,7 +226,7 @@ window.MacroCoach = (() => {
       const kind = cardioKind(w.type), min = Math.round(w.min);
       if (min < 1 || min > 1440 || (kind === "HIIT" && lifting.some(l => same(l, w))) || kept.some(k => k.src !== w.src && same(k, w))) continue;
       kept.push(w);
-      const at = new Date(w.from * 60000).toISOString(), one = { at: at.slice(11, 16), kind, min };
+      const at = new Date(w.from * 60000).toISOString(), one = { at: at.slice(11, 16), kind, min, ...w.zone };
       if (w.km > 0.05 && w.km < 500) one.km = Math.round(w.km * 100) / 100;
       (days[at.slice(0, 10)] ??= []).push(one);
     }
@@ -241,7 +241,7 @@ window.MacroCoach = (() => {
       if (kept.some(k => same(k, w))) continue;
       kept.push(w);
       const at = new Date(w.from * 60000).toISOString();
-      (days[at.slice(0, 10)] ??= []).push({ at: at.slice(11, 16), min: Math.round(w.min), ...(garminLift(w) ? { hiit: true } : {}) });
+      (days[at.slice(0, 10)] ??= []).push({ at: at.slice(11, 16), min: Math.round(w.min), ...(garminLift(w) ? { hiit: true } : {}), ...w.zone });
     }
     for (const list of Object.values(days)) list.sort((a, b) => a.at.localeCompare(b.at));
     return days;
@@ -249,6 +249,7 @@ window.MacroCoach = (() => {
 
   async function readAppleXml(stream, onProgress) {
     const first = { kg: {}, fat: {}, bmi: {}, waist: {} }, sums = { steps: {}, active: {}, resting: {} }, rhr = {}, pressure = {}, sleep = {}, zone = {}, workouts = [];
+    const zoneOf = t => { const z = / ([+-])(\d\d)(\d\d)$/.exec(t || ""); return z ? { off: (z[1] === "-" ? -1 : 1) * (z[2] * 60 + +z[3]) } : {}; }; // minutes from UTC, for FitPlaces
     const minuteOf = t => Math.floor(Date.parse(t.slice(0, 10) + "T" + t.slice(11, 16) + "Z") / 60000); // the clock time where it was recorded
     const toKm = (n, unit) => n * ({ km: 1, mi: 1.609344, m: 0.001, yd: 0.0009144, ft: 0.0003048 }[unit] || 0);
     const keepWorkout = tag => {
@@ -257,7 +258,7 @@ window.MacroCoach = (() => {
       if (tag.startsWith("<WorkoutS")) { if (/Distance/.test(a.type) && workouts.length) workouts.at(-1).km ||= toKm(Number(a.sum), a.unit); return; }
       if (!/^\d{4}-\d\d-\d\d \d\d:\d\d/.test(a.startDate || "") || !a.endDate) return;
       const from = minuteOf(a.startDate), to = minuteOf(a.endDate), min = Number(a.duration) * ({ s: 1 / 60, hr: 60 }[a.durationUnit] || 1);
-      workouts.push({ type: a.workoutActivityType || "", src: a.sourceName || "", from, to, min: min > 0 ? min : to - from, km: toKm(Number(a.totalDistance) || 0, a.totalDistanceUnit) });
+      workouts.push({ type: a.workoutActivityType || "", src: a.sourceName || "", from, to, min: min > 0 ? min : to - from, km: toKm(Number(a.totalDistance) || 0, a.totalDistanceUnit), zone: zoneOf(a.startDate) });
     };
     const keep = tag => {
       if (tag.startsWith("<W")) return keepWorkout(tag);
@@ -271,8 +272,7 @@ window.MacroCoach = (() => {
         const kind = STAGES.find(([re]) => re.test(a.value || ""))?.[1], from = minuteOf(at), to = minuteOf(a.endDate || "");
         if (kind && to > from && to - from < 960) {
           (sleep[a.sourceName || ""] ??= []).push([from, to, kind]);
-          const z = / ([+-])(\d\d)(\d\d)$/.exec(a.endDate);
-          if (z) zone[a.endDate.slice(0, 10)] = (z[1] === "-" ? -1 : 1) * (z[2] * 60 + +z[3]); // minutes from UTC
+          zone[a.endDate.slice(0, 10)] = zoneOf(a.endDate);
         }
         return;
       }
@@ -320,12 +320,12 @@ window.MacroCoach = (() => {
     for (const [day, [at, kg]] of Object.entries(first.kg)) {
       if (inside(kg, 20, 350) == null) { got.skipped++; continue; }
       const v = round(kg, 4), fat = inside(first.fat[day]?.[1], 2, 70), bmi = inside(first.bmi[day]?.[1], 8, 80);
-      got.body[day] = { kg: v, fat: fat == null ? null : round(fat, 1), muscleKg: null, bmi: bmi == null ? null : round(bmi, 1), weighed: { at: at.slice(11, 16), kg: v } };
+      got.body[day] = { kg: v, fat: fat == null ? null : round(fat, 1), muscleKg: null, bmi: bmi == null ? null : round(bmi, 1), weighed: { at: at.slice(11, 16), kg: v, ...zoneOf(at) } };
     }
     for (const [day, [, cm]] of Object.entries(first.waist)) if (validCm(cm)) got.tape[day] = { waist: round(cm, 2) };
     for (const [at, r] of Object.entries(pressure)) {
       const sys = Math.round(r.sys), dia = Math.round(r.dia);
-      if (validBp(sys, dia)) got.bp.push({ date: at.slice(0, 10), minutes: +at.slice(11, 13) * 60 + +at.slice(14, 16), sys, dia, pulse: null });
+      if (validBp(sys, dia)) got.bp.push({ date: at.slice(0, 10), minutes: +at.slice(11, 13) * 60 + +at.slice(14, 16), sys, dia, pulse: null, ...zoneOf(at) });
       else got.skipped++;
     }
     const dayOf = key => (got.activity[key] ??= { steps: null, kcal: null, active: null, rhr: null });
@@ -353,7 +353,7 @@ window.MacroCoach = (() => {
       const day = n.end.slice(0, 10), old = byNight[day];
       if (!old || src === "Connect" || (old.src !== "Connect" && n.asleep > old.n.asleep)) byNight[day] = { src, n };
     }
-    for (const [day, { n }] of Object.entries(byNight)) if (!exported || day <= exported) dayOf(shift(day, -1)).sleep = zone[day] == null ? n : { ...n, off: zone[day] };
+    for (const [day, { n }] of Object.entries(byNight)) if (!exported || day <= exported) dayOf(shift(day, -1)).sleep = { ...n, ...zone[day] };
     return got;
   }
 

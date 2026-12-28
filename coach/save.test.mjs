@@ -144,3 +144,24 @@ test("a sync problem after a good save isn't reported as a failed save", async (
   assert.equal(page.read(KEY).stepGoal, 10000);
   assert.doesNotMatch(toast(page), /storage/i);
 });
+
+// ---------- Garmin steps that disagree ----------
+const garminFile = days => JSON.stringify(Object.entries(days).map(([d, steps]) => ({ calendarDate: d, totalSteps: steps, totalKilocalories: 2400, activeKilocalories: 500, restingHeartRate: 55, durationInMilliseconds: 86400000 })));
+test("steps are never swapped for Garmin's lower number without asking", async () => {
+  const day = n => `2026-01-0${n}`, start = { [day(1)]: { steps: 10000, quarters: [1] }, [day(2)]: { steps: 12000 }, [day(3)]: { steps: 9000 }, [day(4)]: { steps: 5000 } };
+  const page = await open(demo({ activity: start })), steps = () => Object.values(page.read(KEY).activity).map(a => a.steps);
+  await addFile(page, "UDSFile_demo.json", garminFile({ [day(1)]: 5000, [day(2)]: 6000, [day(3)]: 3000, [day(4)]: 5100 }));
+  assert.deepEqual(steps(), [10000, 12000, 9000, 5100], "only the close one changed");
+  assert.equal(page.read(KEY).activity[day(1)].kcal, 2400, "the rest of Garmin's day is added");
+  assert.match(page.$("import-note").textContent, /steps for Jan 4/, "days that were kept aren't called added");
+  assert.match(page.$("steps-check-text").textContent, /3 days/);
+  assert.match(page.$("steps-check-text").textContent, /On 2 days the saved number is double/);
+
+  await page.$("steps-check").fire("click", { target: { id: "btn-steps-twice", dataset: {} } }); await page.settle();
+  assert.deepEqual(steps(), [5000, 6000, 9000, 5100]);
+  assert.equal(page.read(KEY).activity[day(1)].quarters, undefined);
+  await undo(page);
+  assert.deepEqual(steps(), [10000, 12000, 9000, 5100]);
+  await page.$("steps-check").fire("click", { target: { dataset: { garmin: day(3) } } }); await page.settle();
+  assert.deepEqual(steps(), [10000, 12000, 3000, 5100]);
+});

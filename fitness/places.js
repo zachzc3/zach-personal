@@ -43,8 +43,8 @@ window.FitPlaces = (() => {
   function night(places, day, sleep) {
     const place = of(places, day);
     if (!place || !Number.isFinite(sleep?.off) || !sleep.start || !sleep.end) return sleep;
-    const there = t => wall(Date.parse(`${t}:00Z`) - sleep.off * 60000, place.tz);
-    try { return { ...sleep, start: there(sleep.start), end: there(sleep.end) }; } catch { return sleep; }
+    const there = (t, off) => wall(Date.parse(`${t}:00Z`) - off * 60000, place.tz);
+    try { return { ...sleep, start: there(sleep.start, Number.isFinite(sleep.startOff) ? sleep.startOff : sleep.off), end: there(sleep.end, sleep.off) }; } catch { return sleep; }
   }
 
   // The same for one time of day, such as a run's or a weigh-in's. It stays on the day it was saved with, so the note says when

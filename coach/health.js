@@ -416,7 +416,7 @@ window.MacroCoach = (() => {
       if (!when || asleep < 60 || asleep > 1200 || !r.sleepStartTimestampGMT || !r.sleepEndTimestampGMT) { skipped++; continue; }
       const start = clock(r.sleepStartTimestampGMT), end = clock(r.sleepEndTimestampGMT), score = numberIn(r.sleepScores?.overallScore, 1, 100);
       activity[shift(when.key, -1)] = {
-        sleep: { start: start.at, end: end.at, asleep, deep: min("deep"), rem: min("rem"), light: min("light"), awake: min("awake"), off: end.off },
+        sleep: { start: start.at, end: end.at, asleep, deep: min("deep"), rem: min("rem"), light: min("light"), awake: min("awake"), off: end.off, ...(start.off !== end.off ? { startOff: start.off } : {}) }, // the two differ on a night the clocks changed
         ...(score ? { sleepScore: Math.round(score) } : {})
       };
     }

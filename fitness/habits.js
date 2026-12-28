@@ -37,11 +37,11 @@
       const drop = s.pairs.filter(p => p.clear && p.d <= -15).sort((a, b) => a.d - b.d)[0];
       return drop ? `The biggest drop is for nights that started ${lower(drop.b.name)}: <strong>${span(-drop.d)} less sleep</strong> than ${lower(drop.a.name)}.` : "No bedtime stands out from the one before it.";
     }
-    const [p] = s.pairs, [a, b] = s.groups, name = { work: ["after a workout", "without one"], late: ["when you finished before 8 PM", "later"], week: ["on Fridays and Saturdays", "on other nights"] }[s.id];
+    const [p] = s.pairs, [a, b] = s.groups, name = { work: ["after a workout", "nights without one"], late: ["after a workout that ended before 8 PM", "after a later one"], week: ["on Fridays and Saturdays", "other nights"] }[s.id];
     const said = [];
     if (p.clear && Math.abs(p.d) >= 10) said.push(`<strong>${span(Math.abs(p.d))} ${p.d < 0 ? "more" : "less"} sleep</strong>`);
     if (p.score?.clear && Math.abs(p.score.d) >= 2) { const n = Math.round(Math.abs(p.score.d)); said.push(`a score <strong>${n} points ${p.score.d < 0 ? "higher" : "lower"}</strong>`); }
-    return said.length ? `You get ${said.join(" and ")} ${name[0]} than ${name[1]}.` : `No clear difference between ${{ work: "workout days and other days", late: "finishing before 8 PM and later", week: "Fridays and Saturdays and the other nights" }[s.id]}.`;
+    return said.length ? `Nights ${name[0]} had ${said.join(" and ")} than ${name[1]}.` : `No clear difference between ${{ work: "workout days and other days", late: "finishing before 8 PM and later", week: "Fridays and Saturdays and the other nights" }[s.id]}.`;
   }
 
   let drawn = "";

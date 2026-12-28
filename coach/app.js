@@ -214,6 +214,7 @@
       : "MacroScale isn't connected yet. Open it once in this same browser and it will link up.";
     $("btn-remove").classList.toggle("hidden", !H.countOf(state));
     renderEntry(size, sizeUnit);
+    renderUnsure();
     renderBackup();
     $("report").classList.toggle("hidden", !hasData);
     document.querySelector("main").classList.toggle("empty-state", !hasData);
@@ -474,12 +475,18 @@
   }
 
   function change(label, edit) {
-    const before = { tape: state.tape, bp: state.bp };
+    const before = { tape: state.tape, bp: state.bp, activity: state.activity };
     if (!commit(edit)) { render(); showToast(saveProblem()); return false; }
     render();
     showToast(label, () => Object.assign(state, before));
     return true;
   }
+
+  $("steps-check").addEventListener("click", e => {
+    const one = e.target.dataset?.garmin;
+    if (one) useGarmin(unsure.filter(u => u.key === one));
+    else if (e.target.id === "btn-steps-twice") useGarmin(unsure.filter(u => isDouble(u) && state.activity[u.key]?.steps === u.saved));
+  });
 
   function addTape(e) {
     e.preventDefault();
@@ -529,16 +536,40 @@
   }
 
   // A Garmin file is the best source for a day, with two exceptions: a night that's already saved stays, and so do steps
-  // when Garmin counted far fewer, because the watch wasn't worn all day. Exactly double means Apple Health counted that day twice.
-  function garminDay(old, file) {
+  // when Garmin counted far fewer. The watch may not have been worn all day, or Apple Health may have counted twice, and
+  // the numbers can't say which, so those days are listed for a choice.
+  let unsure = []; // [{ key, saved, garmin }]
+  function garminDay(old, file, key) {
     const fresh = { ...file };
     if (old?.sleep) delete fresh.sleep;
     if (old?.sleepScore) delete fresh.sleepScore;
-    const twice = Math.abs(old?.steps / fresh.steps - 2) < 0.05;
-    if (fresh.steps != null && fresh.steps < old?.steps * 0.7 && !twice) fresh.steps = null;
+    if (fresh.steps != null && fresh.steps < old?.steps * 0.7) {
+      unsure = [...unsure.filter(u => u.key !== key), { key, saved: old.steps, garmin: fresh.steps }];
+      fresh.steps = null;
+    }
     const day = mergeDay({ steps: null, kcal: null, active: null, rhr: null, ...old }, fresh);
     if (fresh.kcal != null) delete day.phone;
     return day;
+  }
+
+  // Days whose saved steps were kept. One drops off the list once it's settled, and comes back if that's undone.
+  const isDouble = u => Math.abs(u.saved / u.garmin - 2) < 0.05;
+  function renderUnsure() {
+    const list = unsure.filter(u => state.activity[u.key]?.steps === u.saved).sort((a, b) => b.key.localeCompare(a.key)), twice = list.filter(isDouble);
+    $("steps-check").classList.toggle("hidden", !list.length);
+    if (!list.length) return;
+    $("steps-check-text").textContent = `Garmin counted far fewer steps on ${list.length === 1 ? "1 day" : `${list.length} days`}, so the saved numbers were kept. The watch may not have been worn all day.${twice.length ? ` On ${twice.length === 1 ? "1 day" : `${twice.length} days`} the saved number is double Garmin's, which usually means Apple Health counted twice.` : ""}`;
+    $("btn-steps-twice").classList.toggle("hidden", twice.length < 2);
+    $("btn-steps-twice").textContent = `Use Garmin's for the ${twice.length} doubled days`;
+    $("steps-check-rows").innerHTML = list.map(u => `<tr><th scope="row">${shortDate(u.key)}</th><td>${fmtInt(u.saved)}</td><td>${fmtInt(u.garmin)}${isDouble(u) ? " (half)" : ""}</td><td><button type="button" class="btn" data-garmin="${u.key}" aria-label="Use Garmin's steps for ${shortDate(u.key)}">Use</button></td></tr>`).join("");
+  }
+  // The hourly steps go too, because they add up to the old number
+  function useGarmin(list) {
+    change(list.length === 1 ? "Garmin's steps used" : `Garmin's steps used for ${list.length} days`, () => {
+      const activity = { ...state.activity };
+      for (const u of list) { const { quarters, ...day } = activity[u.key]; activity[u.key] = { ...day, steps: u.garmin }; }
+      state.activity = activity;
+    });
   }
 
   // sources: [{ name, read: async () => parsed }]
@@ -562,14 +593,14 @@
           if (got.fill) { if (same || !state.body[key]) state.body[key] = fillDay(state.body[key], got.body[key]); }
           else state.body[key] = same ? mergeDay(state.body[key], got.body[key]) : got.body[key];
         }
-        for (const key of stepDays) state.activity[key] = (got.fill ? fillDay : garminDay)(state.activity[key], got.activity[key]);
+        for (const key of stepDays) state.activity[key] = got.fill ? fillDay(state.activity[key], got.activity[key]) : garminDay(state.activity[key], got.activity[key], key);
         for (const key of tapeDays) state.tape[key] = got.fill ? { ...got.tape[key], ...state.tape[key] } : { ...state.tape[key], ...got.tape[key] };
         if (bpDays.length) state.bp = H.mergeBp(state.bp, got.bp);
         changed = true;
         const span = k => (k.length === 1 ? shortDate(k[0]) : `${k.length} days, ${shortDate(k[0])} to ${shortDate(k.at(-1))}`);
         const bits = [];
         if (bodyDays.length) bits.push(`weight for ${span(bodyDays)}`);
-        const walked = stepDays.filter(k => got.activity[k].steps != null), slept = stepDays.filter(k => got.activity[k].sleep);
+        const kept = new Set(got.fill ? [] : unsure.filter(u => state.activity[u.key]?.steps === u.saved).map(u => u.key)), walked = stepDays.filter(k => got.activity[k].steps != null && !kept.has(k)), slept = stepDays.filter(k => got.activity[k].sleep);
         if (walked.length) bits.push(`steps for ${span(walked)}`);
         if (slept.length) bits.push(`sleep for ${slept.length === 1 ? "1 night" : `${slept.length} nights`}`);
         const moved = stepDays.filter(k => got.activity[k].cardio);
@@ -578,6 +609,7 @@
         if (lifted.length) bits.push(`lifting for ${span(lifted)}`);
         if (got.fill && stepDays.some(k => got.activity[k].rhr != null)) bits.push("resting heart rate");
         if (got.fill && stepDays.some(k => got.activity[k].kcal != null)) bits.push("calories burned");
+        if (!bits.length && stepDays.length) bits.push(`calories and heart rate for ${span(stepDays)}`);
         if (tapeDays.length) bits.push(`measurements for ${span(tapeDays)}`);
         if (bpDays.length) bits.push(`blood pressure for ${span(bpDays)}`);
         messages.push(`Added ${bits.join(", ")}.${got.fill ? " Days you already had were kept." : ""}${got.skipped ? ` Skipped ${got.skipped} incomplete ${got.skipped === 1 ? "entry" : "entries"}.` : ""}`);
@@ -592,7 +624,7 @@
       note(saveProblem(), true);
     } else {
       note(messages.join(" "), failed);
-      if (changed) showToast("Data added", () => { restoreOld(); $("import-note").classList.add("hidden"); $("link-note").classList.add("hidden"); });
+      if (changed) showToast("Data added", () => { restoreOld(); unsure = []; $("import-note").classList.add("hidden"); $("link-note").classList.add("hidden"); });
     }
     render();
   }

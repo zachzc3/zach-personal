@@ -140,3 +140,7 @@ form .muted { margin-top: 10px; }
   header .wrap:first-child { gap: 2px; padding-left: 10px; padding-right: 10px; }
   header h1 { font-size: 24px; }
 }
+
+/* Days where Garmin and the saved steps disagree */
+#steps-check table { display: block; max-height: 340px; overflow-y: auto; margin-top: 10px; } #steps-check thead, #steps-check tbody { display: table; width: 100%; table-layout: fixed; }
+#steps-check th, #steps-check td { padding: 6px 4px; text-align: right; } #steps-check th:first-child { text-align: left; } #steps-check td .btn { min-width: 56px; padding: 0 8px; } #btn-steps-twice { margin-top: 8px; } #steps-check td:last-child { padding-right: 12px; }

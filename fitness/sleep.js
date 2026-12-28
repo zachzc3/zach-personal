@@ -42,11 +42,21 @@ window.FitSleep = (() => {
     return ends.length ? Math.max(...ends) : NaN;
   }
 
-  // The gap between two groups, and whether it's bigger than their usual night-to-night spread would give by chance
+  // The gap between two groups, and whether it stands out. Nights in the same week tend to be alike, so the spread is worked
+  // out week by week. Several comparisons are made at once, so the bar is higher than for one, and both halves of the year
+  // have to point the same way. a and b: [{ day, v }]
+  const CLEAR = 2.8, MIN_WEEKS = 6, HALF = 4;
   function gap(a, b) {
-    const spread = l => { const m = mean(l); return l.reduce((t, v) => t + (v - m) ** 2, 0) / (l.length - 1) / l.length; };
-    const d = mean(a) - mean(b);
-    return { d, clear: Math.abs(d) > 2 * Math.sqrt(spread(a) + spread(b)) };
+    const ma = mean(a.map(n => n.v)), mb = mean(b.map(n => n.v)), d = ma - mb, weeks = new Map();
+    const add = (list, m, sign) => { for (const n of list) { const w = Math.floor((H.daysBetween("2020-01-06", n.day)) / 7); weeks.set(w, (weeks.get(w) || 0) + sign * (n.v - m) / list.length); } };
+    add(a, ma, 1); add(b, mb, -1);
+    const n = weeks.size, error = Math.sqrt([...weeks.values()].reduce((t, u) => t + u * u, 0) * n / Math.max(1, n - 1));
+    const days = [...a, ...b].map(x => x.day).sort(), middle = days[Math.floor(days.length / 2)];
+    const steady = [x => x.day < middle, x => x.day >= middle].every(half => {
+      const x = a.filter(half), y = b.filter(half);
+      return x.length >= HALF && y.length >= HALF && Math.sign(mean(x.map(n => n.v)) - mean(y.map(n => n.v))) === Math.sign(d);
+    });
+    return { d, clear: n >= MIN_WEEKS && steady && Math.abs(d) > CLEAR * error };
   }
 
   // logged: days with a workout in the Workouts page. Compares the nights from the last year.
@@ -60,8 +70,8 @@ window.FitSleep = (() => {
       { id: "week", title: "Weekend or weeknight", groups: [["Friday and Saturday", n => n.dow === 5 || n.dow === 6], ["Other nights", n => n.dow !== 5 && n.dow !== 6]] }
     ].map(s => {
       const groups = s.groups.map(([name, is]) => {
-        const g = list.filter(is), scored = g.filter(n => n.score).map(n => n.score);
-        return { name, n: g.length, mins: g.map(n => n.asleep), scores: scored, asleep: g.length ? mean(g.map(n => n.asleep)) : null, score: scored.length >= MIN_NIGHTS ? mean(scored) : null };
+        const g = list.filter(is), scored = g.filter(n => n.score).map(n => ({ day: n.before, v: n.score }));
+        return { name, n: g.length, mins: g.map(n => ({ day: n.before, v: n.asleep })), scores: scored, asleep: g.length ? mean(g.map(n => n.asleep)) : null, score: scored.length >= MIN_NIGHTS ? mean(scored.map(n => n.v)) : null };
       });
       const shown = groups.filter(g => g.n >= MIN_NIGHTS);
       return { ...s, groups: shown, few: groups.filter(g => g.n && g.n < MIN_NIGHTS), pairs: shown.slice(1).map((g, i) => ({ a: shown[i], b: g, ...gap(g.mins, shown[i].mins),

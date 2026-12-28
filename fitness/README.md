@@ -84,7 +84,7 @@ Runs, rides, stairs, sports and other cardio are kept on their day, from an Appl
 Compares nights from the last 12 months by bedtime, workout or not, when the last workout ended, and weekend or weeknight.
 
 - A group needs 10 nights, and its score needs 10 scored nights. Smaller groups are named but not shown.
-- A difference is called out only if it's more than twice its standard error and at least 10 minutes of sleep (15 between bedtimes) or 2 points of score.
+- A difference is called out only if it's more than 2.8 times its standard error, points the same way in the earlier and later half of the nights, covers at least 6 weeks, and is at least 10 minutes of sleep (15 between bedtimes) or 2 points of score. The error is worked out week by week, because nights in one week tend to be alike.
 - Walks and unconfirmed HIIT don't count as workouts. A workout without a time is left out of the comparison by finish time.
 - The bedtime goal is saved with the body data as `sleepGoal`. Today counts the last 7 days, and only nights with sleep recorded.
 
@@ -102,13 +102,13 @@ Today shows a notice when the newest steps are from more than two days ago, afte
 
 ## Weekly check-in
 
-It compares the last 7 full days with the 7 before, and the arrows go back through earlier weeks. Food averages only use days with at least 800 calories logged. A change is shown only with 3 days in both weeks. The one thing to work on is picked in this order: sleep under 7 hours ([CDC](https://www.cdc.gov/sleep/about/index.html)), food logged on fewer than 4 days, protein under 90% of target, no workouts, then steps down by more than 15%.
+It compares the last 7 full days with the 7 before, and the arrows go back through earlier weeks. Food averages only use days with at least 800 calories logged. A change is shown only with 3 days in both weeks. The one thing to work on is picked in this order: sleep under 7 hours ([CDC](https://www.cdc.gov/sleep/about/index.html)), food logged on fewer than 4 days, protein under 90% of target, steps missing on more than 3 days (which means the phone isn't sending), no workouts, then steps down by more than 15%. A number that stopped arriving shows the date of its newest value. The 800 is this app's own guess at a fully logged day.
 
 ## Older history
 
 The Coach page reads an Apple Health export or a full Garmin export, and the result syncs like everything else.
 
-Garmin's export has nights and steps that never reached Apple Health. It adds missing nights and sleep scores, and replaces steps, resting heart rate and calories, except steps on days when the watch counted under 70% of what was already saved. If the saved steps are double Garmin's, Apple Health counted them twice and Garmin's number is used.
+Garmin's export has nights and steps that never reached Apple Health. It adds missing nights and sleep scores, and replaces steps, resting heart rate and calories, except steps on days when the watch counted under 70% of what was already saved. Those days are listed on the page with both numbers, and nothing changes until you pick Garmin's. Exactly double usually means Apple Health counted twice, so those can be switched together.
 
 ## Privacy
 

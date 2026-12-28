@@ -106,12 +106,19 @@
       ["Protein", k => log(k)?.pro, grams, "day"],
       ["Calories burned", k => acts[k]?.kcal, whole, "day"],
       ["Resting heart rate", k => acts[k]?.rhr, whole, "day"]
-    ].map(([label, get, fmt, word]) => { const a = range(now, get), b = range(then, get); return { label, a, b, fmt, word, now: a.length ? mean(a) : null, then: b.length ? mean(b) : null }; });
+    ].map(([label, get, fmt, word]) => { const a = range(now, get), b = range(then, get); return { label, get, a, b, fmt, word, now: a.length ? mean(a) : null, then: b.length ? mean(b) : null }; });
+    // When a number has stopped arriving, the newest one's date says so
+    const lag = r => {
+      if (weeksBack || r.get(end) > 0 || r.get(H.shift(end, -1)) > 0) return "";
+      let k = H.shift(end, -2);
+      for (let i = 0; i < 60; i++, k = H.shift(k, -1)) if (r.get(k) > 0) return `<small>Newest: ${short(r.word === "weigh-in" ? H.shift(k, 1) : k)}</small>`;
+      return "";
+    };
     const cell = (v, n, r) => v == null ? `<td class="none">—</td>` : `<td>${r.fmt(v)}${n < 7 ? `<small>${n} ${r.word}${n === 1 ? "" : "s"}</small>` : ""}</td>`;
     const change = (d, fmt) => fmt(Math.abs(d)) === fmt(0) ? "Same" : `${d > 0 ? "+" : "−"}${fmt(Math.abs(d))}`;
     const did = list => list.filter(k => trained[k] > 0 || lifted(acts[k])), anyLifts = Object.keys(trained).length || Object.values(acts).some(lifted), w = [did(now).length, did(then).length], sets = [now, then].map(l => l.reduce((n, k) => n + (trained[k] || 0), 0));
     const gap = m => Math.round(m) < 60 ? `${Math.round(m)}m` : span(m);
-    $("check").innerHTML = rows.filter(r => r.a.length || r.b.length).map(r => `<tr><th scope="row">${r.label}</th>${cell(r.now, r.a.length, r)}${cell(r.then, r.b.length, r)}${r.a.length > 2 && r.b.length > 2 ? `<td>${change(r.now - r.then, r.fmt === span ? gap : r.fmt)}</td>` : `<td class="none">—</td>`}</tr>`).join("") +
+    $("check").innerHTML = rows.filter(r => r.a.length || r.b.length).map(r => `<tr><th scope="row">${r.label}${lag(r)}</th>${cell(r.now, r.a.length, r)}${cell(r.then, r.b.length, r)}${r.a.length > 2 && r.b.length > 2 ? `<td>${change(r.now - r.then, r.fmt === span ? gap : r.fmt)}</td>` : `<td class="none">—</td>`}</tr>`).join("") +
       (anyLifts ? `<tr><th scope="row">Lifting days</th>${w.map((n, i) => `<td>${n}${sets[i] ? `<small>${sets[i]} set${sets[i] === 1 ? "" : "s"}</small>` : ""}</td>`).join("")}<td>${change(w[0] - w[1], whole)}</td></tr>` : "");
     const moved = [now, then].map(l => l.reduce((n, k) => n + counted(acts[k]), 0));
     if (Object.values(acts).some(a => cardioOf(a).length)) $("check").innerHTML += `<tr><th scope="row">Cardio total</th>${moved.map(m => `<td>${mins(m)}</td>`).join("")}<td>${change(moved[0] - moved[1], mins)}</td></tr>`;
@@ -126,6 +133,7 @@
     const nudge = sl.a.length > 2 && sl.now < SLEEP_MIN ? `sleep. You averaged ${span(sl.now)} over ${sl.a.length} nights, and the <a href="https://www.cdc.gov/sleep/about/index.html">CDC suggests</a> at least 7 hours for adults.`
       : ca.a.length < 4 ? `logging food. ${ca.a.length ? `${ca.a.length} of 7 days were` : "No days were"} fully logged, so the food averages don't say much yet.`
       : goal > 0 && pr.now < goal * 0.9 ? `protein. You averaged ${grams(pr.now)} against your ${grams(goal)} target.`
+      : st.b.length > 2 && st.a.length < 4 ? `getting your numbers in. ${st.a.length ? `Only ${st.a.length} of 7 days have` : "No days have"} steps, so workouts from your phone may be missing too. Open Garmin Connect, then run the Shortcut.`
       : anyLifts && !w[0] && !moved[0] ? "a workout. None were logged this week."
       : st.a.length > 2 && st.b.length > 2 && st.now < st.then * 0.85 ? `steps. You averaged ${whole(st.now)} a day, down from ${whole(st.then)}.` : "";
     $("check-focus").innerHTML = weeksBack ? "" : nudge ? `<strong>One thing to work on:</strong> ${nudge}` : "Nothing stands out this week. Keep doing what you're doing.";

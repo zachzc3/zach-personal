@@ -1,8 +1,8 @@
-// Today: one screen of food, body and workouts, read from what the other three pages save.
+// Today: food against target, the newest body numbers and steps by hour, read from what the other pages save.
 (() => {
   "use strict";
   const H = window.MacroCoach, $ = id => document.getElementById(id);
-  const FOOD = "macroscale_v1", BODY = "coach_v1", SHOWN = [FOOD, BODY, "workout-sessions", "active-session", "profile"];
+  const FOOD = "macroscale_v1", BODY = "coach_v1", SHOWN = [FOOD, BODY, "active-session", "profile"];
   const read = key => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
   const whole = n => Math.round(n).toLocaleString(), one = n => (Math.round(n * 10) / 10).toFixed(1).replace(/\.0$/, "");
   const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -79,115 +79,24 @@
   });
   $("hours").addEventListener("pointerleave", e => { if (e.pointerType === "mouse") pick(null); });
 
-  // ==================== CARDIO ====================
-  // Kept on its day as activity[day].cardio: [{ at, kind, min, km, typed, unsure, gone }]. "gone" stays, so the Shortcut doesn't bring it back.
-  let shownCardio = 6;
-  const cardioOf = a => Array.isArray(a?.cardio) ? a.cardio.filter(c => c && !c.gone && c.min > 0) : [];
-  const counted = a => cardioOf(a).filter(c => c.kind !== "Walk" && !c.unsure).reduce((n, c) => n + c.min, 0);
-  const lifted = a => Array.isArray(a?.lifts) && a.lifts.length > 0; // from Garmin or Strong, without exercises
-  const mins = m => m < 60 ? `${Math.round(m)}m` : span(m);
-
-  function changeCardio(day, change) {
-    let coach;
-    try { coach = JSON.parse(localStorage.getItem(BODY)) || { app: "coach" }; } catch { return "Your saved body data can't be read, so nothing was changed."; }
-    const old = coach.activity?.[day], list = change(Array.isArray(old?.cardio) ? old.cardio.map(c => ({ ...c })) : []);
-    coach.activity = { ...coach.activity, [day]: { steps: null, kcal: null, active: null, rhr: null, ...old, cardio: list } };
-    try { localStorage.setItem(BODY, JSON.stringify(coach)); } catch { return "This browser is out of storage space, so nothing was saved."; }
-    FitSync.changed();
-    render();
-    return "";
-  }
-
-  function drawCardio(acts, metric, today) {
-    const all = Object.keys(acts).filter(k => k <= today).sort().reverse().flatMap(day => cardioOf(acts[day]).map(c => ({ ...c, day, at: c.at || "" })).reverse())
-      .map((c, i) => ({ ...c, i })), week = [0, 1, 2, 3, 4, 5, 6].map(i => H.shift(today, -i));
-    const total = week.reduce((n, k) => n + counted(acts[k]), 0), walks = all.filter(c => c.kind === "Walk" && week.includes(c.day));
-    $("cardio-sum").innerHTML = !all.length ? "Nothing yet. Add a session below." : `<strong>${mins(total)}</strong> in the last 7 days${walks.length ? `, plus ${walks.length} walk${walks.length === 1 ? "" : "s"} (${mins(walks.reduce((n, c) => n + c.min, 0))}) that your steps already cover` : ""}. The <a href="https://www.cdc.gov/physical-activity-basics/guidelines/adults.html">CDC suggests</a> 150 minutes of moderate or 75 of hard activity a week.`;
-    $("cardio-list").innerHTML = all.slice(0, shownCardio).map(c => {
-      const name = c.unsure ? "HIIT or lifting" : c.kind, when = `${short(c.day)}${c.day.slice(0, 4) === today.slice(0, 4) ? "" : `, ${c.day.slice(0, 4)}`}${/^\d\d:\d\d$/.test(c.at) ? ` at ${clock(...c.at.split(":").map(Number))}` : ""}`;
-      const dist = c.km > 0 ? `, ${one(metric ? c.km : c.km / 1.609344)} ${metric ? "km" : "mi"}` : "";
-      return `<li><span><strong>${esc(name)}</strong> ${mins(c.min)}${dist}<small>${esc(when)}${c.unsure ? ". Not counted yet" : ""}</small></span>${c.unsure ? `<button type="button" class="link" data-count="${c.i}">Count it</button>` : ""}<button type="button" class="link" data-remove="${c.i}" aria-label="Remove ${esc(name)}, ${esc(when)}">Remove</button></li>`;
-    }).join("");
-    $("cardio-more").hidden = all.length <= shownCardio;
-    $("cardio-more").onclick = () => { shownCardio += 20; render(); };
-    $("cardio-list").onclick = e => {
-      const b = e.target.closest("button"), c = all[b?.dataset.count ?? b?.dataset.remove];
-      if (!c) return;
-      const hit = x => (x.at || "") === c.at && x.kind === c.kind && x.min === c.min && !x.gone;
-      const say = changeCardio(c.day, list => { const at = list.findIndex(hit); if (at >= 0) { if (b.dataset.count) delete list[at].unsure; else if (list[at].typed) list.splice(at, 1); else list[at].gone = true; } return list; });
-      $("cardio-note").textContent = say || (b.dataset.count ? "Counted as cardio." : "Removed.");
-    };
-    $("c-dist-label").textContent = `${metric ? "Km" : "Miles"} (optional)`;
-    $("c-day").max = today;
-    if (!$("c-day").value) $("c-day").value = today;
-  }
-  $("cardio-add").addEventListener("submit", e => {
-    e.preventDefault();
-    const metric = (read(FOOD) || {}).profile?.unitSystem === "metric", today = dayKey(new Date()), say = t => { $("cardio-note").textContent = t; };
-    const min = Number($("c-min").value), dist = $("c-dist").value.trim(), far = Number(dist.replace(",", ".")), day = $("c-day").value || today;
-    if (!(min >= 1 && min <= 1440)) return say("Type how many minutes it took. Nothing was saved.");
-    if (dist && !(far > 0 && far <= 300)) return say("That distance doesn't look right. Nothing was saved.");
-    if (!/^\d{4}-\d\d-\d\d$/.test(day) || day > today) return say("Pick today or an earlier day. Nothing was saved.");
-    const item = { at: null, kind: $("c-kind").value, min: Math.round(min), typed: true };
-    if (dist) item.km = Math.round((metric ? far : far * 1.609344) * 100) / 100;
-    const problem = changeCardio(day, list => [...list, item]);
-    if (problem) return say(problem);
-    $("c-min").value = $("c-dist").value = "";
-    $("c-day").value = today;
-    say("Added.");
-  });
-
-  // ==================== WEEKLY CHECK-IN ====================
-  let weeksBack = 0;
-  const FULL_LOG = 800, SLEEP_MIN = 420; // Coach's rule for a fully logged day, and the CDC's 7 hours for adults
   const span = m => `${Math.floor(Math.round(m) / 60)}h ${Math.round(m) % 60}m`;
 
-  function drawCheck({ food, coach, trained, allWeights, metric, today }) {
-    const acts = coach.activity || {}, keys = [...Object.keys(acts), ...Object.keys(allWeights), ...Object.keys(food.diary || {}), ...Object.keys(trained)].filter(k => k < today || k in allWeights && k <= today).sort();
-    $("check-section").hidden = !keys.length;
-    if (!keys.length) return;
-    const lastWeek = Math.max(0, Math.floor((H.daysBetween(keys[0], today) - 1) / 7));
-    weeksBack = Math.min(weeksBack, lastWeek);
-    const end = H.shift(today, -1 - 7 * weeksBack), days = to => [6, 5, 4, 3, 2, 1, 0].map(i => H.shift(to, -i));
-    const now = days(end), then = days(H.shift(end, -7));
-    const range = (list, get) => list.map(get).filter(v => v > 0), log = k => { const e = eaten(food, k); return e.cal >= FULL_LOG ? e : null; };
-    const unit = metric ? "kg" : "lb", grams = n => `${whole(n)} g`;
-    // A night and a weigh-in both belong to the morning after the day they close
-    const rows = [
-      ["Weight", k => allWeights[H.shift(k, 1)] * (metric ? 1 : H.LB), n => `${one(n)} ${unit}`, "weigh-in"],
-      ["Sleep a night", k => acts[k]?.sleep?.asleep, span, "night"],
-      ["Steps a day", k => acts[k]?.steps, whole, "day"],
-      ["Calories eaten", k => log(k)?.cal, whole, "day"],
-      ["Protein", k => log(k)?.pro, grams, "day"],
-      ["Calories burned", k => acts[k]?.kcal, whole, "day"],
-      ["Resting heart rate", k => acts[k]?.rhr, whole, "day"]
-    ].map(([label, get, fmt, word]) => { const a = range(now, get), b = range(then, get); return { label, a, b, fmt, word, now: a.length ? mean(a) : null, then: b.length ? mean(b) : null }; });
-    const cell = (v, n, r) => v == null ? `<td class="none">—</td>` : `<td>${r.fmt(v)}${n < 7 ? `<small>${n} ${r.word}${n === 1 ? "" : "s"}</small>` : ""}</td>`;
-    const change = (d, fmt) => fmt(Math.abs(d)) === fmt(0) ? "Same" : `${d > 0 ? "+" : "−"}${fmt(Math.abs(d))}`;
-    const did = list => list.filter(k => trained[k] > 0 || lifted(acts[k])), anyLifts = Object.keys(trained).length || Object.values(acts).some(lifted), w = [did(now).length, did(then).length], sets = [now, then].map(l => l.reduce((n, k) => n + (trained[k] || 0), 0));
-    const gap = m => Math.round(m) < 60 ? `${Math.round(m)}m` : span(m);
-    $("check").innerHTML = rows.filter(r => r.a.length || r.b.length).map(r => `<tr><th scope="row">${r.label}</th>${cell(r.now, r.a.length, r)}${cell(r.then, r.b.length, r)}${r.a.length > 2 && r.b.length > 2 ? `<td>${change(r.now - r.then, r.fmt === span ? gap : r.fmt)}</td>` : `<td class="none">—</td>`}</tr>`).join("") +
-      (anyLifts ? `<tr><th scope="row">Lifting days</th>${w.map((n, i) => `<td>${n}${sets[i] ? `<small>${sets[i]} set${sets[i] === 1 ? "" : "s"}</small>` : ""}</td>`).join("")}<td>${change(w[0] - w[1], whole)}</td></tr>` : "");
-    const moved = [now, then].map(l => l.reduce((n, k) => n + counted(acts[k]), 0));
-    if (Object.values(acts).some(a => cardioOf(a).length)) $("check").innerHTML += `<tr><th scope="row">Cardio total</th>${moved.map(m => `<td>${mins(m)}</td>`).join("")}<td>${change(moved[0] - moved[1], mins)}</td></tr>`;
-    $("check-week").textContent = `${short(now[0])} to ${short(end)}`;
-    $("check-prev").disabled = weeksBack >= lastWeek;
-    $("check-next").disabled = !weeksBack;
-    $("check-prev").onclick = () => { weeksBack++; render(); };
-    $("check-next").onclick = () => { weeksBack--; render(); };
-
-    // One thing to work on, only for the newest week, and only from numbers that are there
-    const [, sl, st, ca, pr] = rows, goal = food.targets?.pro;
-    const nudge = sl.a.length > 2 && sl.now < SLEEP_MIN ? `sleep. You averaged ${span(sl.now)} over ${sl.a.length} nights, and the <a href="https://www.cdc.gov/sleep/about/index.html">CDC suggests</a> at least 7 hours for adults.`
-      : ca.a.length < 4 ? `logging food. ${ca.a.length ? `${ca.a.length} of 7 days were` : "No days were"} fully logged, so the food averages don't say much yet.`
-      : goal > 0 && pr.now < goal * 0.9 ? `protein. You averaged ${grams(pr.now)} against your ${grams(goal)} target.`
-      : anyLifts && !w[0] && !moved[0] ? "a workout. None were logged this week."
-      : st.a.length > 2 && st.b.length > 2 && st.now < st.then * 0.85 ? `steps. You averaged ${whole(st.now)} a day, down from ${whole(st.then)}.` : "";
-    $("check-focus").innerHTML = weeksBack ? "" : nudge ? `<strong>One thing to work on:</strong> ${nudge}` : "Nothing stands out this week. Keep doing what you're doing.";
+  // ==================== NOTHING NEW FROM THE PHONE ====================
+  // Yesterday's steps come with the next run of the Shortcut, so it only speaks up once two full days are missing.
+  // It waits for a sync first, because an old copy on this device would look the same.
+  const HIDE = "fitness_stale_hidden";
+  let synced = false;
+  function drawStale(acts, today) {
+    const sent = Object.keys(acts).filter(k => k < today && acts[k]?.steps > 0).sort(), last = sent.at(-1);
+    const show = synced && last && sent.some(k => acts[k].phone || acts[k].quarters) && last < H.shift(today, -2) && localStorage.getItem(HIDE) !== last;
+    $("stale").hidden = !show;
+    if (!show) return;
+    $("stale-text").innerHTML = `<strong>No new steps since ${esc(short(last))}.</strong> Open Garmin Connect and let it sync, then run Send to Fitness.`;
+    $("stale-hide").onclick = () => { try { localStorage.setItem(HIDE, last); } catch {} $("stale").hidden = true; };
   }
 
   function render() {
-    const food = read(FOOD) || {}, coach = read(BODY) || {}, sessions = read("workout-sessions") || [], active = read("active-session");
+    const food = read(FOOD) || {}, coach = read(BODY) || {}, active = read("active-session");
     const today = dayKey(new Date()), metric = food.profile?.unitSystem === "metric";
     const goal = food.targets, ate = eaten(food, today), logged = food.diary?.[today]?.length;
 
@@ -216,6 +125,7 @@
     const s = weekly(steps, H.shift(today, -1));
     s ? stat("Steps a day, 7-day average", whole(s.now), move(s, whole)) : stat("Steps", "—", "From Garmin or your Shortcut");
     drawHours(coach.activity || {});
+    drawStale(coach.activity || {}, today);
     const bp = (coach.bp || []).filter(r => r.date <= today), lastBp = bp.at(-1);
     if (lastBp) {
       const wk = bp.filter(r => r.date > H.shift(lastBp.date, -7));
@@ -245,16 +155,6 @@
     const severe = lastBp && lastBp.date > H.shift(today, -7) && (lastBp.sys > 180 || lastBp.dia > 120);
     $("alert").hidden = !severe;
     $("alert").textContent = severe ? `Your last reading was ${lastBp.sys}/${lastBp.dia}, which is above 180/120. Wait at least one minute and measure again. If it's still that high, call your doctor. Call 911 if you also have chest pain, shortness of breath, back pain, numbness, weakness, a change in vision or trouble speaking.` : "";
-
-    const trained = {};
-    for (const x of sessions) { const k = dayKey(new Date(x.date)); trained[k] = (trained[k] || 0) + (x.exercises || []).reduce((n, e) => n + (e.sets || []).filter(y => y.done).length, 0); }
-    drawCardio(coach.activity || {}, metric, today);
-    drawCheck({ food, coach, trained, allWeights, metric, today });
-    const cell = v => v ? `<td>${v}</td>` : `<td class="none">—</td>`;
-    $("week").innerHTML = [0, 1, 2, 3, 4, 5, 6].map(i => {
-      const k = H.shift(today, -i), e = eaten(food, k);
-      return `<tr><th scope="row">${i ? asDate(k).toLocaleDateString(undefined, { weekday: "short" }) : "Today"}</th>${cell(e.cal && whole(e.cal))}${cell(e.pro && `${whole(e.pro)} g`)}${cell(steps[k] && whole(steps[k]))}${cell(k in trained ? `${trained[k]} set${trained[k] === 1 ? "" : "s"}` : lifted(coach.activity?.[k]) && "Lifted")}</tr>`;
-    }).join("");
   }
 
   $("add").addEventListener("submit", e => {
@@ -289,5 +189,6 @@
   window.addEventListener("pageshow", render);
   let state;
   render();
-  FitSync.onStatus(s => { if (s.state !== state) { state = s.state; render(); } });
+  FitSync.onStatus(s => { if (s.state === "ok") synced = true; else if (s.state === "signedout" || s.state === "off") synced = false;
+    if (s.state !== state) { state = s.state; render(); } });
 })();

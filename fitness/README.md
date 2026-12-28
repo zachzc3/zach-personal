@@ -2,7 +2,7 @@
 
 One app for food, workouts and body numbers, linked between phone and computer with one private login.
 
-It joins three pages that still work on their own: Food ([MacroScale](../macro-tracker/)), Workouts ([SETLOG](https://github.com/zachzc3/SETLOG)) and Body ([Coach](../coach/)). `index.html` here is **Today**: food against target, body averages, a form for new readings, and the last 7 days. `bar.js` puts the same menu and sign-in on all four.
+It joins three pages that still work on their own: Food ([MacroScale](../macro-tracker/)), Workouts ([SETLOG](https://github.com/zachzc3/SETLOG)) and Body ([Coach](../coach/)). `index.html` here is **Today**: food against target, body averages, a form for new readings, and steps by hour. `bar.js` puts the same menu and sign-in on every page.
 
 ## Set it up
 
@@ -45,7 +45,7 @@ With `config.js` blank, everything stays in the browser and there is no sign-in 
 
 ## Cardio
 
-Runs, rides, stairs, sports and other cardio are kept on their day, from an Apple Health export, the Shortcut or typed on Today.
+Runs, rides, stairs, sports and other cardio are kept on their day, from an Apple Health export, the Shortcut or typed on Trends.
 
 - When two apps recorded the same time, one is kept: Garmin, then a watch, then Strava.
 - Garmin files lifting under HIIT, so its HIIT is saved as lifting. On the Calendar, "It was HIIT" switches one to cardio and "It was lifting" switches it back.
@@ -59,9 +59,21 @@ Runs, rides, stairs, sports and other cardio are kept on their day, from an Appl
 - Sleep is shown on the day you woke up, as Apple Health does.
 - Lifting from an Apple Health export has only a time and length. A workout logged in Workouts on the same day is shown instead.
 
+## Trends
+
+`trends.html` has the weekly check-in, charts, the last 7 days and cardio. The charts cover weight, body fat, sleep, steps and resting heart rate, over a month, 3 months, a year or everything, and the address keeps the choice, such as `trends.html#3months`.
+
+- Lines are the average of the 7 days up to each reading. Sleep, steps and heart rate need 3 of those 7 days. A line breaks where more than 14 days are missing, so a gap never looks like a trend.
+- Ranges over about 3 months leave out the single-day dots, and their tables show a row a month.
+- Body fat is the scale's estimate.
+
+## When nothing new arrives
+
+Today shows a notice when the newest steps are from more than two days ago, after a sync has finished. Usually Garmin Connect hasn't synced, so the Shortcut has nothing to send. Hide keeps it away until newer steps arrive and then stop again. It only appears for someone whose steps come from the Shortcut.
+
 ## Weekly check-in
 
-Today compares the last 7 full days with the 7 before, and the arrows go back through earlier weeks. Food averages only use days with at least 800 calories logged. A change is shown only with 3 days in both weeks. The one thing to work on is picked in this order: sleep under 7 hours ([CDC](https://www.cdc.gov/sleep/about/index.html)), food logged on fewer than 4 days, protein under 90% of target, no workouts, then steps down by more than 15%.
+It compares the last 7 full days with the 7 before, and the arrows go back through earlier weeks. Food averages only use days with at least 800 calories logged. A change is shown only with 3 days in both weeks. The one thing to work on is picked in this order: sleep under 7 hours ([CDC](https://www.cdc.gov/sleep/about/index.html)), food logged on fewer than 4 days, protein under 90% of target, no workouts, then steps down by more than 15%.
 
 ## Older history
 
@@ -79,6 +91,7 @@ The Coach page reads an Apple Health export, and the result syncs like everythin
 |---|---|
 | `app.js`, `styles.css` | Today. The greeting uses the name in the Workouts settings |
 | `calendar.html`, `calendar.js` | Calendar |
+| `trends.html`, `trends.js` | Trends |
 | `sync.js` | Splits, merges and syncs the data |
 | `bar.js` | The menu and sign-in on every page |
 | `config.js` | Project address and public key |

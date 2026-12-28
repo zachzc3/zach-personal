@@ -19,6 +19,7 @@
       <h1 id="day">Today</h1>
       <p id="date" hidden></p>
       <p id="headline"></p>
+      <div id="stale" class="notice" role="status" hidden><p id="stale-text"></p><button type="button" class="link" id="stale-hide">Hide</button></div>
       <svg id="bar" viewBox="0 0 720 220" role="img" aria-labelledby="bar-label"><title id="bar-label"></title></svg>
       <dl id="food"></dl>
       <p class="actions"><a class="btn" href="../macro-tracker/">Log food</a> <a class="btn" id="workout-btn" href="/SETLOG/Workout_Tracker.html">Start a workout</a></p>
@@ -52,36 +53,8 @@
       <details><summary>Show as a table</summary><table><thead><tr><th scope="col">Hour</th><th scope="col">Steps</th></tr></thead><tbody id="hours-table"></tbody></table></details>
     </section>
 
-    <section class="week" aria-labelledby="week-title">
-      <h2 id="week-title">Last 7 days</h2>
-      <table><thead><tr><th scope="col">Day</th><th scope="col">Calories</th><th scope="col">Protein</th><th scope="col">Steps</th><th scope="col">Workout</th></tr></thead><tbody id="week"></tbody></table>
-      <p class="more"><a href="../coach/">Charts, scale and Garmin files</a> <a href="/SETLOG/Workout_Tracker.html#body">Workout and body progress</a> <a href="../habits/">Daily Habits</a></p>
-    </section>
-
-    <section class="cardio" aria-labelledby="cardio-title">
-      <h2 id="cardio-title">Cardio</h2>
-      <p id="cardio-sum"></p>
-      <ul id="cardio-list"></ul>
-      <button type="button" class="link" id="cardio-more" hidden>Show more</button>
-      <form id="cardio-add" autocomplete="off">
-        <h3>Add cardio</h3>
-        <div class="fields">
-          <label>Type<select id="c-kind"><option>Run</option><option>Walk</option><option>Ride</option><option>Stairs</option><option>Elliptical</option><option>HIIT</option><option>Hike</option><option>Row</option><option>Swim</option><option>Tennis</option><option>Pickleball</option><option>Basketball</option><option>Dance</option><option>Cardio</option></select></label>
-          <label>Minutes<input id="c-min" inputmode="numeric" /></label>
-          <label><span id="c-dist-label">Miles (optional)</span><input id="c-dist" inputmode="decimal" /></label>
-          <label>Day<input id="c-day" type="date" /></label>
-        </div>
-        <button class="btn">Add cardio</button>
-        <p id="cardio-note" role="status"></p>
-      </form>
-    </section>
-
-    <section class="check" id="check-section" aria-labelledby="check-title" hidden>
-      <h2 id="check-title">Weekly check-in</h2>
-      <div class="days"><button type="button" id="check-prev" aria-label="Earlier week">‹</button><strong id="check-week"></strong><button type="button" id="check-next" aria-label="Later week">›</button></div>
-      <p id="check-focus" role="status"></p>
-      <table><thead><tr><th scope="col">Average</th><th scope="col">This week</th><th scope="col">Week before</th><th scope="col">Change</th></tr></thead><tbody id="check"></tbody></table>
-      <p class="fine">Weeks are 7 full days, so today isn't in yet. Calories and protein only use days with at least 800 calories logged. A change needs 3 days in both weeks.</p>
+    <section class="links" aria-label="More">
+      <p class="more"><a href="trends.html">Trends and weekly check-in</a> <a href="../coach/">Scale and Garmin files</a> <a href="/SETLOG/Workout_Tracker.html#body">Workout and body progress</a> <a href="../habits/">Daily Habits</a></p>
     </section>
   </main>
   <script src="../coach/health.js"></script>

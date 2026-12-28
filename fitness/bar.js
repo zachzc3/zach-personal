@@ -1,7 +1,7 @@
-// The bar across the top of Today, Food, Workouts, Calendar and Body, with the sign-in. Load after sync.js.
+// The bar across the top of Today, Food, Workouts, Calendar, Trends and Body, with the sign-in. Load after sync.js.
 (() => {
   "use strict";
-  const LINKS = [["Today", "/zach-personal/fitness/"], ["Food", "/zach-personal/macro-tracker/"], ["Workouts", "/SETLOG/Workout_Tracker.html"], ["Calendar", "/zach-personal/fitness/calendar.html"], ["Body", "/zach-personal/coach/"]];
+  const LINKS = [["Today", "/zach-personal/fitness/"], ["Food", "/zach-personal/macro-tracker/"], ["Workouts", "/SETLOG/Workout_Tracker.html"], ["Calendar", "/zach-personal/fitness/calendar.html"], ["Trends", "/zach-personal/fitness/trends.html"], ["Body", "/zach-personal/coach/"]];
   const here = location.pathname.replace(/index\.html$/, "");
   const host = document.createElement("div");
   const root = host.attachShadow({ mode: "open" });

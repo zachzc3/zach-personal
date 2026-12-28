@@ -143,6 +143,7 @@
     { id: "weight", name: "Weight", note: "", need: 1, get: d => Object.entries(d.allWeights).map(([k, kg]) => [k, metric ? kg : kg * H.LB]), fmt: n => `${one(n)} ${metric ? "kg" : "lb"}`, tick: n => one(n) },
     { id: "fat", name: "Body fat", note: "Scale estimate", need: 1, get: d => Object.entries(d.coach.body || {}).map(([k, b]) => [k, b?.fat]), fmt: n => `${one(n)}%`, tick: n => `${one(n)}%` },
     { id: "sleep", name: "Sleep a night", note: "Shown on the day you woke up.", need: 3, get: d => Object.entries(d.acts).map(([k, a]) => [H.shift(k, 1), a?.sleep?.asleep / 60]), fmt: n => span(n * 60), tick: n => `${one(n)}h`, line: [7, "7h, the CDC's minimum"] },
+    { id: "score", name: "Sleep score", note: "Garmin's score, out of 100. New ones come from a Garmin file or from typing them in on Today.", need: 3, get: d => Object.entries(d.acts).map(([k, a]) => [H.shift(k, 1), a?.sleepScore]), fmt: whole, tick: whole },
     { id: "steps", name: "Steps a day", note: "", need: 3, zero: true, get: d => Object.entries(d.acts).filter(([k]) => k < d.today).map(([k, a]) => [k, a?.steps]), fmt: whole, tick: whole },
     { id: "rhr", name: "Resting heart rate", note: "Beats a minute", need: 3, get: d => Object.entries(d.acts).map(([k, a]) => [k, a?.rhr]), fmt: whole, tick: whole }
   ];
@@ -177,7 +178,7 @@
     if (!pts.length) { plot.hidden = fig.querySelector("details").hidden = true; say.innerHTML = `Nothing in this time. The last one was ${longDate(c.points.at(-1).k)}.`; return; }
 
     const vals = [...line.map(p => p.avg), ...(dots || !line.length ? pts.map(p => p.v) : [])], lo = c.zero ? 0 : Math.min(...vals), hi = Math.max(...vals);
-    const rough = Math.max((hi - lo) / 3, c.id === "sleep" || c.id === "rhr" ? 1 : c.zero ? 100 : 0.5), ten = 10 ** Math.floor(Math.log10(rough)), step = [1, 2, 5, 10].map(n => n * ten).find(n => n >= rough * 0.999);
+    const rough = Math.max((hi - lo) / 3, ["sleep", "score", "rhr"].includes(c.id) ? 1 : c.zero ? 100 : 0.5), ten = 10 ** Math.floor(Math.log10(rough)), step = [1, 2, 5, 10].map(n => n * ten).find(n => n >= rough * 0.999);
     let min = Math.floor(lo / step + 1e-9) * step, max = Math.ceil(hi / step - 1e-9) * step;
     if (max - min < step) max = min + step;
     const days = Math.max(1, H.daysBetween(from, to)), x = k => L + H.daysBetween(from, k) / days * (W - L - R), y = v => T + (max - v) / (max - min) * (HT - T - B), f = n => n.toFixed(1);

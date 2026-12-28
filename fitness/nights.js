@@ -15,20 +15,8 @@
 
   let month = /(\d{4}-\d\d)$/.exec(location.hash)?.[1] || null, picked = null, rows = [], drawn = ""; // no month chosen means the newest one with a night in it
 
-  // Every time is in minutes from midnight at the start of the day you woke up, so an 11 PM bedtime is -60
-  function nightsOf(coach) {
-    const out = {};
-    for (const [k, a] of Object.entries(coach.activity || {})) {
-      if (!(a?.sleep?.asleep > 0) || !a.sleep.start || !a.sleep.end) continue;
-      const s = P.night(coach.places, H.shift(k, 1), a.sleep), day = s.end.slice(0, 10);
-      const at = t => H.daysBetween(day, t.slice(0, 10)) * 1440 + +t.slice(11, 13) * 60 + +t.slice(14, 16);
-      out[day] = { from: at(s.start), to: at(s.end), asleep: s.asleep };
-    }
-    return out;
-  }
-
   function render() {
-    const coach = read(), nights = nightsOf(coach), today = dayKey(new Date()), have = Object.keys(nights).filter(k => k <= today).sort();
+    const coach = read(), nights = FitSleep.nights(coach), today = dayKey(new Date()), have = Object.keys(nights).filter(k => k <= today).sort();
     $("nights-section").hidden = !have.length;
     drawPlaces(coach.places || {});
     if (!have.length) return;

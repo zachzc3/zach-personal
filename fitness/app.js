@@ -143,6 +143,13 @@
         [n.deep + n.rem > 0 && `Deep ${span(n.deep)}, REM ${span(n.rem)}`, score && `Score ${score}`].filter(Boolean).join(". "));
     } else if (!sc) stat("Sleep", "—", "From your Shortcut");
     if (sc && (!sl || sc.last !== sl.last)) stat("Sleep score, 7-day average", whole(sc.now), `${night(sc.last)}: ${scores[sc.last]}`);
+    const by = FitSleep.goal(coach);
+    if (by != null) {
+      const all = FitSleep.nights(coach), wk = FitSleep.kept(all, by, today, 7), last = all[today], late = last ? last.from - by : 0, tm = m => clock(Math.floor(((m + 1440) % 1440) / 60), (m + 1440) % 60);
+      stat(`Asleep by ${tm(by)}`, wk.of ? `${wk.met} of ${wk.of}` : "—", wk.of ? "Nights recorded in the last 7 days" : "No sleep recorded in the last 7 days",
+        last && `Last night: ${tm(last.from)}, ${late > 0 ? `${late < 60 ? `${late}m` : span(late)} late` : "made it"}`);
+    }
+    $("goal-link").textContent = by != null ? "Change your bedtime goal" : "Set a bedtime goal";
     const heart = weekly(pick7(a => a.rhr), today), burn = weekly(pick7(a => a.kcal), today);
     if (heart) stat("Resting heart rate, 7-day average", whole(heart.now), move(heart, whole));
     if (burn) stat("Calories burned a day, 7-day average", whole(burn.now), `Garmin estimate. ${short(burn.last)}`);

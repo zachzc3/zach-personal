@@ -34,6 +34,13 @@
       <div id="charts"></div>
     </section>
 
+    <section class="helps" id="helps-section" aria-labelledby="helps-title" hidden>
+      <h2 id="helps-title">What helps you sleep</h2>
+      <div class="goal"><label>Bedtime goal<select id="goal" aria-describedby="goal-note"></select></label><p id="goal-note" role="status"></p></div>
+      <div id="helps"></div>
+      <p class="fine">From the last 12 months. A group needs at least 10 nights. A difference is only called out when it's bigger than your usual night-to-night swings, and it's a pattern, not proof of what caused it. Walks don't count as workouts, and scores are Garmin's.</p>
+    </section>
+
     <section class="nights" id="nights-section" aria-labelledby="nights-title" hidden>
       <h2 id="nights-title">Bedtime and sunrise</h2>
       <div class="days"><button type="button" id="nights-prev" aria-label="Earlier month">‹</button><strong id="nights-month"></strong><button type="button" id="nights-next" aria-label="Later month">›</button></div>
@@ -88,7 +95,9 @@
   <script src="sync.js"></script>
   <script src="bar.js"></script>
   <script src="places.js"></script>
+  <script src="sleep.js"></script>
   <script src="trends.js"></script>
+  <script src="habits.js"></script>
   <script src="nights.js"></script>
 </body>
 </html>

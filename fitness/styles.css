@@ -125,6 +125,16 @@ figure { margin: 0; }
 .plot { --trend: light-dark(#2b62c9, #6f9df0); }
 @media (max-width: 720px) { #charts { grid-template-columns: minmax(0, 1fr); } }
 
+/* What helps you sleep */
+.helps { padding-top: 0; }
+.goal { display: flex; flex-wrap: wrap; align-items: end; gap: 10px 20px; margin-top: 14px; } .goal label { flex: 0 1 200px; } .goal p { flex: 1 1 260px; max-width: 62ch; padding-bottom: 10px; }
+#helps { columns: 2; column-gap: 40px; margin-top: 24px; } .cmp { break-inside: avoid; padding-bottom: 28px; }
+.cmp h3 + p { margin-top: 4px; } .cmp th small { display: block; font-size: 13px; font-weight: 400; color: var(--soft); } .cmp tbody th { width: 40%; font-size: 15px; }
+.cmp td, .cmp thead th { text-align: right; } .cmp .amount, .cmp thead th:nth-child(2), .cmp thead th:first-child { text-align: left; }
+.amount i { display: block; height: 8px; margin-top: 5px; border-radius: 0 4px 4px 0; background: light-dark(#2b62c9, #6f9df0); }
+.few { margin-top: 8px; font-size: 14px; color: var(--soft); }
+@media (max-width: 720px) { #helps { columns: 1; } }
+
 /* Bedtime and sunrise */
 .nights { padding-top: 0; --bed: light-dark(#2b62c9, #6f9df0); --sun: light-dark(#c26a00, #f2b632); --light: light-dark(#fdf3d3, #2b2614); }
 #nights-note { min-height: 3em; max-width: 70ch; }

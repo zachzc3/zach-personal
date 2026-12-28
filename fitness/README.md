@@ -61,11 +61,20 @@ Runs, rides, stairs, sports and other cardio are kept on their day, from an Appl
 
 ## Trends
 
-`trends.html` has the weekly check-in, charts, the last 7 days and cardio. The charts cover weight, body fat, sleep, steps and resting heart rate, over a month, 3 months, a year or everything, and the address keeps the choice, such as `trends.html#3months`.
+`trends.html` has the weekly check-in, charts, the last 7 days and cardio. The charts cover weight, body fat, sleep, sleep score, steps and resting heart rate, over a month, 3 months, a year or everything, and the address keeps the choice, such as `trends.html#3months`.
 
 - Lines are the average of the 7 days up to each reading. Sleep, steps and heart rate need 3 of those 7 days. A line breaks where more than 14 days are missing, so a gap never looks like a trend.
 - Ranges over about 3 months leave out the single-day dots, and their tables show a row a month.
 - Body fat is the scale's estimate.
+
+### What helps you sleep
+
+Compares nights from the last 12 months by bedtime, workout or not, when the last workout ended, and weekend or weeknight.
+
+- A group needs 10 nights, and its score needs 10 scored nights. Smaller groups are named but not shown.
+- A difference is called out only if it's more than twice its standard error and at least 10 minutes of sleep (15 between bedtimes) or 2 points of score.
+- Walks and unconfirmed HIIT don't count as workouts. A workout without a time is left out of the comparison by finish time.
+- The bedtime goal is saved with the body data as `sleepGoal`. Today counts the last 7 days, and only nights with sleep recorded.
 
 ### Bedtime and sunrise
 
@@ -102,6 +111,7 @@ Garmin's export has nights and steps that never reached Apple Health. It adds mi
 | `app.js`, `styles.css` | Today. The greeting uses the name in the Workouts settings |
 | `calendar.html`, `calendar.js` | Calendar |
 | `trends.html`, `trends.js` | Trends |
+| `sleep.js`, `habits.js` | Sleep shared by Today and Trends, and What helps you sleep with the bedtime goal |
 | `nights.js`, `places.js` | Bedtime and sunrise, and where each night was |
 | `sync.js` | Splits, merges and syncs the data |
 | `bar.js` | The menu and sign-in on every page |

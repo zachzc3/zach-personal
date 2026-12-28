@@ -104,6 +104,10 @@ Today shows a notice when the newest steps are from more than two days ago, afte
 
 It compares the last 7 full days with the 7 before, and the arrows go back through earlier weeks. Food averages only use days with at least 800 calories logged. A change is shown only with 3 days in both weeks. The one thing to work on is picked in this order: sleep under 7 hours ([CDC](https://www.cdc.gov/sleep/about/index.html)), food logged on fewer than 4 days, protein under 90% of target, steps missing on more than 3 days (which means the phone isn't sending), no workouts, then steps down by more than 15%. A number that stopped arriving shows the date of its newest value. The 800 is this app's own guess at a fully logged day.
 
+### Copy my week
+
+Copies the week being shown as plain text, to paste into a chat with an AI: targets, averages against the week before, each day, lifting with the best set and the time before, cardio, blood pressure and waist. It says what wasn't recorded. It leaves out names, places and logins, and the page sends it nowhere. `week.js` writes it.
+
 ## Older history
 
 The Coach page reads an Apple Health export or a full Garmin export, and the result syncs like everything else.
@@ -127,6 +131,7 @@ Garmin's export has nights and steps that never reached Apple Health. It adds mi
 | `nights.js`, `places.js` | Bedtime and sunrise, and where each night was |
 | `sync.js` | Splits, merges and syncs the data |
 | `bar.js` | The menu and sign-in on every page |
+| `week.js` | The text for Copy my week |
 | `backup.html`, `backup.js` | Backup and restore |
 | `sync.test.mjs`, `backup.test.mjs` | Tests with made-up data. Run `node --test fitness/*.test.mjs` |
 | `config.js` | Project address and public key |

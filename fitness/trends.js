@@ -87,7 +87,7 @@
   const FULL_LOG = 800, SLEEP_MIN = 420; // Coach's rule for a fully logged day, and the CDC's 7 hours for adults
   const span = m => `${Math.floor(Math.round(m) / 60)}h ${Math.round(m) % 60}m`;
 
-  function drawCheck({ food, coach, trained, allWeights, metric, today }) {
+  function drawCheck({ food, coach, sessions, trained, allWeights, metric, today }) {
     const acts = coach.activity || {}, keys = [...Object.keys(acts), ...Object.keys(allWeights), ...Object.keys(food.diary || {}), ...Object.keys(trained)].filter(k => k < today || k in allWeights && k <= today).sort();
     $("check-section").hidden = !keys.length;
     if (!keys.length) return;
@@ -128,6 +128,9 @@
     $("check-prev").onclick = () => { weeksBack++; render(); };
     $("check-next").onclick = () => { weeksBack--; render(); };
 
+    const week = FitWeek.text({ days: now, rows, change: r => change(r.now - r.then, r.fmt === span ? gap : r.fmt), food, coach, sessions, metric, eaten, full: FULL_LOG, dayKey, kg: allWeights, today });
+    if ($("copy-text").value !== week) { $("copy-text").value = week; $("copy-note").textContent = ""; }
+
     // One thing to work on, only for the newest week, and only from numbers that are there
     const [, sl, st, ca, pr] = rows, goal = food.targets?.pro;
     const nudge = sl.a.length > 2 && sl.now < SLEEP_MIN ? `sleep. You averaged ${span(sl.now)} over ${sl.a.length} nights, and the <a href="https://www.cdc.gov/sleep/about/index.html">CDC suggests</a> at least 7 hours for adults.`
@@ -138,6 +141,11 @@
       : st.a.length > 2 && st.b.length > 2 && st.now < st.then * 0.85 ? `steps. You averaged ${whole(st.now)} a day, down from ${whole(st.then)}.` : "";
     $("check-focus").innerHTML = weeksBack ? "" : nudge ? `<strong>One thing to work on:</strong> ${nudge}` : "Nothing stands out this week. Keep doing what you're doing.";
   }
+
+  $("copy-week").onclick = async () => {
+    try { await navigator.clipboard.writeText($("copy-text").value); $("copy-note").textContent = `Copied ${$("check-week").textContent}. Now paste it into a chat.`; }
+    catch { $("copy-see").open = true; $("copy-text").focus({ preventScroll: true }); $("copy-text").select(); $("copy-note").textContent = "This browser didn't allow copying. The text is selected below, so copy it from there."; }
+  };
 
   // ==================== CHARTS ====================
   const RANGES = { month: 30, "3months": 91, year: 365, all: 0 };
@@ -268,7 +276,7 @@
     const trained = {};
     for (const x of sessions) { const k = dayKey(new Date(x.date)); trained[k] = (trained[k] || 0) + (x.exercises || []).reduce((n, e) => n + (e.sets || []).filter(y => y.done).length, 0); }
     drawCardio(coach.activity || {}, metric, today, coach.places);
-    drawCheck({ food, coach, trained, allWeights, metric, today });
+    drawCheck({ food, coach, sessions, trained, allWeights, metric, today });
     const cell = v => v ? `<td>${v}</td>` : `<td class="none">—</td>`;
     $("week").innerHTML = [0, 1, 2, 3, 4, 5, 6].map(i => {
       const k = H.shift(today, -i), e = eaten(food, k);

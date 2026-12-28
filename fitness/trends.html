@@ -26,6 +26,12 @@
       <p id="check-focus" role="status"></p>
       <table><thead><tr><th scope="col">Average</th><th scope="col">This week</th><th scope="col">Week before</th><th scope="col">Change</th></tr></thead><tbody id="check"></tbody></table>
       <p class="fine">Weeks are 7 full days, so today isn't in yet. Calories and protein only use days with at least 800 calories logged. That cutoff is this app's guess at a fully logged day, not a health guideline. A change needs 3 days in both weeks.</p>
+      <div class="copy-week">
+        <button type="button" class="btn" id="copy-week">Copy my week</button>
+        <p id="copy-note" role="status"></p>
+        <p class="fine">Copies this week as text, to paste into Claude, Gemini or another AI. It has your health numbers but not your name or where you were. Nothing is sent until you paste it.</p>
+        <details id="copy-see"><summary>See what's copied</summary><textarea id="copy-text" rows="14" readonly aria-label="Your week as text"></textarea></details>
+      </div>
     </section>
     <section class="charts" id="charts-section" aria-labelledby="charts-title" hidden>
       <h2 id="charts-title">Over time</h2>
@@ -96,6 +102,7 @@
   <script src="bar.js"></script>
   <script src="places.js"></script>
   <script src="sleep.js"></script>
+  <script src="week.js"></script>
   <script src="trends.js"></script>
   <script src="habits.js"></script>
   <script src="nights.js"></script>

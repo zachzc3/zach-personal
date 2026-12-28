@@ -70,6 +70,7 @@ export function openPage({ html, scripts, saved = {}, failOn = () => false, conf
     matchMedia: () => ({ matches: false, addEventListener() {} }), scrollTo() {}, addEventListener: on, removeEventListener() {},
     setTimeout: () => 0, clearTimeout() {}, setInterval: () => 0, clearInterval() {}, requestAnimationFrame: () => 0,
     confirm: q => { page.asked.push(q); return page.confirm(q); }, alert() {}, fetch: () => { throw new Error("Tests must not use the network"); },
+    StorageEvent: class { constructor(type, o) { Object.assign(this, { type }, o); } }, dispatchEvent() {},
     FitSync: { changed: () => { page.syncs++; } }
   };
   window.window = window.self = window.globalThis = window;

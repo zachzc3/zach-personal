@@ -4,12 +4,14 @@
 // splits that copy into small items (one food entry, one weigh-in, one workout), and trades only the
 // items that changed. "Base" is what this browser and the server last agreed on. Comparing with it
 // shows which side changed something, so two devices can add things without erasing each other.
+// A day of body data holds numbers from several places, so it is compared field by field. When the same field
+// changed in two places, this browser's version stays and the other is kept in "clashes" for the user to choose.
 window.FitSync = (() => {
   "use strict";
-  const BASE_KEY = "fit_base_v1", COPY_KEY = "fit_before_first_sync";
+  const BASE_KEY = "fit_base_v1", COPY_KEY = "fit_before_first_sync", CLASH_KEY = "fit_conflicts_v1", RESTORE_KEY = "fit_restore_v1";
   const LIB = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.58.0/dist/umd/supabase.js";
   const LIB_HASH = "sha384-KX6Y/AMIv9qA8TLCDul2JatZWeyrJVgj3Xu/0r30Nr05xO8md1+wHAgtdsRV9LoE";
-  const PAGE = 1000, CHUNK = 400, RECENT = 300;
+  const PAGE = 1000, CHUNK = 400, RECENT = 300, ONE_BY_ONE = 40, MAX_CLASHES = 100;
 
   // What each saved key holds. Settings that belong to one device ("local") never leave it.
   // A group with none of its "content" yet is a fresh copy: its default settings aren't sent.
@@ -119,25 +121,85 @@ window.FitSync = (() => {
     return out;
   }
 
+  // ==================== ONE DAY, FIELD BY FIELD ====================
+  const BY_FIELD = /^body\/(activity|body|tape)\//, LISTS = ["cardio", "lifts"];
+  const isObj = v => v !== null && typeof v === "object" && !Array.isArray(v);
+  const short = v => hash(v).slice(0, 8);
+  // Each entry of a list, numbered when two are the same
+  function entries(list) {
+    const seen = {};
+    return new Map((Array.isArray(list) ? list : []).map(x => { const h = short(x), n = seen[h] = (seen[h] || 0) + 1; return [n > 1 ? `${h}.${n}` : h, x]; }));
+  }
+  const mark = (k, v) => v === undefined ? undefined : LISTS.includes(k) && Array.isArray(v) ? [...entries(v).keys()].join(" ") : short(v);
+  const marks = v => isObj(v) ? Object.fromEntries(Object.entries(v).filter(([, x]) => x !== undefined).map(([k, x]) => [k, mark(k, x)])) : undefined;
+
+  // was: the marks both sides last agreed on, or undefined when that isn't known
+  function mergeList(mine, theirs, was) {
+    const a = entries(mine), b = entries(theirs), old = new Set(was ? was.split(" ") : []);
+    const keep = [...a].filter(([h]) => b.has(h) || !old.has(h)).map(([, x]) => x);
+    const spot = x => x?.at ? `${x.at} ${x.kind ?? ""}` : null, taken = new Map(keep.map(x => [spot(x), x]));
+    for (const [h, x] of b) {
+      if (a.has(h) || old.has(h)) continue;
+      const same = spot(x) && taken.get(spot(x));
+      if (!same) keep.push(x);
+      else if (x.gone) same.gone = true; // removed there, so it isn't brought back
+    }
+    return keep.sort((x, y) => String(x?.at || "99").localeCompare(String(y?.at || "99")));
+  }
+  function mergeDay(mine, theirs, was, theirsWins) {
+    const value = {}, kept = {}, other = {};
+    for (const k of new Set([...Object.keys(mine), ...Object.keys(theirs)])) {
+      const a = mine[k], b = theirs[k], ha = mark(k, a), hb = mark(k, b);
+      let v;
+      if (ha === hb) v = a;
+      else if (was && ha === was[k]) v = b;
+      else if (was && hb === was[k]) v = a;
+      else if (LISTS.includes(k)) v = mergeList(structuredClone(a ?? []), structuredClone(b ?? []), was?.[k]);
+      else if (a == null || b == null) v = a ?? b;
+      else { v = theirsWins ? b : a; kept[k] = v; other[k] = theirsWins ? a : b; }
+      if (v !== undefined) value[k] = v;
+    }
+    return { value, clash: Object.keys(other).length ? { kept, other } : null };
+  }
+
   // ==================== MERGE ====================
   // Compares this browser, the base and the server's news. Changes nothing itself.
-  // store: { key: data }, base: { h: { id: hash } }, rows: [{ id, value, deleted }]
+  // store: { key: data }, base: { h: { id: hash }, f: { id: marks } }, rows: [{ id, value, deleted }]
   function merge(store, base, rows) {
-    const h = { ...base.h }, local = new Map(), changes = {};
-    for (const key of KEYS) if (key in store) for (const [id, v] of split(key, store[key])) local.set(id, hash(v));
+    const h = { ...base.h }, f = { ...base.f }, local = new Map(), values = new Map(), changes = {}, clashes = [];
+    for (const key of KEYS) if (key in store) for (const [id, v] of split(key, store[key])) {
+      const x = hash(v);
+      local.set(id, x); values.set(id, v);
+      // A base from before days were compared by field: nothing changed here, so this is what was agreed
+      if (!f[id] && h[id] === x && BY_FIELD.test(id)) f[id] = marks(v);
+    }
+    const agree = (id, x, v) => { if (x === undefined) { delete h[id]; delete f[id]; } else { h[id] = x; if (BY_FIELD.test(id)) f[id] = marks(v); } };
     const take = row => (changes[keyOf[row.id.split("/")[0]]] ??= []).push(row);
     for (const row of rows) {
       const key = keyOf[row.id.split("/")[0]];
       if (!key || !(key in store)) continue; // from a newer version, or unreadable here
       const mine = local.get(row.id), was = h[row.id], theirs = row.deleted ? undefined : hash(row.value);
       const changedHere = mine !== was;
-      if (mine === theirs) { if (theirs === undefined) delete h[row.id]; else h[row.id] = theirs; continue; }
+      if (mine === theirs) { agree(row.id, theirs, row.value); continue; }
+      if (BY_FIELD.test(row.id) && changedHere && mine !== undefined && theirs !== undefined && theirs !== was && isObj(row.value) && isObj(values.get(row.id))) {
+        const m = mergeDay(values.get(row.id), row.value, was === undefined ? undefined : f[row.id], was === undefined), x = hash(m.value);
+        if (m.clash) clashes.push({ id: row.id, ...m.clash });
+        agree(row.id, theirs, row.value);
+        if (x !== mine) { take({ id: row.id, value: m.value, deleted: false }); local.set(row.id, x); }
+        continue;
+      }
       // Changed here since the last sync, and not a first meeting: keep mine and send it below.
       // But something deleted here and edited elsewhere comes back, so an edit is never lost.
-      if (changedHere && was !== undefined && mine !== undefined) { if (theirs === undefined) delete h[row.id]; else h[row.id] = theirs; continue; }
+      if (changedHere && was !== undefined && mine !== undefined) {
+        const own = values.get(row.id);
+        if (theirs !== undefined && theirs !== was && !/\/order$|^profile\//.test(row.id) && !(row.id === "active/it" && own?.id === row.value?.id)) clashes.push({ id: row.id, kept: own, other: row.value });
+        agree(row.id, theirs, row.value);
+        continue;
+      }
       if (mine === undefined && was !== undefined && theirs === was) continue;
       take(row);
-      if (theirs === undefined) { delete h[row.id]; local.delete(row.id); } else { h[row.id] = theirs; local.set(row.id, theirs); }
+      agree(row.id, theirs, row.value);
+      if (theirs === undefined) local.delete(row.id); else local.set(row.id, theirs);
     }
     const next = { ...store };
     for (const [key, list] of Object.entries(changes)) next[key] = apply(key, structuredClone(store[key]), list);
@@ -164,18 +226,31 @@ window.FitSync = (() => {
       (gone[key] ??= []).push(id);
     }
     // Something wiped a lot at once. That may be a mistake, so ask before removing it everywhere.
-    const held = [];
+    // So does losing the whole of one kind, such as every workout or every tape measurement.
+    const held = [], known = {}, count = (o, k) => { o[k] = (o[k] || 0) + 1; };
+    for (const id of Object.keys(h)) if (!isOrder(id)) { count(known, id.split("/")[0]); count(known, kindOf(id)); }
     for (const [key, ids] of Object.entries(gone)) {
-      const total = Object.keys(h).filter(id => keyOf[id.split("/")[0]] === key).length;
-      if (!base.allowRemoval && ids.length > 20 && ids.length > total * 0.3) held.push(...ids);
-      else for (const id of ids) send.push({ id, value: null, deleted: true });
+      const lost = ids.filter(id => !isOrder(id)), by = {}, hold = new Set();
+      for (const id of lost) count(by, kindOf(id));
+      if (lost.length > 20 && lost.length > known[STORES[key].name] * 0.3) lost.forEach(id => hold.add(kindOf(id)));
+      for (const [kind, n] of Object.entries(by)) if (kind.includes("/") && n > 1 && n === known[kind] && (n > 4 || ![...items[key].keys()].some(id => kindOf(id) === kind))) hold.add(kind);
+      for (const id of ids) {
+        // The user said yes to exactly these versions. Anything changed since is asked about again.
+        if ((isOrder(id) ? hold.size : hold.has(kindOf(id))) && base.allowRemoval?.[id] !== h[id]) held.push(id);
+        else send.push({ id, value: null, deleted: true });
+      }
     }
-    return { next, changed: Object.keys(changes), h, send, held };
+    return { next, changed: Object.keys(changes), h, f, send, held, clashes };
   }
+  const isOrder = id => id.endsWith("/order");
+  // What sort of thing an item is: "sessions/i", "body/tape", "food/diary". A single setting is its own kind, with no slash.
+  const kindOf = id => { const p = id.split("/"); return p.length > 2 ? `${p[0]}/${p[1]}` : p.join(" "); };
+  const KIND_NAMES = { "sessions/i": "workouts", "templates/i": "templates", "library/i": "exercises", "food/diary": "food entries", "food/weights": "typed weights", "food/coachWeights": "copied weights",
+    "food/customFoods": "your own foods", "food/recipes": "recipes", "body/body": "weigh-ins", "body/activity": "days of steps, sleep and activity", "body/tape": "measurements", "body/bp": "blood pressure readings" };
 
   // ==================== THIS BROWSER ====================
   const listeners = new Set();
-  let status = { state: "off", email: "", at: null, message: "", held: 0 };
+  let status = { state: "off", email: "", at: null, message: "", held: 0, groups: [], clashes: 0 };
   const cfg = () => {
     const c = window.FIT_CONFIG || {};
     if (c.url && c.key) return c;
@@ -200,6 +275,29 @@ window.FitSync = (() => {
     }
     return out;
   }
+  const readList = key => { try { const l = JSON.parse(localStorage.getItem(key)); return Array.isArray(l) ? l : []; } catch { return []; } };
+  const conflicts = () => readList(CLASH_KEY);
+  // Saved before anything is overwritten. If there's no room for it, the sync stops instead.
+  function noteClashes(found) {
+    const old = conflicts(), keyFor = c => hash([c.id, c.other]), have = new Set(old.map(c => c.key));
+    const fresh = found.map(c => ({ key: keyFor(c), at: new Date().toISOString(), ...c })).filter(c => !have.has(c.key));
+    if (fresh.length) localStorage.setItem(CLASH_KEY, JSON.stringify([...old, ...fresh].slice(-MAX_CLASHES)));
+  }
+  // The user picked a version. useOther puts the other one in place of what's here now.
+  function settle(clashKey, useOther) {
+    const list = conflicts(), c = list.find(x => x.key === clashKey);
+    if (!c) return;
+    if (useOther) {
+      const key = keyOf[c.id.split("/")[0]], store = readStore();
+      if (!(key in store)) throw new Error("The saved data on this device can't be read, so nothing was changed.");
+      const now = split(key, store[key]).get(c.id), value = BY_FIELD.test(c.id) ? { ...now, ...c.other } : c.other;
+      writeStore({ [key]: apply(key, store[key], [{ id: c.id, value, deleted: false }]) }, [key]);
+    }
+    localStorage.setItem(CLASH_KEY, JSON.stringify(list.filter(x => x.key !== clashKey)));
+    tell({ clashes: list.length - 1 });
+    changed();
+  }
+
   function writeStore(next, keys) {
     for (const key of keys) {
       if (next[key] == null) localStorage.removeItem(key);
@@ -208,6 +306,47 @@ window.FitSync = (() => {
     // The open page doesn't hear about its own browser's saves, so tell it to reload its copy
     for (const key of keys) window.dispatchEvent(new StorageEvent("storage", { key, newValue: localStorage.getItem(key) }));
   }
+
+  // ==================== RESTORING EVERYTHING ====================
+  // What was here is copied first. "working" means a restore was cut off, so the next page to open puts it back.
+  const readRestore = () => { try { const c = JSON.parse(localStorage.getItem(RESTORE_KEY)); return c && isObj(c.raw) ? c : null; } catch { return null; } };
+  const locked = job => navigator.locks ? navigator.locks.request("fit-sync", job) : Promise.resolve().then(job);
+  function putBack(raw) {
+    const keys = Object.keys(raw).filter(k => KEYS.includes(k));
+    for (const k of keys) localStorage.removeItem(k); // makes the room the old copy needs
+    for (const k of keys) if (raw[k] != null) localStorage.setItem(k, raw[k]);
+    for (const k of keys) window.dispatchEvent(new StorageEvent("storage", { key: k, newValue: raw[k] }));
+  }
+  function finishRestore() {
+    const c = readRestore();
+    if (c?.state !== "working") return;
+    putBack(c.raw);
+    localStorage.removeItem(RESTORE_KEY);
+  }
+  // next: { key: data } for the keys to replace. Nothing syncs until it's done.
+  const restore = next => locked(() => {
+    finishRestore();
+    const keys = Object.keys(next).filter(k => KEYS.includes(k)), raw = Object.fromEntries(keys.map(k => [k, localStorage.getItem(k)])), copy = { state: "working", at: new Date().toISOString(), raw };
+    try {
+      localStorage.setItem(RESTORE_KEY, JSON.stringify(copy));
+      if (hash(readRestore()) !== hash(copy)) throw new Error("copy");
+    } catch { throw new Error("There isn't room in this browser for a safety copy, so nothing was changed."); }
+    try { writeStore(next, keys); }
+    catch (e) {
+      console.warn("Restore:", e);
+      putBack(raw); localStorage.removeItem(RESTORE_KEY);
+      throw new Error("The restore didn't fit in this browser, so everything was put back.");
+    }
+    localStorage.setItem(RESTORE_KEY, JSON.stringify({ ...copy, state: "done" }));
+    changed();
+  });
+  const undoRestore = () => locked(() => {
+    const c = readRestore();
+    if (!c) throw new Error("There's no restore to undo on this device.");
+    putBack(c.raw);
+    localStorage.removeItem(RESTORE_KEY);
+    changed();
+  });
 
   // ==================== SERVER ====================
   let db = null, user = null, loading = null;
@@ -263,13 +402,61 @@ window.FitSync = (() => {
     return rows;
   }
 
+  // Saves items without undoing a change that reached the server after this browser last read it.
+  // Returns true if one had changed, so the round runs again with the new version.
+  async function upload(items, base, top) {
+    let missed = false;
+    const table = () => db.from("fit_items"), row = ({ id, value, deleted }) => ({ user_id: user.id, id, value, deleted });
+    const done = (part, saved) => {
+      const revs = new Map(saved.map(s => [s.id, s.rev]));
+      for (const p of part) {
+        if (!revs.has(p.id)) continue;
+        if (p.deleted) { delete base.h[p.id]; delete base.f[p.id]; if (base.allowRemoval) delete base.allowRemoval[p.id]; }
+        else { base.h[p.id] = p.h; if (BY_FIELD.test(p.id)) base.f[p.id] = marks(p.value); }
+        base.recent.push(revs.get(p.id));
+      }
+      writeBase(base);
+      return part.filter(p => !revs.has(p.id));
+    };
+    const fresh = items.filter(p => !p.deleted && base.h[p.id] === undefined), known = items.filter(p => p.deleted || base.h[p.id] !== undefined);
+    for (let i = 0; i < fresh.length; i += CHUNK) {
+      const part = fresh.slice(i, i + CHUNK);
+      // New ones are only added. One that turns out to be there already goes through the check below.
+      known.push(...done(part, ok(await table().upsert(part.map(row), { onConflict: "user_id,id", ignoreDuplicates: true }).select("id,rev"))));
+    }
+    if (known.length <= ONE_BY_ONE) {
+      for (let i = 0; i < known.length; i += 8) {
+        const part = known.slice(i, i + 8);
+        const saved = await Promise.all(part.map(async p => ok(await table().update({ value: p.value, deleted: p.deleted }).eq("id", p.id).lte("rev", top).select("id,rev"))));
+        if (done(part, saved.flat()).length) missed = true;
+      }
+      return missed;
+    }
+    // A big change, such as a new file: look for news just before each batch, because one request an item would take minutes
+    for (let i = 0; i < known.length; i += CHUNK) {
+      const own = new Set(base.recent), news = new Set(ok(await table().select("id,rev").gt("rev", top).order("rev").limit(PAGE)).filter(r => !own.has(r.rev)).map(r => r.id));
+      const part = known.slice(i, i + CHUNK).filter(p => !news.has(p.id));
+      if (part.length < Math.min(CHUNK, known.length - i)) missed = true;
+      if (part.length) done(part, ok(await table().upsert(part.map(row), { onConflict: "user_id,id" }).select("id,rev")));
+    }
+    return missed;
+  }
+
   async function round() {
+    for (let i = 0; i < 4; i++) {
+      const { held, missed } = await once();
+      if (!missed) return held;
+    }
+    throw new Error("Another device kept saving at the same time. This will try again soon.");
+  }
+  async function once() {
+    finishRestore();
     let base = readBase(user.id);
     // Data that vanished without being deleted (Safari can clear it) should come back, not be erased everywhere
     for (const key of KEYS) {
       if (STORES[key].root === "doc" || localStorage.getItem(key) != null) continue;
       const ids = Object.keys(base.h).filter(id => keyOf[id.split("/")[0]] === key);
-      if (ids.length) { ids.forEach(id => delete base.h[id]); base.cursor = 0; base.recent = []; }
+      if (ids.length) { ids.forEach(id => { delete base.h[id]; if (base.f) delete base.f[id]; }); base.cursor = 0; base.recent = []; }
     }
     const first = !base.cursor && !Object.keys(base.h).length;
     const news = await pull(base);
@@ -279,25 +466,33 @@ window.FitSync = (() => {
     // From here to writeBase nothing waits, so a save on the page can't slip in between
     if (first && !localStorage.getItem(COPY_KEY)) {
       const copy = Object.fromEntries(KEYS.map(k => [k, localStorage.getItem(k)]).filter(([, v]) => v != null));
-      if (Object.keys(copy).length) try { localStorage.setItem(COPY_KEY, JSON.stringify({ at: new Date().toISOString(), copy })); } catch { /* no room: the merge below still keeps every entry */ }
+      if (Object.keys(copy).length) try { localStorage.setItem(COPY_KEY, JSON.stringify({ at: new Date().toISOString(), copy })); } catch { throw new Error("There isn't room in this browser for a safety copy, so nothing was synced."); }
     }
     const m = merge(readStore(), base, rows);
     // Items from the old SETLOG copy aren't on the new table yet, so they still need sending
     const old = rows.filter(r => r.old && m.h[r.id] === hash(r.value));
     for (const r of old) { m.send.push({ id: r.id, value: r.value, deleted: false, h: m.h[r.id] }); delete m.h[r.id]; }
+    noteClashes(m.clashes);
     writeStore(m.next, m.changed);
-    base = { user: user.id, cursor: news.top, recent: [...news.recent].filter(r => r > news.top - RECENT), h: m.h };
+    base = { user: user.id, cursor: news.top, recent: [...news.recent].filter(r => r > news.top - RECENT), h: m.h, f: m.f, ...(base.allowRemoval && m.send.some(p => p.deleted) ? { allowRemoval: base.allowRemoval } : {}) };
     writeBase(base);
 
-    for (let i = 0; i < m.send.length; i += CHUNK) {
-      const part = m.send.slice(i, i + CHUNK);
-      const saved = ok(await db.from("fit_items").upsert(
-        part.map(({ id, value, deleted }) => ({ user_id: user.id, id, value, deleted })), { onConflict: "user_id,id" }).select("id,rev"));
-      for (const p of part) if (p.deleted) delete base.h[p.id]; else base.h[p.id] = p.h;
-      base.recent.push(...saved.map(s => s.rev));
-      writeBase(base);
-    }
-    return m.held.length;
+    const missed = await upload(m.send, base, news.top);
+    return { missed, held: m.held.map(id => [id, m.h[id]]) };
+  }
+
+  // What is waiting for a yes or no, by kind, with the days it covers
+  let waiting = [];
+  async function describe(held) {
+    const by = {};
+    for (const [id] of held) if (!isOrder(id)) (by[kindOf(id)] ??= []).push(id);
+    const dates = {};
+    // A workout's date is inside it, so ask the server. Without an answer the dates are left out.
+    if (by["sessions/i"]) try { for (const r of ok(await db.from("fit_items").select("id,value").like("id", "sessions/i/%").limit(PAGE))) dates[r.id] = String(r.value?.date || "").slice(0, 10); } catch { /* the count is enough */ }
+    return Object.entries(by).map(([kind, ids]) => {
+      const days = ids.map(id => dates[id] || /\d{4}-\d\d-\d\d/.exec(id)?.[0]).filter(Boolean).sort();
+      return { name: KIND_NAMES[kind] || "settings", count: ids.length, from: days[0] || null, to: days.at(-1) || null };
+    }).sort((x, y) => y.count - x.count);
   }
 
   let running = null, again = false, timer = null;
@@ -311,8 +506,9 @@ window.FitSync = (() => {
         await connect();
         if (!user) { tell({ state: "signedout", email: "" }); return; }
         if (status.state !== "ok") tell({ state: "busy", email: user.email });
-        const held = navigator.locks ? await navigator.locks.request("fit-sync", round) : await round();
-        tell({ state: held ? "held" : "ok", held, email: user.email, at: Date.now(), message: "" });
+        const held = await locked(round), groups = held.length ? await describe(held) : [];
+        waiting = held;
+        tell({ state: held.length ? "held" : "ok", held: held.length, groups, clashes: conflicts().length, email: user.email, at: Date.now(), message: "" });
       } catch (e) {
         const offline = !navigator.onLine || /fetch|network|load failed/i.test(e.message || "");
         tell({ state: offline ? "offline" : "error", message: offline ? "" : e.name === "QuotaExceededError" ? "This browser is out of storage space." : e.message || "Something went wrong." });
@@ -338,10 +534,10 @@ window.FitSync = (() => {
   // Answers to "a lot was removed here"
   async function answerHeld(removeEverywhere) {
     const base = readBase(user.id);
-    if (removeEverywhere) base.allowRemoval = true;
+    if (removeEverywhere) base.allowRemoval = Object.fromEntries(waiting); // only what was shown, in the version that was shown
     else {
       const store = readStore(), here = new Set(KEYS.flatMap(k => (k in store ? [...split(k, store[k]).keys()] : [])));
-      for (const id of Object.keys(base.h)) if (!here.has(id)) delete base.h[id];
+      for (const id of Object.keys(base.h)) if (!here.has(id)) { delete base.h[id]; if (base.f) delete base.f[id]; }
       base.cursor = 0; base.recent = [];
     }
     writeBase(base);
@@ -349,6 +545,7 @@ window.FitSync = (() => {
   }
 
   function start() {
+    locked(finishRestore).catch(e => console.warn("Restore:", e));
     if (!cfg()) return;
     sync();
     document.addEventListener("visibilitychange", () => { if (document.hidden) { if (timer) { clearTimeout(timer); timer = null; sync(); } } else sync(); });
@@ -356,8 +553,9 @@ window.FitSync = (() => {
     setInterval(() => { if (!document.hidden) sync(); }, 30000);
   }
 
-  return { start, sync, changed, signIn, signOut, answerHeld, COPY_KEY,
+  return { start, sync, changed, signIn, signOut, answerHeld, conflicts, settle, restore, undoRestore, readStore, split, apply, hash, COPY_KEY, KEYS, STORES, kindOf, KIND_NAMES,
+    get lastRestore() { const c = readRestore(); return c?.state === "done" ? c.at : null; },
     get status() { return status; }, get ready() { return !!cfg(); },
     onStatus(f) { listeners.add(f); f(status); return () => listeners.delete(f); },
-    _test: { split, apply, merge, hash, KEYS } };
+    _test: { split, apply, merge, mergeDay, hash, KEYS } };
 })();

@@ -19,12 +19,24 @@ With `config.js` blank, everything stays in the browser and there is no sign-in 
 
 - Each browser keeps a full copy, so logging works with no signal. It syncs after a save, when the page is opened or shown again, and every 30 seconds while it's open.
 - Data is split into small items, such as one food entry, weigh-in or workout. Only changed items are sent, so two devices can log at the same time.
-- If the same item was edited in two places, the last device to sync wins. If one deleted it and the other edited it, the edit is kept.
+- A day of body data is compared field by field, so steps from the phone and a run typed on the computer are both kept. Lists of cardio and lifting are combined.
+- If the same field, or the same food entry or workout, was changed in two places, the version on the device that syncs last is used and the other is kept on that device. The sync button then says Check and offers both. If one device deleted something and the other edited it, the edit is kept.
+- A save never overwrites a change that reached the server after this device last looked. It reads the change first and combines the two.
 - On a first sign-in, both sides are combined. Where they disagree about the same item or setting, the online version wins. A copy from before that is kept, and can be downloaded from the sync button.
-- If more than 20 items and over 30% of one kind disappear on a device, it asks before removing them everywhere.
+- It asks before removing things everywhere if more than 20 items and over 30% of the food, body or workout data disappear, or if every item of one kind does, such as all measurements. It says what and which dates. A yes covers only what was shown.
+- If there's no room for the copy made before a first sync, it stops and changes nothing.
 - SETLOG's earlier cloud copy (`kv_store`) is brought over at the first sign-in and never changed.
 - Themes, backup reminders and the Claude API key in the Workouts settings stay on each device. Daily Habits isn't included.
 - Deleted items stay in the table, marked as deleted, so other devices hear about it. Their contents are cleared.
+
+## Backup and restore
+
+`backup.html` makes one private file with everything the app syncs, and restores it. It leaves out the login, the API key and each device's own settings.
+
+- A file is checked completely before anything changes, and the page shows how many items of each kind would be added, changed or removed.
+- "Add what's missing" never changes what's already there. "Replace with the file" does, and synced devices follow.
+- What was there before is copied first. If the restore fails or the page closes partway, it's put back. "Undo it" puts it back later, until the next restore.
+- Backups made by the Food, Body and Workouts pages still go in on those pages.
 
 ## Health numbers from an iPhone Shortcut
 
@@ -101,7 +113,7 @@ Garmin's export has nights and steps that never reached Apple Health. It adds mi
 ## Privacy
 
 - Each account can only reach its own rows, and signed-out visitors get nothing. Someone without a login keeps everything in their own browser.
-- All `zachzc3.github.io` sites share browser storage, so code on any of them could read the saved sign-in. Don't add untrusted scripts to them.
+- All `zachzc3.github.io` sites share browser storage, so code on any of them could read the saved sign-in. Don't add untrusted scripts to them. Every page lists the only addresses it may contact in its Content-Security-Policy tag, so a new library or service has to be added there too.
 - Supabase's free plan pauses a project after about a week without use. The data on each device still works, and syncing returns once it's restarted from the dashboard.
 
 ## Files
@@ -115,6 +127,8 @@ Garmin's export has nights and steps that never reached Apple Health. It adds mi
 | `nights.js`, `places.js` | Bedtime and sunrise, and where each night was |
 | `sync.js` | Splits, merges and syncs the data |
 | `bar.js` | The menu and sign-in on every page |
+| `backup.html`, `backup.js` | Backup and restore |
+| `sync.test.mjs`, `backup.test.mjs` | Tests with made-up data. Run `node --test fitness/*.test.mjs` |
 | `config.js` | Project address and public key |
 | `supabase/schema.sql` | Table and access rules |
 | `supabase/shortcut.sql` | Receiver for the iPhone Shortcut |

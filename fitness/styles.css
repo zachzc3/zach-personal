@@ -150,3 +150,9 @@ figure { margin: 0; }
 .rows li { display: flex; align-items: center; gap: 4px; padding: 6px 0; border-bottom: 1px solid var(--line); }
 .rows span { flex: 1; } .rows small { display: block; font-size: 13px; color: var(--soft); }
 #nights-table th, #nights-table td { font-size: 14px; }
+
+/* Backup */
+.backup section + section { padding-top: 0; }
+.backup #have { margin: 14px 0; max-width: 70ch; } .backup label { display: block; max-width: 420px; margin-top: 14px; }
+.backup input[type=file] { padding: 11px 12px; } .backup [role=status], #mode-note, #undo-row { margin-top: 10px; max-width: 70ch; } #preview { max-width: 760px; margin-top: 18px; }
+.btn:disabled { opacity: .45; cursor: default; }

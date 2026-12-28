@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; connect-src 'self' https://*.supabase.co; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'" />
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="theme-color" content="#16181d" />
+  <meta name="apple-mobile-web-app-title" content="Fitness" />
+  <title>Backup - Fitness</title>
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" href="icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="icon-180.png" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <main class="backup">
+    <section aria-labelledby="page-title">
+      <h1 id="page-title">Backup</h1>
+      <p class="fine">One private file with your food, body numbers, workouts, templates, exercises and settings from this device. It leaves out your login and any API key.</p>
+      <p id="have"></p>
+      <button type="button" class="btn" id="save">Download backup</button>
+      <p id="save-note" role="status"></p>
+    </section>
+    <section aria-labelledby="restore-title">
+      <h2 id="restore-title">Restore</h2>
+      <p class="fine">Pick a file made on this page. You'll see what would change before anything does. Older Food, Body and Workouts backups still go in on their own pages.</p>
+      <label>Backup file<input type="file" id="file" accept=".json,application/json" /></label>
+      <p id="file-note" role="status"></p>
+      <div id="preview" hidden>
+        <div class="views" role="group" aria-label="How to restore"><button type="button" data-mode="add" aria-pressed="true">Add what's missing</button><button type="button" data-mode="replace" aria-pressed="false">Replace with the file</button></div>
+        <p id="mode-note"></p>
+        <table><thead><tr><th scope="col">Kind</th><th scope="col">Added</th><th scope="col">Changed</th><th scope="col">Removed</th></tr></thead><tbody id="rows"></tbody></table>
+        <p class="actions"><button type="button" class="btn" id="go">Restore</button></p>
+      </div>
+      <p id="undo-row" hidden><span id="undo-text"></span> <button type="button" class="link" id="undo">Undo it</button></p>
+      <p id="restore-note" role="status"></p>
+    </section>
+  </main>
+  <script src="config.js"></script>
+  <script src="sync.js"></script>
+  <script src="bar.js"></script>
+  <script src="backup.js"></script>
+</body>
+</html>

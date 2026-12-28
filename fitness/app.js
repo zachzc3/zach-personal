@@ -36,9 +36,9 @@
     const size = [196, 172, 146, 118], w = 34, gap = 6;
     const plates = parts.map((p, i) => {
       const h = size[i], y = 110 - h / 2, fill = h * Math.min(1, p.share), at = 250 - i * (w + gap) - w;
-      return [at, 720 - at - w].map((x, side) => `<clipPath id="c${i}${side}"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="7"/></clipPath>
+      return [at, 720 - at - w].map((x, side) => `<a href="#macro-${i}" tabindex="-1"><clipPath id="c${i}${side}"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="7"/></clipPath>
         <rect x="${x}" y="${y}" width="${w}" height="${h}" rx="7" fill="var(--bg)" stroke="var(--${p.color})" stroke-width="2.5"/>
-        <rect x="${x}" y="${y + h - fill}" width="${w}" height="${fill}" fill="var(--${p.color})" clip-path="url(#c${i}${side})"/>`).join("");
+        <rect class="fill" x="${x}" y="${y + h - fill}" width="${w}" height="${fill}" fill="var(--${p.color})" clip-path="url(#c${i}${side})"/></a>`).join("");
     }).join("");
     $("bar").innerHTML = `<title id="bar-label">${parts.map(p => `${p.label} ${Math.round(p.share * 100)}% of target`).join(", ")}</title>
       <rect x="12" y="102" width="696" height="16" rx="6" fill="var(--steel)"/><rect x="256" y="104" width="208" height="12" fill="var(--steel)"/>
@@ -98,23 +98,44 @@
   function render() {
     const food = read(FOOD) || {}, coach = read(BODY) || {}, active = read("active-session");
     const today = dayKey(new Date()), metric = food.profile?.unitSystem === "metric";
-    const goal = food.targets, ate = eaten(food, today), logged = food.diary?.[today]?.length;
+    const goal = { ...window.FitTargets, ...food.targets }, ate = eaten(food, today), logged = food.diary?.[today]?.length;
 
     // The name comes from the Workouts settings. Without one, the date is the heading.
     const name = String(read("profile")?.name || "").trim(), date = new Date().toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" });
     $("day").textContent = name ? `Hi, ${name}` : date;
     $("date").textContent = name ? date : "";
     $("date").hidden = !name;
-    const left = goal ? goal.cal - ate.cal : 0;
-    $("headline").textContent = !goal ? (FitSync.status.state === "signedout" ? "Sign in at the top to bring in your numbers, or start by logging some food." : "Log some food to start your day.")
-      : !logged ? `Nothing logged yet today. Your target is ${whole(goal.cal)} calories and ${whole(goal.pro)} g of protein.`
-      : `${left >= 0 ? `${whole(left)} calories left` : `${whole(-left)} calories over target`}${goal.pro > ate.pro ? `, with ${whole(goal.pro - ate.pro)} g of protein to go.` : ". Protein target reached."}`;
+    const left = Math.round(goal.cal - ate.cal);
+    $("headline").textContent = !logged
+      ? `${food.targets ? "Today's targets" : "Default targets"} · ${whole(goal.cal)} calories and ${whole(goal.pro)} g protein`
+      : `${whole(Math.abs(left))} calories ${left < 0 ? "over target" : "left"} · ${Math.round(goal.pro - ate.pro) > 0 ? whole(goal.pro - ate.pro) + " g protein left" : "Protein target reached ✓"}`;
     const parts = PLATES.map(([k, label, color]) => ({ label, color, share: goal?.[k] > 0 ? ate[k] / goal[k] : 0 }));
     drawBar(parts);
-    $("food").innerHTML = PLATES.map(([k, label, color, unit]) => `<div><dt style="--c: var(--${color})">${label}</dt><dd>${whole(ate[k])}${unit}<small>${goal ? `of ${whole(goal[k])}${unit}` : "No target yet"}</small></dd></div>`).join("");
+    $("food").innerHTML = PLATES.map(([k, label, color, unit], i) => {
+      const remaining = Math.round(goal[k] - ate[k]);
+      return `<div id="macro-${i}"><dt style="--c: var(--${color})">${label}</dt>
+        <dd>${whole(ate[k])}${unit}<small>of ${whole(goal[k])}${unit}</small>
+        <small>${remaining ? whole(Math.abs(remaining)) + unit + (remaining > 0 ? " left" : " over") : "Target met ✓"}</small></dd></div>`;
+    }).join("");
     $("workout-btn").textContent = active ? "Continue workout" : "Start a workout";
 
-    const stats = [], stat = (label, value, note, extra) => stats.push(`<div><dt>${label}</dt><dd>${value}<small>${esc(note)}</small>${extra ? `<small>${esc(extra)}</small>` : ""}</dd></div>`);
+    const stats = [], choices = [];
+    const hidden = new Set(read("fitness-hidden-metrics") || []);
+    function stat(label, value, note, extra) {
+      const key = label.split(",")[0];
+      const id = key.startsWith("Asleep") ? "bedtime" : key;
+      choices.push(`<label><input type="checkbox" value="${esc(id)}" ${hidden.has(id) ? "" : "checked"}> ${esc(key)}</label>`);
+      if (hidden.has(id)) return;
+      const [field, chart] = ({
+        Weight: ["weight", "weight"], Waist: ["waist"], "Blood pressure": ["sys"],
+        Sleep: ["score", "sleep"], "Sleep score": ["score", "score"],
+        "Steps a day": [null, "steps"], "Body fat": [null, "fat"],
+        "Resting heart rate": [null, "rhr"]
+      })[key] || [];
+      const link = field ? "#" + field : key === "Steps" ? "../coach/" : key.startsWith("Asleep") ? "trends.html#goal" : "trends.html" + (chart ? "#f-" + chart : "");
+      const historyLink = field && value !== "—" ? `<a class="history" href="${chart ? "trends.html#f-" + chart : "../coach/"}">History</a>` : "";
+      stats.push(`<div><dt><a href="${link}">${label}</a></dt><dd>${value}<small>${esc(note)}</small>${extra ? `<small>${esc(extra)}</small>` : ""}${historyLink}</dd></div>`);
+    }
     const move = (r, fmt) => { if (r.before == null) return `As of ${short(r.last)}`; const d = r.now - r.before; return `${fmt(Math.abs(d)) === fmt(0) ? "Same as" : `${d > 0 ? "Up" : "Down"} ${fmt(Math.abs(d))} from`} 4 weeks earlier. ${short(r.last)}`; };
     const allWeights = weights(food, coach), w = weekly(allWeights, today), kg = n => one(metric ? n : n * H.LB), unit = metric ? "kg" : "lb";
     // The time belongs to one weight, so it's left out if that day's weight was changed afterwards
@@ -156,6 +177,11 @@
     const fat = weekly(Object.fromEntries(Object.entries(coach.body || {}).filter(([, b]) => b?.fat > 0).map(([k, b]) => [k, b.fat])), today);
     if (fat) stat("Body fat, 7-day average", `${one(fat.now)}%`, `Scale estimate. ${short(fat.last)}`);
     $("stats").innerHTML = stats.join("");
+    const options = choices.join("");
+    if ($("choices").dataset.options !== options) {
+      $("choices").innerHTML = options;
+      $("choices").dataset.options = options;
+    }
     $("weight-label").textContent = `Weight (${metric ? "kg" : "lb"})`;
     $("waist-label").textContent = `Waist (${metric ? "cm" : "in"})`;
 
@@ -163,6 +189,16 @@
     $("alert").hidden = !severe;
     $("alert").textContent = severe ? `Your last reading was ${lastBp.sys}/${lastBp.dia}, which is above 180/120. Wait at least one minute and measure again. If it's still that high, call your doctor. Call 911 if you also have chest pain, shortness of breath, back pain, numbness, weakness, a change in vision or trouble speaking.` : "";
   }
+
+  $("choices").addEventListener("change", e => {
+    const hidden = new Set(read("fitness-hidden-metrics") || []);
+    const { value, checked } = e.target;
+    if (checked) hidden.delete(value);
+    else hidden.add(value);
+    localStorage.setItem("fitness-hidden-metrics", JSON.stringify([...hidden]));
+    render();
+    [...$("choices").querySelectorAll("input")].find(input => input.value === value)?.focus();
+  });
 
   $("add").addEventListener("submit", e => {
     e.preventDefault();

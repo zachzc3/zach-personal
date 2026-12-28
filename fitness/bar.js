@@ -3,6 +3,17 @@
   "use strict";
   const LINKS = [["Today", "/zach-personal/fitness/"], ["Food", "/zach-personal/macro-tracker/"], ["Workouts", "/SETLOG/Workout_Tracker.html"], ["Calendar", "/zach-personal/fitness/calendar.html"], ["Trends", "/zach-personal/fitness/trends.html"], ["Body", "/zach-personal/coach/"]];
   const here = location.pathname.replace(/index\.html$/, "");
+  if (here.startsWith("/zach-personal/fitness/")) {
+    const applyTheme = () => {
+      try {
+        const theme = JSON.parse(localStorage.getItem("macroscale_v1"))?.theme;
+        document.documentElement.style.colorScheme = ["dark", "light"].includes(theme) ? theme : "light dark";
+      } catch { /* Keep the system preference if storage is unavailable. */ }
+    };
+    applyTheme();
+    window.addEventListener("pageshow", applyTheme);
+    window.addEventListener("storage", e => { if (e.key === "macroscale_v1") applyTheme(); });
+  }
   const host = document.createElement("div");
   const root = host.attachShadow({ mode: "open" });
   root.innerHTML = `<style>
@@ -18,7 +29,11 @@
     [hidden] { display: none !important; }
     :focus-visible { outline: 3px solid #8ab8ff; outline-offset: -3px; }
     @media (max-width: 480px) { a { flex: 1 1 auto; font-size: 13px; padding: 0 2px; } .cloud { padding: 0 6px; font-size: 12px; } .cloud span { gap: 4px; } }
-    @media (max-width: 350px) { .cloud b { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
+    @media (max-width: 430px) {
+      nav { display: grid; grid-template-columns: repeat(3, 1fr) auto; }
+      nav a { font-size: 13px; min-height: 44px; }
+      .cloud { grid-column: 4; grid-row: 1 / 3; padding: 0 8px; }
+    }
     dialog { width: min(400px, calc(100vw - 32px)); padding: 22px; border: 0; border-radius: 16px; background: #fff; color: #16181d; font-weight: 400; }
     dialog::backdrop { background: rgb(0 0 0 / .55); }
     h2 { margin: 0 0 6px; font-size: 21px; } p { margin: 0 0 14px; }

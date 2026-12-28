@@ -165,3 +165,33 @@ figure { margin: 0; }
 #fatloss-say { max-width: 62ch; }
 .fatloss td { text-align: left; } .fatloss th { width: 5em; vertical-align: top; } .fatloss details th { width: auto; } .fatloss details td { text-align: right; }
 #fatloss small { display: block; margin-top: 2px; max-width: 62ch; font-size: 14px; color: var(--soft); }
+
+/* Today */
+.hero > :is(h1, #date, #headline) { max-width: 860px; margin-inline: auto; }
+#bar { max-width: 560px; }
+#food, #stats { gap: 12px; }
+#food > div, #stats > div {
+  padding: clamp(10px, 1.5vw, 18px);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--bg);
+  overflow-wrap: anywhere;
+}
+#food > div:target, #add input:target { outline: 3px solid var(--blue); }
+#food small:last-child { margin-top: 5px; font-weight: 600; }
+.shortcuts { margin-top: 12px; text-align: center; font-size: 14px; }
+.shortcuts a, .history { display: inline-block; padding: 10px 4px; }
+.shortcuts a, #stats a { text-underline-offset: 3px; }
+#stats > div { position: relative; background: var(--floor); }
+#stats dt a::after { position: absolute; inset: 0; content: ""; }
+#stats dd { margin-top: 6px; }
+.history { position: relative; font-size: 14px; }
+.hero .actions { margin-top: 6px; }
+@media (prefers-reduced-motion: no-preference) {
+  #bar .fill { transform-box: fill-box; transform-origin: bottom; animation: rise .45s ease-out; }
+  @keyframes rise { from { transform: scaleY(0); } }
+}
+.customize { margin-top: 10px; }
+#choices { display: flex; flex-wrap: wrap; gap: 0 16px; }
+#choices label { display: flex; align-items: center; min-height: 44px; gap: 6px; cursor: pointer; }
+#choices input { width: 18px; height: 18px; min-height: 0; margin: 0; }

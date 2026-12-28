@@ -16,17 +16,9 @@
   // ==================== DEFAULT STATE ====================
   function createDefaultState() {
     return {
-      theme: "light",
+      theme: matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light",
       welcomeDismissed: false,
-      targets: {
-        cal: 2200,
-        pro: 165,
-        carb: 220,
-        fat: 73,
-        fiber: 32,
-        sodium: 2300,
-        sugar: 50
-      },
+      targets: { ...window.FitTargets },
       profile: {
         sex: "male",
         age: 28,
@@ -2817,6 +2809,10 @@
     });
     const initialTab = window.location.hash.replace(/^#/, "");
     switchTab(VALID_TABS.includes(initialTab) ? initialTab : "diary", false);
+    if (initialTab === "log") {
+      history.replaceState(null, "", "#diary");
+      openLogFoodModal();
+    }
   }
 
   document.addEventListener("DOMContentLoaded", init);

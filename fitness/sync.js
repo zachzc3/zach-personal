@@ -245,7 +245,7 @@ window.FitSync = (() => {
   const isOrder = id => id.endsWith("/order");
   // What sort of thing an item is: "sessions/i", "body/tape", "food/diary". A single setting is its own kind, with no slash.
   const kindOf = id => { const p = id.split("/"); return p.length > 2 ? `${p[0]}/${p[1]}` : p.join(" "); };
-  const KIND_NAMES = { "sessions/i": "workouts", "templates/i": "templates", "library/i": "exercises", "food/diary": "food entries", "food/weights": "typed weights", "food/coachWeights": "copied weights",
+  const KIND_NAMES = { "sessions/i": "workouts", "templates/i": "templates", "library/i": "exercises", "food/diary": "food entries", "food/weights": "weights on the Food page", "food/coachWeights": "copied weights",
     "food/customFoods": "your own foods", "food/recipes": "recipes", "body/body": "weigh-ins", "body/activity": "days of steps, sleep and activity", "body/tape": "measurements", "body/bp": "blood pressure readings" };
 
   // ==================== THIS BROWSER ====================

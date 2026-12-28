@@ -75,7 +75,7 @@ window.FitBackup = (() => {
   function counts() {
     const n = {}, store = S.readStore();
     for (const key of S.KEYS) if (store[key] != null) for (const id of S.split(key, store[key]).keys()) { const k = S.KIND_NAMES[S.kindOf(id)]; if (k && k !== "copied weights") n[k] = (n[k] || 0) + 1; }
-    const list = Object.entries(n).map(([k, v]) => `${big(v)} ${v === 1 ? (k.startsWith("days of") ? k.replace("days", "day") : k.replace(/ies$/, "y").replace(/s$/, "")) : k}`);
+    const list = Object.entries(n).map(([k, v]) => `${big(v)} ${v === 1 ? (/^(days of|weights on)/.test(k) ? k.replace("days", "day").replace("weights", "weight") : k.replace(/ies$/, "y").replace(/s$/, "")) : k}`);
     $("have").textContent = list.length ? `On this device: ${list.join(", ")}.` : "There's nothing saved on this device yet.";
     const at = S.lastRestore;
     $("undo-row").hidden = !at;

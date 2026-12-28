@@ -47,7 +47,7 @@
     if (dlg.open && s.state !== shown && s.state !== "busy") panel(s);
   }
   const day = k => { const [y, m, d] = k.split("-").map(Number); return new Date(y, m - 1, d).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }); };
-  const counted = (g, n = g.count) => `${n.toLocaleString()} ${n === 1 ? g.name.startsWith("days of") ? g.name.replace("days", "day") : g.name.replace(/ies$/, "y").replace(/s$/, "") : g.name}${g.from ? `, ${g.from === g.to ? day(g.from) : `${day(g.from)} to ${day(g.to)}`}` : ""}`;
+  const counted = (g, n = g.count) => `${n.toLocaleString()} ${n === 1 ? /^(days of|weights on)/.test(g.name) ? g.name.replace("days", "day").replace("weights", "weight") : g.name.replace(/ies$/, "y").replace(/s$/, "") : g.name}${g.from ? `, ${g.from === g.to ? day(g.from) : `${day(g.from)} to ${day(g.to)}`}` : ""}`;
 
   // ==================== TWO VERSIONS ====================
   const FIELDS = { steps: "steps", kcal: "calories burned", active: "active calories", rhr: "resting heart rate", sleepScore: "sleep score", kg: "weight", fat: "body fat %", waist: "waist", hips: "hips", chest: "chest", arm: "arm", thigh: "thigh", neck: "neck", cal: "calories", pro: "protein", carb: "carbs", grams: "grams", name: "name" };

@@ -394,7 +394,30 @@ window.MacroCoach = (() => {
       if (!when || r.totalSteps == null || !(r.durationInMilliseconds >= FULL_DAY_MS)) { skipped++; continue; }
       activity[when.key] = {
         steps: r.totalSteps, kcal: numberIn(r.totalKilocalories, 500, 12000),
-        active: numberIn(r.activeKilocalories, 0, 10000), rhr: numberIn(r.restingHeartRate, 25, 150)
+        active: numberIn(r.activeKilocalories, 0, 10000), rhr: numberIn(r.currentDayRestingHeartRate ?? r.restingHeartRate, 25, 150) // the day's own number, which is what Garmin sends Apple Health
+      };
+    }
+    return seen ? { body: {}, activity, skipped } : null;
+  }
+
+  // Garmin's sleepData files: one record a night, by the day you woke up, with times in UTC. Each night is saved with the day before it,
+  // on this device's clock, and "off" says how far that is from UTC so Fitness can show it on the clock where you were.
+  function parseGarminSleep(list) {
+    if (!Array.isArray(list)) return null;
+    const activity = {}, clock = t => {
+      const ms = Date.parse(`${String(t).slice(0, 19)}Z`), off = -new Date(ms).getTimezoneOffset();
+      return { off, at: new Date(ms + off * 60000).toISOString().slice(0, 16) };
+    };
+    let skipped = 0, seen = false;
+    for (const r of list) {
+      if (!r || !("calendarDate" in r) || !("sleepStartTimestampGMT" in r)) continue;
+      seen = true;
+      const when = parseWhen(r.calendarDate), min = k => Math.round((r[`${k}SleepSeconds`] || 0) / 60), asleep = min("deep") + min("light") + min("rem");
+      if (!when || asleep < 60 || asleep > 1200 || !r.sleepStartTimestampGMT || !r.sleepEndTimestampGMT) { skipped++; continue; }
+      const start = clock(r.sleepStartTimestampGMT), end = clock(r.sleepEndTimestampGMT), score = numberIn(r.sleepScores?.overallScore, 1, 100);
+      activity[shift(when.key, -1)] = {
+        sleep: { start: start.at, end: end.at, asleep, deep: min("deep"), rem: min("rem"), light: min("light"), awake: min("awake"), off: end.off },
+        ...(score ? { sleepScore: Math.round(score) } : {})
       };
     }
     return seen ? { body: {}, activity, skipped } : null;
@@ -409,7 +432,7 @@ window.MacroCoach = (() => {
     while (end >= 0 && tail.getUint32(end, true) !== 0x06054b50) end--;
     if (end < 0) throw new Error("That zip file looks incomplete. Try downloading it again.");
     const dirSize = tail.getUint32(end + 12, true), dirAt = tail.getUint32(end + 16, true);
-    if (dirAt === 0xffffffff) throw new Error("That zip is too large to read here. Unzip it and choose the UDSFile files.");
+    if (dirAt === 0xffffffff) throw new Error("That zip is too large to read here. Unzip it and choose the UDSFile and sleepData files.");
     const dir = await view(dirAt, dirAt + dirSize);
     const merged = { body: {}, activity: {}, skipped: 0 };
     let found = 0;
@@ -421,19 +444,19 @@ window.MacroCoach = (() => {
       const name = new TextDecoder().decode(new Uint8Array(dir.buffer, p + 46, nameLen));
       p = next;
       const apple = /(^|\/)export\.xml$/i.test(name);
-      if (!apple && (!/(^|\/)UDSFile[^/]*\.json$/i.test(name) || full > 50e6)) continue;
+      if (!apple && (!/(^|\/)(UDSFile[^/]*|[^/]*sleepData)\.json$/i.test(name) || full > 50e6)) continue;
       const local = await view(at, at + 30);
       const from = at + 30 + local.getUint16(26, true) + local.getUint16(28, true);
       let stream = file.slice(from, from + size).stream();
       if (method === 8) {
-        if (!window.DecompressionStream) throw new Error("This browser can't open zip files. Unzip it and choose the UDSFile files.");
+        if (!window.DecompressionStream) throw new Error("This browser can't open zip files. Unzip it and choose the UDSFile and sleepData files.");
         stream = stream.pipeThrough(new DecompressionStream("deflate-raw"));
       } else if (method !== 0) continue;
       if (apple) { const got = await readAppleXml(stream, onProgress); if (got) return got; continue; }
-      const part = parseGarminDays(JSON.parse(await new Response(stream).text()));
+      const data = JSON.parse(await new Response(stream).text()), part = parseGarminDays(data) || parseGarminSleep(data);
       if (!part) continue;
       found++;
-      Object.assign(merged.activity, part.activity);
+      for (const [day, a] of Object.entries(part.activity)) merged.activity[day] = { steps: null, kcal: null, active: null, rhr: null, ...merged.activity[day], ...a };
       merged.skipped += part.skipped;
     }
     if (!found) throw new Error("No Garmin daily summaries or Apple Health export were found in that zip.");
@@ -449,7 +472,7 @@ window.MacroCoach = (() => {
       if (/^\uFEFF?\s*[[{]/.test(text)) {
         let data;
         try { data = JSON.parse(text.replace(/^\uFEFF/, "")); } catch { throw new Error("That file is damaged or incomplete."); }
-        result = parseGarminDays(data);
+        result = parseGarminDays(data) || parseGarminSleep(data);
       } else result = parseHealthCsv(text);
     }
     if (!result) throw new Error("I couldn't find a date with weight, steps, measurements or blood pressure in this file.");
@@ -642,5 +665,5 @@ window.MacroCoach = (() => {
     return bars;
   }
 
-  return { LB, CM_PER_IN, PARTS, validCm, validBp, countOf, mergeBp, tapeTrend, bpCategory, bpSummary, shift, daysBetween, parseHealthCsv, parseLink, parseGarminDays, readFile, pickCardio, analyze, weightSeries, stepSeries };
+  return { LB, CM_PER_IN, PARTS, validCm, validBp, countOf, mergeBp, tapeTrend, bpCategory, bpSummary, shift, daysBetween, parseHealthCsv, parseLink, parseGarminDays, parseGarminSleep, readFile, pickCardio, analyze, weightSeries, stepSeries };
 })();

@@ -85,7 +85,9 @@ It compares the last 7 full days with the 7 before, and the arrows go back throu
 
 ## Older history
 
-The Coach page reads an Apple Health export, and the result syncs like everything else.
+The Coach page reads an Apple Health export or a full Garmin export, and the result syncs like everything else.
+
+Garmin's export has nights and steps that never reached Apple Health. It adds missing nights and sleep scores, and replaces steps, resting heart rate and calories, except steps on days when the watch counted under 70% of what was already saved. If the saved steps are double Garmin's, Apple Health counted them twice and Garmin's number is used.
 
 ## Privacy
 

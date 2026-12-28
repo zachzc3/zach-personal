@@ -481,6 +481,19 @@
     return day;
   }
 
+  // A Garmin file is the best source for a day, with two exceptions: a night that's already saved stays, and so do steps
+  // when Garmin counted far fewer, because the watch wasn't worn all day. Exactly double means Apple Health counted that day twice.
+  function garminDay(old, file) {
+    const fresh = { ...file };
+    if (old?.sleep) delete fresh.sleep;
+    if (old?.sleepScore) delete fresh.sleepScore;
+    const twice = Math.abs(old?.steps / fresh.steps - 2) < 0.05;
+    if (fresh.steps != null && fresh.steps < old?.steps * 0.7 && !twice) fresh.steps = null;
+    const day = mergeDay({ steps: null, kcal: null, active: null, rhr: null, ...old }, fresh);
+    if (fresh.kcal != null) delete day.phone;
+    return day;
+  }
+
   // sources: [{ name, read: async () => parsed }]
   async function addData(sources) {
     note("Reading…");
@@ -502,7 +515,7 @@
           if (got.fill) { if (same || !state.body[key]) state.body[key] = fillDay(state.body[key], got.body[key]); }
           else state.body[key] = same ? mergeDay(state.body[key], got.body[key]) : got.body[key];
         }
-        for (const key of stepDays) state.activity[key] = (got.fill ? fillDay : mergeDay)(state.activity[key], got.activity[key]);
+        for (const key of stepDays) state.activity[key] = (got.fill ? fillDay : garminDay)(state.activity[key], got.activity[key]);
         for (const key of tapeDays) state.tape[key] = got.fill ? { ...got.tape[key], ...state.tape[key] } : { ...state.tape[key], ...got.tape[key] };
         if (bpDays.length) state.bp = H.mergeBp(state.bp, got.bp);
         changed = true;
@@ -511,7 +524,7 @@
         if (bodyDays.length) bits.push(`weight for ${span(bodyDays)}`);
         const walked = stepDays.filter(k => got.activity[k].steps != null), slept = stepDays.filter(k => got.activity[k].sleep);
         if (walked.length) bits.push(`steps for ${span(walked)}`);
-        if (slept.length) bits.push(`sleep for ${span(slept)}`);
+        if (slept.length) bits.push(`sleep for ${slept.length === 1 ? "1 night" : `${slept.length} nights`}`);
         const moved = stepDays.filter(k => got.activity[k].cardio);
         if (moved.length) bits.push(`cardio and walks for ${span(moved)}`);
         const lifted = stepDays.filter(k => got.activity[k].lifts);

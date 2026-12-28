@@ -142,7 +142,7 @@
   const CHARTS = (metric) => [
     { id: "weight", name: "Weight", note: "", need: 1, get: d => Object.entries(d.allWeights).map(([k, kg]) => [k, metric ? kg : kg * H.LB]), fmt: n => `${one(n)} ${metric ? "kg" : "lb"}`, tick: n => one(n) },
     { id: "fat", name: "Body fat", note: "Scale estimate", need: 1, get: d => Object.entries(d.coach.body || {}).map(([k, b]) => [k, b?.fat]), fmt: n => `${one(n)}%`, tick: n => `${one(n)}%` },
-    { id: "sleep", name: "Sleep a night", note: "Shown on the day you woke up", need: 3, get: d => Object.entries(d.acts).map(([k, a]) => [H.shift(k, 1), a?.sleep?.asleep / 60]), fmt: n => span(n * 60), tick: n => `${one(n)}h`, line: [7, "7h, the CDC's minimum"] },
+    { id: "sleep", name: "Sleep a night", note: "Shown on the day you woke up.", need: 3, get: d => Object.entries(d.acts).map(([k, a]) => [H.shift(k, 1), a?.sleep?.asleep / 60]), fmt: n => span(n * 60), tick: n => `${one(n)}h`, line: [7, "7h, the CDC's minimum"] },
     { id: "steps", name: "Steps a day", note: "", need: 3, zero: true, get: d => Object.entries(d.acts).filter(([k]) => k < d.today).map(([k, a]) => [k, a?.steps]), fmt: whole, tick: whole },
     { id: "rhr", name: "Resting heart rate", note: "Beats a minute", need: 3, get: d => Object.entries(d.acts).map(([k, a]) => [k, a?.rhr]), fmt: whole, tick: whole }
   ];

@@ -5,20 +5,24 @@
   const KEY = "coach_v1";            // this site's data; MacroScale only reads it
   const FOOD_KEY = "macroscale_v1";  // MacroScale's data; this site only reads it
   const KG_TO_LB = H.LB;
-  let state = load();
-  let food = loadFood();
+  let state, food; // both read in Storage, below
   let range = 90;
   let part = "waist"; // which measurement the tape chart shows
 
   // ==================== STORAGE ====================
+  const isRecord = v => v !== null && typeof v === "object" && !Array.isArray(v);
+  const record = v => (isRecord(v) ? v : {});
+  let unreadable = null; // the saved text, when it can't be read. Nothing is saved over it.
+
+  // The fields this version knows, checked
   function clean(saved) {
     return {
       app: "coach",
-      body: saved?.body || {},          // { "YYYY-MM-DD": { kg, fat, muscleKg, bmi } }
-      activity: saved?.activity || {},  // { "YYYY-MM-DD": { steps, kcal, active, rhr } }
-      tape: saved?.tape || {},          // { "YYYY-MM-DD": { waist, hips, chest, arm, thigh, neck } } in cm
+      body: record(saved?.body),          // { "YYYY-MM-DD": { kg, fat, muscleKg, bmi } }
+      activity: record(saved?.activity),  // { "YYYY-MM-DD": { steps, kcal, active, rhr } }
+      tape: record(saved?.tape),          // { "YYYY-MM-DD": { waist, hips, chest, arm, thigh, neck } } in cm
       bp: Array.isArray(saved?.bp) ? saved.bp : [], // [ { date, minutes, sys, dia, pulse } ]
-      stepGoal: saved?.stepGoal || 12000,
+      stepGoal: Number(saved?.stepGoal) > 0 ? saved.stepGoal : 12000,
       ...(saved?.places ? { places: saved.places } : {}), // { home, stays } from Trends in the Fitness app
       ...(saved?.sleepGoal ? { sleepGoal: saved.sleepGoal } : {}), // "HH:MM", the bedtime goal from Trends
       sentTargets: saved?.sentTargets || null, // { at, values } picked up by MacroScale
@@ -28,14 +32,44 @@
       backupSnoozeUntil: saved?.backupSnoozeUntil || 0
     };
   }
+  const KNOWN = new Set([...Object.keys(clean(null)), "places", "sleepGoal"]);
+  // Anything a newer version added, which is kept as it is
+  const newerFields = saved => Object.fromEntries(Object.entries(record(saved)).filter(([key]) => !KNOWN.has(key)));
+
   function load() {
-    try { return clean(JSON.parse(localStorage.getItem(KEY))); } catch { return clean(null); }
+    let raw = null;
+    unreadable = null;
+    try {
+      raw = localStorage.getItem(KEY);
+      if (raw === null) return clean(null);
+      const saved = JSON.parse(raw);
+      if (isRecord(saved)) return { ...newerFields(saved), ...clean(saved) };
+    } catch { /* handled below */ }
+    unreadable = raw ?? "";
+    return clean(null);
   }
   function loadFood() {
     try { return JSON.parse(localStorage.getItem(FOOD_KEY)); } catch { return null; }
   }
+  state = load();
+  food = loadFood();
   function save() {
-    try { localStorage.setItem(KEY, JSON.stringify(state)); window.FitSync?.changed(); return true; } catch { return false; }
+    if (unreadable !== null) return false;
+    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { return false; }
+    try { window.FitSync?.changed(); } catch { /* the data is saved, and syncs next time */ }
+    return true;
+  }
+  const saveProblem = () => (unreadable !== null
+    ? "Your saved health data can't be read, so nothing was changed."
+    : "There isn't enough storage in this browser, so nothing was changed.");
+  // Makes a change only if it can be saved. Otherwise everything stays as it was.
+  function commit(edit) {
+    const before = state;
+    state = structuredClone(state);
+    edit();
+    if (save()) return true;
+    state = before;
+    return false;
   }
 
   // ==================== HELPERS ====================
@@ -64,7 +98,11 @@
     if (undo) {
       const btn = document.createElement("button");
       btn.textContent = "Undo";
-      btn.addEventListener("click", () => { undo(); save(); render(); showToast("Undone"); });
+      btn.addEventListener("click", () => {
+        const ok = commit(undo);
+        render();
+        if (ok) showToast("Undone"); else showToast(saveProblem(), undo); // Undo stays there to try again
+      });
       el.append(btn);
     }
     el.classList.remove("hidden");
@@ -94,9 +132,8 @@
     if (!food?.targets && !waiting) return null;
     return { ...(food?.targets || {}), ...(waiting ? sent.values : {}) };
   }
-  function sendTargets(values) {
+  function setSentTargets(values) {
     state.sentTargets = { at: Math.max(Date.now(), (state.sentTargets?.at || 0) + 1), values };
-    save();
   }
   function intake(key) {
     const entries = food?.diary?.[key];
@@ -127,20 +164,29 @@
       ? `Last backup: ${new Date(at).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}${changed ? " (changes since then)" : " (up to date)"}`
       : "Last backup: never";
   }
-  function downloadBackup() {
-    Object.assign(state, { lastBackupAt: Date.now(), lastBackupHash: dataHash(), backupSnoozeUntil: 0 });
-    save();
+  function download(name, text, type) {
     const link = document.createElement("a");
-    link.href = URL.createObjectURL(new Blob([JSON.stringify(state)], { type: "application/json" }));
-    link.download = `coach-backup-${todayKey()}.json`;
+    link.href = URL.createObjectURL(new Blob([text], { type }));
+    link.download = name;
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  }
+  function downloadUnreadable() {
+    download(`coach-unreadable-${todayKey()}.txt`, unreadable, "text/plain");
+    showToast("Unreadable data downloaded");
+  }
+  function downloadBackup() {
+    if (unreadable !== null) return downloadUnreadable(); // there is nothing else to back up
+    const done = { lastBackupAt: Date.now(), lastBackupHash: dataHash(), backupSnoozeUntil: 0 };
+    const noted = commit(() => Object.assign(state, done));
+    download(`coach-backup-${todayKey()}.json`, JSON.stringify({ ...state, ...done }), "application/json");
     renderBackup();
-    showToast("Backup file downloaded");
+    showToast(noted ? "Backup file downloaded" : "Backup file downloaded, but this browser is full, so the reminder will stay.");
   }
 
   // ==================== PAGE ====================
   function render() {
+    $("unreadable").classList.toggle("hidden", unreadable === null);
     const weights = allWeights();
     const a = H.analyze({
       weights, intake, body: state.body, activity: state.activity, stepGoal: state.stepGoal,
@@ -247,9 +293,10 @@
       <button class="btn primary" id="btn-apply" ${applied ? "disabled" : ""}>${applied ? "MacroScale is using this" : `Send to MacroScale: ${fmtInt(p.cal)} cal, ${p.pro}P / ${p.carb}C / ${p.fat}F`}</button>`;
     document.getElementById("btn-apply").addEventListener("click", () => {
       const before = { cal: t.cal, pro: t.pro, carb: t.carb, fat: t.fat, fiber: t.fiber };
-      sendTargets({ cal: p.cal, pro: p.pro, carb: p.carb, fat: p.fat, fiber: p.fiber });
+      const ok = commit(() => setSentTargets({ cal: p.cal, pro: p.pro, carb: p.carb, fat: p.fat, fiber: p.fiber }));
       render();
-      showToast("Sent to MacroScale", hadTargets ? () => sendTargets(before) : () => { state.sentTargets = null; });
+      if (ok) showToast("Sent to MacroScale", hadTargets ? () => setSentTargets(before) : () => { state.sentTargets = null; });
+      else showToast(saveProblem());
     });
   }
 
@@ -427,9 +474,8 @@
   }
 
   function change(label, edit) {
-    const before = { tape: structuredClone(state.tape), bp: structuredClone(state.bp) };
-    edit();
-    if (!save()) { Object.assign(state, before); showToast("There isn't enough storage in this browser."); return false; }
+    const before = { tape: state.tape, bp: state.bp };
+    if (!commit(edit)) { render(); showToast(saveProblem()); return false; }
     render();
     showToast(label, () => Object.assign(state, before));
     return true;
@@ -543,7 +589,7 @@
     }
     if (changed && !save()) {
       restoreOld();
-      note("There isn't enough storage in this browser for that data, so nothing was added.", true);
+      note(saveProblem(), true);
     } else {
       note(messages.join(" "), failed);
       if (changed) showToast("Data added", () => { restoreOld(); $("import-note").classList.add("hidden"); $("link-note").classList.add("hidden"); });
@@ -556,11 +602,16 @@
     for (const file of files) {
       const backup = /\.json$/i.test(file.name) ? await file.text().then(JSON.parse).catch(() => null) : null;
       if (backup?.app === "coach") {
-        const before = state;
-        state = { ...clean(backup), theme: state.theme, sentTargets: state.sentTargets };
-        if (!save()) { state = before; note("There isn't enough storage in this browser for that backup.", true); return; }
-        note("Backup restored.");
-        showToast("Backup restored", () => { state = before; });
+        const before = state, lost = unreadable, skipped = Object.keys(newerFields(backup));
+        if (lost !== null) {
+          if (!confirm("Replace the health data that can't be read with this backup? Download the unreadable data first if you might want it.")) return;
+          unreadable = null;
+        }
+        // Only fields this version can check come from the file. Newer ones already here stay.
+        state = { ...newerFields(state), ...clean(backup), theme: state.theme, sentTargets: state.sentTargets };
+        if (!save()) { state = before; unreadable = lost; note(saveProblem(), true); return; }
+        note(`Backup restored.${skipped.length ? ` ${skipped.length} part${skipped.length === 1 ? "" : "s"} of the file came from a newer version and ${skipped.length === 1 ? "was" : "were"} left out.` : ""}`);
+        showToast("Backup restored", lost === null ? () => { state = before; } : undefined);
         render();
       } else sources.push({ name: file.name, read: () => H.readFile(file, mb => note(`Reading… ${mb.toLocaleString()} MB so far. Keep this page open.`)) });
     }
@@ -623,19 +674,18 @@
     catch { showToast("Couldn't copy. Select the text instead."); }
   });
   $("btn-export").addEventListener("click", downloadBackup);
+  $("btn-unreadable").addEventListener("click", downloadUnreadable);
   $("btn-backup-now").addEventListener("click", downloadBackup);
   $("btn-backup-later").addEventListener("click", () => {
-    state.backupSnoozeUntil = Date.now() + 3 * DAY_MS;
-    save();
+    if (!commit(() => { state.backupSnoozeUntil = Date.now() + 3 * DAY_MS; })) showToast(saveProblem());
     renderBackup();
   });
   $("btn-remove").addEventListener("click", () => {
     const before = { body: state.body, activity: state.activity, tape: state.tape, bp: state.bp };
-    Object.assign(state, { body: {}, activity: {}, tape: {}, bp: [] });
-    save();
-    $("import-note").classList.add("hidden");
+    const ok = commit(() => Object.assign(state, { body: {}, activity: {}, tape: {}, bp: [] }));
+    if (ok) $("import-note").classList.add("hidden");
     render();
-    showToast("Health data removed", () => Object.assign(state, before));
+    if (ok) showToast("Health data removed", () => Object.assign(state, before)); else showToast(saveProblem());
   });
   $("form-tape").addEventListener("submit", addTape);
   $("form-bp").addEventListener("submit", addBp);
@@ -648,7 +698,7 @@
   });
   $("step-goal").addEventListener("change", e => {
     const goal = Math.round(parseFloat(e.target.value));
-    if (goal >= 1000 && goal <= 60000) { state.stepGoal = goal; save(); }
+    if (goal >= 1000 && goal <= 60000 && !commit(() => { state.stepGoal = goal; })) showToast(saveProblem());
     render();
   });
   $("range").addEventListener("click", e => {
@@ -659,8 +709,8 @@
     render();
   });
   $("btn-theme").addEventListener("click", () => {
-    state.theme = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
-    save();
+    const theme = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+    if (!commit(() => { state.theme = theme; })) showToast(saveProblem());
     applyTheme();
   });
   matchMedia("(prefers-color-scheme: dark)").addEventListener("change", applyTheme);

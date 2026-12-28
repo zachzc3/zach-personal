@@ -49,3 +49,9 @@ These are estimates, not medical advice.
 - Body fat and muscle are the scale's own estimates.
 
 The 10%, 0.85 g and 27% figures are judgment calls based on common guidance. They are set in `health.js`.
+
+## If a save fails
+
+A change that can't be saved is undone on the page, and the message says so. If the saved data can't be read, Coach leaves it alone, saves nothing over it and offers it as a download. Only a backup file you confirm replaces it. Fields added by a newer version are kept.
+
+Test: `node --test coach/save.test.mjs`, using made-up data and no network.

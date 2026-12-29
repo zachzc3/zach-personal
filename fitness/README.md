@@ -101,6 +101,14 @@ A row for every night of a month, from falling asleep to waking up, with the sun
 - Home and trips are set under "Where you were". They're saved with the body data, so they sync privately and aren't in this repo.
 - An Apple Health export writes every time in the zone the phone was in on the day of the export. Nights, cardio, lifting, weigh-ins and blood pressure from one keep that zone (`off`, minutes from UTC), so they can be shown on the clock where you were. Each stays on the day it was saved with, so something done after midnight there says so. The Shortcut sends local time already.
 
+## Workout plan
+
+"Workout plan" opens a form in Workouts to pick a template for each weekday. On a planned day, the button on Today starts that template. On other days a line says what's next, or what's still open from earlier in the week.
+
+- Weeks run Monday to Sunday, and the plan repeats.
+- A planned workout is done when its template was finished on any day that week, or when any other workout was done on its day.
+- The days are kept on the templates as `days`, so they sync and are backed up with them. `plan.js` works out the week, and Workouts loads it from here.
+
 ## Adding numbers by hand
 
 On Today, weight and sleep score are at the top of Body, because the sleep score never arrives by itself. Blood pressure, pulse and waist open underneath, and tapping one of their cards opens them too.
@@ -158,6 +166,7 @@ Garmin's export has nights and steps that never reached Apple Health. It adds mi
 | `vitamins.js` | The vitamin checklist on Today |
 | `fatloss.js` | The fat loss check |
 | `week.js` | The text for Copy my week |
+| `plan.js` | The weekly workout plan, shared with Workouts |
 | `backup.html`, `backup.js` | Backup and restore |
 | `sync.test.mjs`, `backup.test.mjs` | Tests with made-up data. Run `node --test fitness/*.test.mjs` |
 | `config.js` | Project address and public key |

@@ -2,7 +2,7 @@
 (() => {
   "use strict";
   const H = window.MacroCoach, $ = id => document.getElementById(id);
-  const FOOD = "macroscale_v1", BODY = "coach_v1", SHOWN = [FOOD, BODY, "active-session", "profile"];
+  const FOOD = "macroscale_v1", BODY = "coach_v1", WORKOUTS = "/SETLOG/Workout_Tracker.html", SHOWN = [FOOD, BODY, "active-session", "profile", "workout-sessions", "workout-templates"];
   const read = key => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
   const whole = n => Math.round(n).toLocaleString(), one = n => (Math.round(n * 10) / 10).toFixed(1).replace(/\.0$/, "");
   const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -118,7 +118,12 @@
         <dd>${whole(ate[k])}${unit}<small>of ${whole(goal[k])}${unit}</small>
         <small>${remaining ? whole(Math.abs(remaining)) + unit + (remaining > 0 ? " left" : " over") : "Target met ✓"}</small></dd></div>`;
     }).join("");
-    $("workout-btn").textContent = active ? "Continue workout" : "Start a workout";
+    // A planned workout that isn't done yet starts from here in one tap
+    const plan = FitPlan.week(read("workout-templates"), read("workout-sessions")), due = !active && plan?.today.tpl && !plan.today.done ? plan.today.tpl : null;
+    $("plan").hidden = !plan;
+    $("plan").textContent = plan ? FitPlan.say(plan) : "";
+    $("workout-btn").textContent = active ? "Continue workout" : due ? `Start ${due.name}` : "Start a workout";
+    $("workout-btn").href = WORKOUTS + (due ? `#start=${encodeURIComponent(due.id)}` : "");
 
     const stats = [], choiceList = [];
     const hidden = new Set(read("fitness-hidden-metrics") || []);

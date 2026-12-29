@@ -26,6 +26,7 @@ dt { color: var(--soft); font-size: 15px; }
 dd { font-size: 27px; font-weight: 700; line-height: 1.2; font-variant-numeric: tabular-nums; }
 dd small { display: block; font-size: 14px; font-weight: 400; color: var(--soft); }
 .actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 22px; }
+#plan { max-width: 60ch; margin: 14px auto 0; text-align: center; overflow-wrap: anywhere; }
 .btn { display: inline-grid; place-items: center; min-height: 48px; padding: 0 22px; border: 0; border-radius: 10px; background: var(--ink); color: var(--bg); font: inherit; font-weight: 700; text-decoration: none; cursor: pointer; }
 #stats { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); margin: 16px 0 28px; }
 @media (min-width: 721px) {
@@ -71,6 +72,7 @@ tbody th { color: var(--ink); font-size: 16px; font-weight: 600; } .none { color
 @media (max-width: 720px) {
   #food, #stats, .fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .actions .btn { flex: 1 1 140px; min-width: max-content; padding: 0 12px; white-space: nowrap; }
+  .actions #workout-btn { min-width: 0; padding: 8px 12px; white-space: normal; overflow-wrap: anywhere; text-align: center; line-height: 1.25; }
   .quick, #add .fields { grid-template-columns: repeat(2, minmax(0, 1fr)); } .quick .btn { grid-column: 1 / -1; }
   th, td { padding-right: 6px; font-size: 15px; } thead th { font-size: 13px; }
 }

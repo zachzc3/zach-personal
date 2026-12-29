@@ -70,7 +70,7 @@ tbody th { color: var(--ink); font-size: 16px; font-weight: 600; } .none { color
 :focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
 @media (max-width: 720px) {
   #food, #stats, .fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .actions .btn { flex: 1 1 140px; }
+  .actions .btn { flex: 1 1 140px; min-width: max-content; padding: 0 12px; white-space: nowrap; }
   .quick, #add .fields { grid-template-columns: repeat(2, minmax(0, 1fr)); } .quick .btn { grid-column: 1 / -1; }
   th, td { padding-right: 6px; font-size: 15px; } thead th { font-size: 13px; }
 }

@@ -3,7 +3,7 @@ window.FitBackup = (() => {
   "use strict";
   const S = window.FitSync, isObj = v => v !== null && typeof v === "object" && !Array.isArray(v);
   const DAY = /^\d{4}-\d\d-\d\d$/, SAFE_ID = /^[^<>"'&\s]{1,120}$/, num = v => v == null || Number.isFinite(v);
-  const NAMES = { macroscale_v1: "Food", coach_v1: "Body", "workout-sessions": "Workouts", "workout-templates": "Templates", "exercise-library": "Exercises", "active-session": "Workout in progress", profile: "Workouts settings" };
+  const NAMES = { macroscale_v1: "Food", coach_v1: "Body", vitamins_v1: "Vitamins", "workout-sessions": "Workouts", "workout-templates": "Templates", "exercise-library": "Exercises", "active-session": "Workout in progress", profile: "Workouts settings" };
   // Settings that belong to one device, and the API key, never go in the file
   const shared = (key, data) => isObj(data) && S.STORES[key].local ? Object.fromEntries(Object.entries(data).filter(([k]) => k === "app" || !S.STORES[key].local.includes(k))) : data;
 
@@ -21,6 +21,7 @@ window.FitBackup = (() => {
     const workout = w => typeof w.date === "string" && !isNaN(new Date(w.date)) && Array.isArray(w.exercises) && w.exercises.every(e => isObj(e) && typeof e.name === "string" && Array.isArray(e.sets) && e.sets.every(isObj));
     if (key === "macroscale_v1") return isObj(d) && days(d.diary, l => Array.isArray(l) && l.every(e => isObj(e) && ["cal", "pro", "carb", "fat"].every(k => num(e[k])))) && days(d.weights, num) && days(d.coachWeights, num) && ["customFoods", "recipes"].every(k => d[k] === undefined || Array.isArray(d[k]) && d[k].every(isObj));
     if (key === "coach_v1") return isObj(d) && ["body", "activity", "tape"].every(k => days(d[k], v => isObj(v) && ["kg", "steps", "kcal", "rhr", "waist"].every(f => num(v[f])))) && (d.bp === undefined || Array.isArray(d.bp) && d.bp.every(r => isObj(r) && DAY.test(r.date) && Number.isFinite(r.sys) && Number.isFinite(r.dia)));
+    if (key === "vitamins_v1") return isObj(d) && ids(d.list ?? []) && (d.list ?? []).every(x => typeof x.name === "string" && (x.from === undefined || DAY.test(x.from))) && (d.taken === undefined || isObj(d.taken) && Object.entries(d.taken).every(([k, v]) => /^\d{4}-\d\d-\d\d_[\w-]+$/.test(k) && (v === 0 || v === 1)));
     if (key === "workout-sessions") return ids(d) && d.every(workout);
     if (key === "workout-templates") return ids(d) && d.every(t => typeof t.name === "string" && Array.isArray(t.exerciseIds));
     if (key === "exercise-library") return ids(d) && d.every(e => typeof e.name === "string");

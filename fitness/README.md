@@ -26,6 +26,7 @@ With `config.js` blank, everything stays in the browser and there is no sign-in 
 - It asks before removing things everywhere if more than 20 items and over 30% of the food, body or workout data disappear, or if every item of one kind does, such as all measurements. It says what and which dates. A yes covers only what was shown.
 - If there's no room for the copy made before a first sync, it stops and changes nothing.
 - SETLOG's earlier cloud copy (`kv_store`) is brought over at the first sign-in and never changed.
+- When a new kind of data is added, as vitamins were, each device reads everything again once. An older cached page skips kinds it doesn't know but counts them as seen.
 - Themes, backup reminders and the Claude API key in the Workouts settings stay on each device. Daily Habits isn't included.
 - Deleted items stay in the table, marked as deleted, so other devices hear about it. Their contents are cleared.
 
@@ -118,6 +119,10 @@ On Trends, it reads weight, waist and lifts over the last 8 weeks together and s
 
 The waist and lift cutoffs are this app's own guesses. A weight or waist line also has to differ clearly from flat (Student's t, 98% for weight and 95% for waist), so ordinary ups and downs aren't called a change. `fatloss.test.mjs` measures how often that happens on made-up data.
 
+## Vitamins
+
+A checklist on Today for whatever you add, once a day each. The arrows go back 6 days for something you forgot to tick. Under each name is how many of the last 7 days it was taken, or fewer for something new, and today only counts once it's ticked. Removing one hides it and keeps its history, and adding the same name again brings it back. It only keeps track, and says so: it gives no advice on doses or mixing. It has its own saved record, `vitamins_v1`, because putting it with each day's steps would make Body think newer steps had arrived.
+
 ## Older history
 
 The Coach page reads an Apple Health export or a full Garmin export, and the result syncs like everything else.
@@ -141,6 +146,7 @@ Garmin's export has nights and steps that never reached Apple Health. It adds mi
 | `nights.js`, `places.js` | Bedtime and sunrise, and where each night was |
 | `sync.js` | Splits, merges and syncs the data |
 | `bar.js` | The menu and sign-in on every page |
+| `vitamins.js` | The vitamin checklist on Today |
 | `fatloss.js` | The fat loss check |
 | `week.js` | The text for Copy my week |
 | `backup.html`, `backup.js` | Backup and restore |

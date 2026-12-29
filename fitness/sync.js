@@ -26,6 +26,7 @@ window.FitSync = (() => {
       maps: ["body", "activity", "tape"], readings: ["bp"],
       local: ["app", "theme", "lastBackupAt", "lastBackupHash", "backupSnoozeUntil"]
     },
+    vitamins_v1: { name: "vitamins", group: "vitamins", content: ["list", "taken"], maps: ["taken"], lists: ["list"], local: ["app"] },
     "workout-sessions": { name: "sessions", group: "workout", root: "list", content: true, newestFirst: true },
     "workout-templates": { name: "templates", group: "workout", root: "list", content: true, order: true },
     "exercise-library": { name: "library", group: "workout", root: "list", order: true },
@@ -246,7 +247,7 @@ window.FitSync = (() => {
   // What sort of thing an item is: "sessions/i", "body/tape", "food/diary". A single setting is its own kind, with no slash.
   const kindOf = id => { const p = id.split("/"); return p.length > 2 ? `${p[0]}/${p[1]}` : p.join(" "); };
   const KIND_NAMES = { "sessions/i": "workouts", "templates/i": "templates", "library/i": "exercises", "food/diary": "food entries", "food/weights": "weights on the Food page", "food/coachWeights": "copied weights",
-    "food/customFoods": "your own foods", "food/recipes": "recipes", "body/body": "weigh-ins", "body/activity": "days of steps, sleep and activity", "body/tape": "measurements", "body/bp": "blood pressure readings" };
+    "food/customFoods": "your own foods", "food/recipes": "recipes", "body/body": "weigh-ins", "body/activity": "days of steps, sleep and activity", "body/tape": "measurements", "body/bp": "blood pressure readings", "vitamins/list": "vitamins", "vitamins/taken": "vitamin ticks" };
 
   // ==================== THIS BROWSER ====================
   const listeners = new Set();
@@ -459,6 +460,9 @@ window.FitSync = (() => {
       if (ids.length) { ids.forEach(id => { delete base.h[id]; if (base.f) delete base.f[id]; }); base.cursor = 0; base.recent = []; }
     }
     const first = !base.cursor && !Object.keys(base.h).length;
+    // An older version of this page skips items it doesn't know, but still counts them as seen. So the first sync after
+    // something new is added reads everything again.
+    if (base.stores !== KEYS.length) { base.cursor = 0; base.recent = []; }
     const news = await pull(base);
     let rows = news.rows;
     if (first && !rows.some(r => /^(sessions|library|templates)\//.test(r.id))) rows = rows.concat(await oldSetlogRows());
@@ -474,7 +478,7 @@ window.FitSync = (() => {
     for (const r of old) { m.send.push({ id: r.id, value: r.value, deleted: false, h: m.h[r.id] }); delete m.h[r.id]; }
     noteClashes(m.clashes);
     writeStore(m.next, m.changed);
-    base = { user: user.id, cursor: news.top, recent: [...news.recent].filter(r => r > news.top - RECENT), h: m.h, f: m.f, ...(base.allowRemoval && m.send.some(p => p.deleted) ? { allowRemoval: base.allowRemoval } : {}) };
+    base = { user: user.id, stores: KEYS.length, cursor: news.top, recent: [...news.recent].filter(r => r > news.top - RECENT), h: m.h, f: m.f, ...(base.allowRemoval && m.send.some(p => p.deleted) ? { allowRemoval: base.allowRemoval } : {}) };
     writeBase(base);
 
     const missed = await upload(m.send, base, news.top);

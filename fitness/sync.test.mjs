@@ -287,3 +287,43 @@ test("a restore that fails or is cut off puts everything back", async () => {
   assert.deepEqual(b.get("coach_v1"), start.coach_v1);
   assert.equal(server.rows.get("body/stepGoal").value, 5000, "the half-finished copy is never sent");
 });
+
+const vits = (taken = {}) => ({ list: [{ id: "d1", name: "Demo D", from: DAY }, { id: "c1", name: "Demo C", from: DAY }], taken });
+const tick = (b, id, n) => b.edit("vitamins_v1", v => { (v.taken ??= {})[`${DAY}_${id}`] = n; });
+test("vitamins ticked on two devices are both kept, and unticking travels without questions", async () => {
+  const server = new Server(), a = browser(server, { vitamins_v1: vits() }), b = browser(server);
+  await a.sync(); await b.sync();
+  tick(a, "d1", 1); tick(b, "c1", 1); await a.sync(); await b.sync(); await a.sync();
+  for (const x of [a, b]) assert.deepEqual(x.get("vitamins_v1").taken, { [`${DAY}_d1`]: 1, [`${DAY}_c1`]: 1 });
+  tick(a, "d1", 0); tick(a, "c1", 0); await a.sync();
+  const s = await b.sync();
+  assert.deepEqual(b.get("vitamins_v1").taken, { [`${DAY}_d1`]: 0, [`${DAY}_c1`]: 0 });
+  assert.equal(s.state, "ok"); assert.equal(s.clashes, 0); assert.equal(b.get("vitamins_v1").list.length, 2);
+});
+test("a device on the older page catches up on vitamins once it updates, and nothing else changes", async () => {
+  const older = code.replace(/ +vitamins_v1: \{[^\n]*\n/, "").replace(/ +if \(base\.stores [^\n]*\n/, "").replace("stores: KEYS.length, ", "");
+  assert.ok(!older.includes("vitamins_v1:") && !older.includes("base.stores"));
+  const { server, a, b } = await agreed(), old = browser(server, Object.fromEntries(b.store), older);
+  a.set("vitamins_v1", vits({ [`${DAY}_d1`]: 1 })); await a.sync();
+  for (let i = 0; i < 400; i++) server.put(`food/weights/x${i}`, 70); // enough that the ticks are far behind
+  await old.sync();
+  assert.equal(old.get("vitamins_v1"), null);
+  assert.deepEqual(old.get("coach_v1").activity, a.get("coach_v1").activity);
+  const writes = server.writes, now = browser(server, Object.fromEntries(old.store));
+  assert.equal((await now.sync()).state, "ok");
+  assert.deepEqual(now.get("vitamins_v1").taken, { [`${DAY}_d1`]: 1 });
+  assert.deepEqual(now.get("coach_v1"), old.get("coach_v1"));
+  assert.equal(server.writes, writes);
+});
+test("the full read happens once, not on every sync", async () => {
+  const { server, a } = await agreed();
+  for (let i = 0; i < 400; i++) server.put(`food/weights/y${i}`, 70);
+  await a.sync();
+  let base = JSON.parse(a.store.get("fit_base_v1")); const cursor = base.cursor;
+  // A mark only a full read would clear away: a row far behind that changed without a new number
+  server.rows.get(ACT).value.steps = 1;
+  await a.sync(); assert.equal(a.get("coach_v1").activity[DAY].steps, 6000);
+  delete base.stores; a.set("fit_base_v1", base);
+  await a.sync(); assert.equal(a.get("coach_v1").activity[DAY].steps, 1);
+  assert.equal(JSON.parse(a.store.get("fit_base_v1")).cursor, cursor);
+});

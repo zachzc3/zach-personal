@@ -26,6 +26,22 @@
       <p class="actions"><a class="btn" href="../macro-tracker/#log">Log food</a> <a class="btn" id="workout-btn" href="/SETLOG/Workout_Tracker.html">Start a workout</a></p>
     </section>
 
+    <section class="vitamins" id="vitamins" aria-labelledby="vit-title">
+      <h2 id="vit-title">Vitamins</h2>
+      <div class="days" id="vit-day-row" hidden><button type="button" id="vit-prev" aria-label="Earlier day">‹</button><strong id="vit-day"></strong><button type="button" id="vit-next" aria-label="Later day">›</button></div>
+      <p id="vit-sum" role="status"></p>
+      <ul id="vit-list"></ul>
+      <details id="vit-edit"><summary>Change the list</summary>
+        <ul id="vit-names"></ul>
+        <form id="vit-add" autocomplete="off">
+          <label>Name, with the dose if you like<input id="vit-name" maxlength="60" /></label>
+          <button class="btn">Add</button>
+        </form>
+        <p class="fine">This only keeps track of what you tick. It doesn't check doses or whether something mixes with a medicine, so ask a pharmacist or doctor about that.</p>
+      </details>
+      <p id="vit-note" role="status"></p>
+    </section>
+
     <section class="body" aria-labelledby="body-title">
       <h2 id="body-title">Body</h2>
       <details class="customize"><summary>Choose metrics</summary><div id="choices"></div></details>
@@ -67,5 +83,6 @@
   <script src="sleep.js"></script>
   <script src="targets.js"></script>
   <script src="app.js"></script>
+  <script src="vitamins.js"></script>
 </body>
 </html>

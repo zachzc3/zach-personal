@@ -82,7 +82,7 @@ Runs, rides, stairs, sports and other cardio are kept on their day, from an Appl
 
 ### Marked days
 
-"Mark a day on the charts" adds a labelled line for something that explains a change, such as an injury or a trip. It shows on every Trends, Body and Food chart that covers the day, and between the two nights in Bedtime and sunrise. Up to 20 are kept with the body data as `events`, so they sync privately, go in the backup and aren't in this repo. `marks.js` draws them. The charts in Workouts don't show them yet.
+"Mark a day on the charts" adds a labelled line for something that explains a change, such as an injury or a trip. It shows on every Trends, Body, Food and Workouts chart that covers the day, and between the two nights in Bedtime and sunrise. Up to 20 are kept with the body data as `events`, so they sync privately, go in the backup and aren't in this repo. `marks.js` draws them, and Workouts loads it from here for its Progress charts.
 
 ### What helps you sleep
 

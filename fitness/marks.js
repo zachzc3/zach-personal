@@ -1,5 +1,5 @@
 // Days marked by the owner, such as an injury or a trip, drawn as a line on every chart that covers them.
-// Kept with the body data as coach_v1.events = [{ day: "YYYY-MM-DD", name }], so they sync privately and aren't in this repo.
+// SETLOG loads this file too. Kept with the body data as coach_v1.events = [{ day: "YYYY-MM-DD", name }], so they sync privately and aren't in this repo.
 window.FitMarks = (() => {
   "use strict";
   const MOST = 20, LONG = 40, DAY = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;

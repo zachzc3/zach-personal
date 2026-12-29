@@ -36,7 +36,8 @@
     const size = [196, 172, 146, 118], w = 34, gap = 6;
     const plates = parts.map((p, i) => {
       const h = size[i], y = 110 - h / 2, fill = h * Math.min(1, p.share), at = 250 - i * (w + gap) - w;
-      return [at, 720 - at - w].map((x, side) => `<a href="#macro-${i}" tabindex="-1"><clipPath id="c${i}${side}"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="7"/></clipPath>
+      const tip = esc(`${p.label}: ${Math.round(p.share * 100)}% of target`);
+      return [at, 720 - at - w].map((x, side) => `<a href="#macro-${i}" tabindex="-1" aria-label="${tip}"><title>${tip}</title><clipPath id="c${i}${side}"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="7"/></clipPath>
         <rect x="${x}" y="${y}" width="${w}" height="${h}" rx="7" fill="var(--bg)" stroke="var(--${p.color})" stroke-width="2.5"/>
         <rect class="fill" x="${x}" y="${y + h - fill}" width="${w}" height="${fill}" fill="var(--${p.color})" clip-path="url(#c${i}${side})"/></a>`).join("");
     }).join("");
@@ -113,18 +114,18 @@
     drawBar(parts);
     $("food").innerHTML = PLATES.map(([k, label, color, unit], i) => {
       const remaining = Math.round(goal[k] - ate[k]);
-      return `<div id="macro-${i}"><dt style="--c: var(--${color})">${label}</dt>
+      return `<div id="macro-${i}" style="--c: var(--${color})"><dt>${label}</dt>
         <dd>${whole(ate[k])}${unit}<small>of ${whole(goal[k])}${unit}</small>
         <small>${remaining ? whole(Math.abs(remaining)) + unit + (remaining > 0 ? " left" : " over") : "Target met ✓"}</small></dd></div>`;
     }).join("");
     $("workout-btn").textContent = active ? "Continue workout" : "Start a workout";
 
-    const stats = [], choices = [];
+    const stats = [], choiceList = [];
     const hidden = new Set(read("fitness-hidden-metrics") || []);
     function stat(label, value, note, extra) {
       const key = label.split(",")[0];
       const id = key.startsWith("Asleep") ? "bedtime" : key;
-      choices.push(`<label><input type="checkbox" value="${esc(id)}" ${hidden.has(id) ? "" : "checked"}> ${esc(key)}</label>`);
+      choiceList.push([id, key]);
       if (hidden.has(id)) return;
       const [field, chart] = ({
         Weight: ["weight", "weight"], Waist: ["waist"], "Blood pressure": ["sys"],
@@ -150,7 +151,8 @@
     const bp = (coach.bp || []).filter(r => r.date <= today), lastBp = bp.at(-1);
     if (lastBp) {
       const wk = bp.filter(r => r.date > H.shift(lastBp.date, -7));
-      stat("Blood pressure, 7-day average", `${whole(mean(wk.map(r => r.sys)))}/${whole(mean(wk.map(r => r.dia)))}`, `${wk.length} reading${wk.length === 1 ? "" : "s"}. ${short(lastBp.date)}`);
+      const pulses = wk.map(r => r.pulse).filter(v => v > 0);
+      stat("Blood pressure, 7-day average", `${whole(mean(wk.map(r => r.sys)))}/${whole(mean(wk.map(r => r.dia)))}`, `${wk.length} reading${wk.length === 1 ? "" : "s"}. ${short(lastBp.date)}`, pulses.length ? `Pulse ${whole(mean(pulses))} bpm` : "");
     } else stat("Blood pressure", "—", "Add it below");
     const waistDay = Object.keys(coach.tape || {}).filter(k => k <= today && coach.tape[k].waist > 0).sort().at(-1);
     waistDay ? stat("Waist", metric ? `${one(coach.tape[waistDay].waist)} cm` : `${one(coach.tape[waistDay].waist / H.CM_PER_IN)} in`, `Measured ${short(waistDay)}`) : stat("Waist", "—", "Add it below");
@@ -177,11 +179,12 @@
     const fat = weekly(Object.fromEntries(Object.entries(coach.body || {}).filter(([, b]) => b?.fat > 0).map(([k, b]) => [k, b.fat])), today);
     if (fat) stat("Body fat, 7-day average", `${one(fat.now)}%`, `Scale estimate. ${short(fat.last)}`);
     $("stats").innerHTML = stats.join("");
-    const options = choices.join("");
-    if ($("choices").dataset.options !== options) {
-      $("choices").innerHTML = options;
-      $("choices").dataset.options = options;
+    const optionKeys = choiceList.map(([id, key]) => `${id}:${key}`).join("|");
+    if ($("choices").dataset.options !== optionKeys) {
+      $("choices").innerHTML = choiceList.map(([id, key]) => `<label><input type="checkbox" value="${esc(id)}"> ${esc(key)}</label>`).join("");
+      $("choices").dataset.options = optionKeys;
     }
+    for (const input of $("choices").querySelectorAll("input")) input.checked = !hidden.has(input.value);
     $("weight-label").textContent = `Weight (${metric ? "kg" : "lb"})`;
     $("waist-label").textContent = `Waist (${metric ? "cm" : "in"})`;
 
@@ -197,7 +200,6 @@
     else hidden.add(value);
     localStorage.setItem("fitness-hidden-metrics", JSON.stringify([...hidden]));
     render();
-    [...$("choices").querySelectorAll("input")].find(input => input.value === value)?.focus();
   });
 
   $("add").addEventListener("submit", e => {
@@ -205,7 +207,12 @@
     const today = dayKey(new Date()), food = read(FOOD) || {}, metric = food.profile?.unitSystem === "metric";
     const say = t => { $("add-note").textContent = t; };
     const q = new URLSearchParams();
-    for (const id of ["weight", "waist", "sys", "dia", "pulse"]) { const v = $(id).value.trim(); if (v) q.set(id, v + (/^[\d.,]+$/.test(v) && metric ? { weight: "kg", waist: "cm" }[id] || "" : "")); }
+    for (const id of ["weight", "waist", "sys", "dia", "pulse"]) {
+      const v = $(id).value.trim();
+      if (!v) continue;
+      if (/^0+(?:\.0+)?(?:\s*[a-z/]+)?$/i.test(v)) return say(`Check ${id === "sys" ? "BP top" : id === "dia" ? "BP bottom" : id}: enter a number above 0. Nothing was saved.`);
+      q.set(id, v + (/^[\d.,]+$/.test(v) && metric ? { weight: "kg", waist: "cm" }[id] || "" : ""));
+    }
     const typedScore = $("score").value.trim(), score = /^\d{1,3}$/.test(typedScore) ? Number(typedScore) : NaN;
     if (typedScore && !(score >= 1 && score <= 100)) return say("Sleep score wasn't saved: it should be 1 to 100. Nothing was saved.");
     if (![...q].length && !typedScore) return say("Fill in at least one number.");

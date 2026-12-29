@@ -27,7 +27,11 @@ dd { font-size: 27px; font-weight: 700; line-height: 1.2; font-variant-numeric: 
 dd small { display: block; font-size: 14px; font-weight: 400; color: var(--soft); }
 .actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 22px; }
 .btn { display: inline-grid; place-items: center; min-height: 48px; padding: 0 22px; border: 0; border-radius: 10px; background: var(--ink); color: var(--bg); font: inherit; font-weight: 700; text-decoration: none; cursor: pointer; }
-#stats { grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 16px 0 28px; }
+#stats { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); margin: 16px 0 28px; }
+@media (min-width: 721px) {
+  #stats:has(> :nth-child(6):last-child) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  #stats:has(> :nth-child(7)):not(:has(> :nth-child(9))) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
 form { padding-top: 20px; border-top: 1px solid var(--line); }
 .fields { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; margin: 12px 0 14px; }
 label { font-size: 15px; color: var(--soft); }
@@ -177,12 +181,15 @@ figure { margin: 0; }
   background: var(--bg);
   overflow-wrap: anywhere;
 }
-#food > div:target, #add input:target { outline: 3px solid var(--blue); }
+#food > div:target { outline: 3px solid var(--c, var(--blue)); }
+#add input:target { outline: 3px solid var(--blue); }
 #food small:last-child { margin-top: 5px; font-weight: 600; }
 .shortcuts { margin-top: 12px; text-align: center; font-size: 14px; }
 .shortcuts a, .history { display: inline-block; padding: 10px 4px; }
 .shortcuts a, #stats a { text-underline-offset: 3px; }
-#stats > div { position: relative; background: var(--floor); }
+#stats > div { position: relative; background: var(--floor); transition: border-color .15s; }
+#stats > div:has(dt a:hover) { border-color: var(--steel); }
+#stats dt a { text-decoration: none; }
 #stats dt a::after { position: absolute; inset: 0; content: ""; }
 #stats dd { margin-top: 6px; }
 .history { position: relative; font-size: 14px; }

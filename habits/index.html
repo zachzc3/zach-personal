@@ -18,6 +18,9 @@ if (location.protocol.startsWith('http')) document.head.insertAdjacentHTML('befo
 body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text)}
 .app{max-width:720px;margin:0 auto;padding:24px 16px 80px}
 header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:20px;flex-wrap:wrap}
+.title-row{display:flex;align-items:center;gap:10px}
+.back{display:inline-flex;align-items:center;min-height:40px;padding:0 12px;border-radius:8px;border:1px solid var(--border);background:var(--card);color:var(--muted);text-decoration:none;font-size:13px;font-weight:500}
+.back:hover{color:var(--text);border-color:var(--accent)}
 h1{font-size:22px;margin:0}
 h2{font-size:16px;margin:0 0 12px}
 nav{display:flex;gap:4px;background:var(--card);padding:4px;border-radius:10px;border:1px solid var(--border)}
@@ -102,7 +105,10 @@ input[type=text],input[type=number],input[type=time],select{background:var(--car
 <body>
 <div class="app">
   <header>
-    <h1>✅ Daily Habits</h1>
+    <div class="title-row">
+      <a class="back" href="../fitness/" aria-label="Back to Fitness">← Fitness</a>
+      <h1>✅ Daily Habits</h1>
+    </div>
     <nav id="nav">
       <button data-action="nav" data-view="today">Today</button>
       <button data-action="nav" data-view="history">History</button>

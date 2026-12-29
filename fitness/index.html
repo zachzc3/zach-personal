@@ -36,10 +36,10 @@
         <div class="fields">
           <label><span id="weight-label">Weight (lb)</span><input id="weight" inputmode="decimal" /></label>
           <label><span id="waist-label">Waist (in)</span><input id="waist" inputmode="decimal" /></label>
-          <label>BP top<input id="sys" inputmode="numeric" /></label>
-          <label>BP bottom<input id="dia" inputmode="numeric" /></label>
-          <label>Pulse<input id="pulse" inputmode="numeric" /></label>
-          <label>Sleep score<input id="score" inputmode="numeric" /></label>
+          <label>BP top<input id="sys" type="number" inputmode="numeric" min="50" max="300" step="1" /></label>
+          <label>BP bottom<input id="dia" type="number" inputmode="numeric" min="30" max="200" step="1" /></label>
+          <label>Pulse<input id="pulse" type="number" inputmode="numeric" min="25" max="250" step="1" /></label>
+          <label>Sleep score<input id="score" type="number" inputmode="numeric" min="1" max="100" step="1" /></label>
         </div>
         <button class="btn">Save numbers</button>
         <p id="add-note" role="status"></p>
@@ -56,7 +56,7 @@
     </section>
 
     <section class="links" aria-label="More">
-      <p class="more"><a href="trends.html">Trends and weekly check-in</a> <a href="trends.html#goal" id="goal-link">Set a bedtime goal</a> <a href="../coach/">Scale and Garmin files</a> <a href="/SETLOG/Workout_Tracker.html#body">Workout and body progress</a> <a href="../habits/">Daily Habits</a> <a href="backup.html">Back up or restore everything</a></p>
+      <p class="more"><a href="trends.html">Trends and weekly check-in</a> <a href="trends.html#goal" id="goal-link">Set a bedtime goal</a> <a href="../coach/">Body (scale and Garmin files)</a> <a href="/SETLOG/Workout_Tracker.html#body">Workout and body progress</a> <a href="../habits/">Daily Habits</a> <a href="backup.html">Back up or restore everything</a></p>
     </section>
   </main>
   <script src="../coach/health.js"></script>

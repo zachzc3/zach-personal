@@ -30,8 +30,9 @@
     :focus-visible { outline: 3px solid #8ab8ff; outline-offset: -3px; }
     @media (max-width: 480px) { a { flex: 1 1 auto; font-size: 13px; padding: 0 2px; } .cloud { padding: 0 6px; font-size: 12px; } .cloud span { gap: 4px; } }
     @media (max-width: 430px) {
-      nav { display: grid; grid-template-columns: repeat(3, 1fr) auto; }
-      nav a { font-size: 13px; min-height: 44px; }
+      nav { display: grid; grid-template-columns: repeat(3, 1fr) auto; gap: 3px; padding-top: calc(env(safe-area-inset-top) + 4px); padding-bottom: 4px; }
+      nav a { font-size: 13px; min-height: 44px; border-bottom: 0; border-radius: 8px; }
+      nav a[aria-current] { background: #2a2f3a; color: #fff; box-shadow: inset 0 -2.5px 0 #f0c419; }
       .cloud { grid-column: 4; grid-row: 1 / 3; padding: 0 8px; }
     }
     dialog { width: min(400px, calc(100vw - 32px)); padding: 22px; border: 0; border-radius: 16px; background: #fff; color: #16181d; font-weight: 400; }
@@ -40,12 +41,12 @@
     label { display: block; margin-bottom: 12px; font-weight: 600; }
     input { display: block; width: 100%; min-height: 46px; margin-top: 4px; padding: 0 12px; border: 1px solid #868d99; border-radius: 8px; background: #fff; color: #16181d; font: 16px system-ui, sans-serif; }
     dialog button { min-height: 46px; padding: 0 16px; border: 1px solid #868d99; border-radius: 8px; background: none; color: inherit; font: inherit; font-weight: 600; cursor: pointer; }
-    dialog button.main { background: #1f5fc4; border-color: #1f5fc4; color: #fff; } button:disabled { opacity: .6; }
+    dialog button.main { background: #16181d; border-color: #16181d; color: #fff; } button:disabled { opacity: .6; }
     dialog { max-height: calc(100dvh - 32px); overflow: auto; } h3 { margin: 18px 0 4px; font-size: 17px; } ul { margin: 0; padding: 0; list-style: none; } li { padding: 10px 0; border-top: 1px solid #868d9966; } li p { margin-bottom: 8px; } li button { margin-right: 8px; }
     a.plain { display: inline; padding: 0; border: 0; color: inherit; text-decoration: underline; }
     .row { display: flex; flex-wrap: wrap; gap: 8px; } .bad { color: #b3261e; } .bad:empty { display: none; }
     @media (prefers-color-scheme: dark) {
-      dialog, input { background: #20242c; color: #eef0f4; } dialog button.main { background: #7fb0ff; border-color: #7fb0ff; color: #0d1a30; } .bad { color: #ff9d94; }
+      dialog, input { background: #20242c; color: #eef0f4; } dialog button.main { background: #f0f1f4; border-color: #f0f1f4; color: #16181d; } .bad { color: #ff9d94; }
     }
   </style>
   <nav aria-label="Fitness">${LINKS.map(([t, u]) => `<a href="${u}"${here === u ? ' aria-current="page"' : ""}>${t}</a>`).join("")}<button type="button" class="cloud"><span><i></i><b></b></span></button></nav>

@@ -97,6 +97,10 @@ A row for every night of a month, from falling asleep to waking up, with the sun
 - Home and trips are set under "Where you were". They're saved with the body data, so they sync privately and aren't in this repo.
 - An Apple Health export writes every time in the zone the phone was in on the day of the export. Nights, cardio, lifting, weigh-ins and blood pressure from one keep that zone (`off`, minutes from UTC), so they can be shown on the clock where you were. Each stays on the day it was saved with, so something done after midnight there says so. The Shortcut sends local time already.
 
+## Adding numbers by hand
+
+On Today, weight and sleep score are at the top of Body, because the sleep score never arrives by itself. Blood pressure, pulse and waist open underneath, and tapping one of their cards opens them too.
+
 ## When nothing new arrives
 
 Today shows a notice when the newest steps are from more than two days ago, after a sync has finished. Usually Garmin Connect hasn't synced, so the Shortcut has nothing to send. Hide keeps it away until newer steps arrive and then stop again. It only appears for someone whose steps come from the Shortcut.
@@ -121,7 +125,7 @@ The waist and lift cutoffs are this app's own guesses. A weight or waist line al
 
 ## Vitamins
 
-A checklist on Today for whatever you add, once a day each. The arrows go back 6 days for something you forgot to tick. Under each name is how many of the last 7 days it was taken, or fewer for something new, and today only counts once it's ticked. Removing one hides it and keeps its history, and adding the same name again brings it back. It only keeps track, and says so: it gives no advice on doses or mixing. It has its own saved record, `vitamins_v1`, because putting it with each day's steps would make Body think newer steps had arrived.
+A checklist on Today for whatever you add, once a day each. The arrows go back 6 days for something you forgot to tick. Under each name is how many of the last 7 days it was taken, or fewer for something new, and today only counts once it's ticked. Removing one hides it and keeps its history, and adding the same name again brings it back. When everything for today is ticked, the section shrinks to one line, and Show opens it again. It only keeps track, and says so: it gives no advice on doses or mixing. It has its own saved record, `vitamins_v1`, because putting it with each day's steps would make Body think newer steps had arrived.
 
 ## Older history
 

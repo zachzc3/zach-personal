@@ -141,7 +141,7 @@
     const allWeights = weights(food, coach), w = weekly(allWeights, today), kg = n => one(metric ? n : n * H.LB), unit = metric ? "kg" : "lb";
     // The time belongs to one weight, so it's left out if that day's weight was changed afterwards
     const seen = w && coach.body?.[w.last]?.weighed, [seenAt, seenNote] = FitPlaces.time(coach.places, w?.last, seen?.at, seen?.off), timed = /^\d\d:\d\d$/.test(seen?.at) && Math.abs(seen.kg - allWeights[w.last]) < 0.06;
-    w ? stat("Weight, 7-day average", `${kg(w.now)} ${unit}`, move(w, kg), `Last: ${kg(allWeights[w.last])} ${unit}, ${w.last === today ? "today" : short(w.last)}${timed ? ` at ${clock(+seenAt.slice(0, 2), +seenAt.slice(3))}${seenNote}` : ""}`) : stat("Weight", "—", "Add it below");
+    w ? stat("Weight, 7-day average", `${kg(w.now)} ${unit}`, move(w, kg), `Last: ${kg(allWeights[w.last])} ${unit}, ${w.last === today ? "today" : short(w.last)}${timed ? ` at ${clock(+seenAt.slice(0, 2), +seenAt.slice(3))}${seenNote}` : ""}`) : stat("Weight", "—", "Add it above");
     const steps = {};
     for (const [k, a] of Object.entries(coach.activity || {})) if (a?.steps > 0) steps[k] = a.steps;
     const s = weekly(steps, H.shift(today, -1));
@@ -153,9 +153,9 @@
       const wk = bp.filter(r => r.date > H.shift(lastBp.date, -7));
       const pulses = wk.map(r => r.pulse).filter(v => v > 0);
       stat("Blood pressure, 7-day average", `${whole(mean(wk.map(r => r.sys)))}/${whole(mean(wk.map(r => r.dia)))}`, `${wk.length} reading${wk.length === 1 ? "" : "s"}. ${short(lastBp.date)}`, pulses.length ? `Pulse ${whole(mean(pulses))} bpm` : "");
-    } else stat("Blood pressure", "—", "Add it below");
+    } else stat("Blood pressure", "—", "Add it above");
     const waistDay = Object.keys(coach.tape || {}).filter(k => k <= today && coach.tape[k].waist > 0).sort().at(-1);
-    waistDay ? stat("Waist", metric ? `${one(coach.tape[waistDay].waist)} cm` : `${one(coach.tape[waistDay].waist / H.CM_PER_IN)} in`, `Measured ${short(waistDay)}`) : stat("Waist", "—", "Add it below");
+    waistDay ? stat("Waist", metric ? `${one(coach.tape[waistDay].waist)} cm` : `${one(coach.tape[waistDay].waist / H.CM_PER_IN)} in`, `Measured ${short(waistDay)}`) : stat("Waist", "—", "Add it above");
     // A night is saved with the day before it, next to that day's steps
     const days = Object.entries(coach.activity || {}).filter(([k]) => k < today), pick7 = get => Object.fromEntries(days.map(([k, a]) => [k, get(a || {})]).filter(([, v]) => v > 0));
     const nights = pick7(a => a.sleep?.asleep), scores = pick7(a => a.sleepScore), sl = weekly(nights, today), sc = weekly(scores, today);
@@ -206,6 +206,7 @@
     e.preventDefault();
     const today = dayKey(new Date()), food = read(FOOD) || {}, metric = food.profile?.unitSystem === "metric";
     const say = t => { $("add-note").textContent = t; };
+    if (["sys", "dia", "pulse", "waist"].some(id => $(id).value.trim())) $("add-more").open = true;
     const q = new URLSearchParams();
     for (const id of ["weight", "waist", "sys", "dia", "pulse"]) {
       const v = $(id).value.trim();
@@ -233,6 +234,13 @@
     FitSync.changed();
     render();
   });
+
+  // A card for a number that's tucked away opens its part of the form first, so the link has somewhere to go
+  const reveal = id => { if (["sys", "dia", "pulse", "waist"].includes(id)) $("add-more").open = true; };
+  // A number that can't be saved must be in sight, or Save would seem to do nothing
+  $("add").addEventListener("invalid", e => reveal(e.target.id), true);
+  $("stats").addEventListener("click", e => reveal(e.target.closest?.("a")?.hash?.slice(1)));
+  reveal(location.hash.slice(1));
 
   window.addEventListener("storage", e => { if (!e.key || SHOWN.includes(e.key)) render(); });
   document.addEventListener("visibilitychange", () => { if (!document.hidden) render(); });

@@ -8,6 +8,7 @@
   const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
   const isObj = v => v !== null && typeof v === "object" && !Array.isArray(v);
   let back = 0; // how many days before today is shown
+  let shown = false; // the list was opened again after everything was ticked
 
   function load() {
     const v = JSON.parse(localStorage.getItem(KEY)) ?? {};
@@ -34,9 +35,15 @@
   function draw() {
     const today = dayKey(new Date()), day = H.shift(today, -back), [y, m, d] = day.split("-").map(Number);
     let v;
-    try { v = load(); } catch { $("vit-sum").textContent = "Your saved vitamins can't be read on this device."; $("vit-day-row").hidden = $("vit-edit").hidden = true; $("vit-list").innerHTML = ""; return; }
+    try { v = load(); } catch { $("vit-sum").textContent = "Your saved vitamins can't be read on this device."; $("vit-day-row").hidden = $("vit-edit").hidden = $("vit-show").hidden = true; $("vit-all").hidden = false; $("vit-list").innerHTML = ""; return; }
     const list = v.list.filter(x => !x.gone).sort((a, b) => a.name.localeCompare(b.name)), on = x => v.taken[`${day}_${x.id}`] === 1, n = list.filter(on).length;
     const focus = document.activeElement?.dataset?.vit;
+    // Once today is all ticked, the section shrinks to one line
+    const done = back === 0 && list.length > 0 && n === list.length;
+    $("vit-show").hidden = !done;
+    $("vit-show").textContent = shown ? "Hide" : "Show";
+    $("vit-show").setAttribute("aria-expanded", String(shown));
+    $("vit-all").hidden = done && !shown;
     $("vit-day-row").hidden = !list.length;
     $("vit-edit").hidden = false;
     if (!list.length) $("vit-edit").open = true;
@@ -46,19 +53,22 @@
     $("vit-sum").textContent = !list.length ? "Add what you take, then tick it off each day." : n === list.length ? "All taken." : `${n} of ${list.length} taken.`;
     $("vit-list").innerHTML = list.map(x => `<li><label><input type="checkbox" data-vit="${esc(x.id)}"${on(x) ? " checked" : ""} /><span>${esc(x.name)}<small>${back ? "" : week(v, x, today)}</small></span></label></li>`).join("");
     $("vit-names").innerHTML = list.map(x => `<li><span>${esc(x.name)}</span><button type="button" class="link" data-off="${esc(x.id)}" aria-label="Remove ${esc(x.name)}">Remove</button></li>`).join("");
-    if (focus) [...$("vit-list").querySelectorAll("input")].find(b => b.dataset.vit === focus)?.focus();
+    if (focus && $("vit-all").hidden) $("vit-show").focus({ preventScroll: true });
+    else if (focus) [...$("vit-list").querySelectorAll("input")].find(b => b.dataset.vit === focus)?.focus();
   }
 
   const say = t => { $("vit-note").textContent = t; };
   $("vit-list").addEventListener("change", e => {
     const id = e.target.dataset?.vit, day = H.shift(dayKey(new Date()), -back);
     if (!id) return;
+    shown = false;
     say(change(v => { v.taken = { ...v.taken, [`${day}_${id}`]: e.target.checked ? 1 : 0 }; }));
     draw();
   });
   $("vit-names").addEventListener("click", e => {
     const id = e.target.dataset?.off;
     if (!id) return;
+    shown = true; // still editing, so removing the last unticked one shouldn't close the list
     let name = "";
     const problem = change(v => { v.list = v.list.map(x => { if (x.id !== id) return x; name = x.name; return { ...x, gone: true }; }); });
     say(problem || `Removed ${name}. Add it again to bring back its history.`);
@@ -83,12 +93,13 @@
     say(`Added ${name}.`);
     draw();
   });
-  $("vit-prev").onclick = () => { back = Math.min(BACK, back + 1); say(""); draw(); };
+  $("vit-show").onclick = () => { shown = !shown; if (!shown) $("vit-edit").open = false; say(""); draw(); };
+  $("vit-prev").onclick = () => { shown = true; back = Math.min(BACK, back + 1); say(""); draw(); };
   $("vit-next").onclick = () => { back = Math.max(0, back - 1); say(""); draw(); };
   window.addEventListener("storage", e => { if (!e.key || e.key === KEY) draw(); });
   // Coming back to the page starts on today again, so a tick made in the morning isn't saved to an old day
   let seen = dayKey(new Date());
-  const fresh = () => { const now = dayKey(new Date()); if (now !== seen) { seen = now; back = 0; } draw(); };
+  const fresh = () => { const now = dayKey(new Date()); if (now !== seen) { seen = now; back = 0; shown = false; } draw(); };
   document.addEventListener("visibilitychange", () => { if (!document.hidden) fresh(); });
   window.addEventListener("pageshow", fresh);
   draw();

@@ -21,6 +21,15 @@ test("add, tick, untick, remove and bring back", async () => {
   await tick(p, id, true); await remove(p, id); assert.equal(p.$("vit-list").innerHTML, ""); assert.equal(p.read(KEY).list[0].gone, true);
   await add(p, "Demo D 100"); assert.equal(p.read(KEY).list.length, 1); assert.match(p.$("vit-list").innerHTML, /checked/);
 });
+test("it shrinks once today is all ticked, and opens again", async () => {
+  const list = [{ id: "a", name: "A", from: key(3) }, { id: "b", name: "B", from: key(3) }], p = open({ [KEY]: { list, taken: { [`${key(1)}_a`]: 1, [`${key(1)}_b`]: 1 } } }), all = p.$("vit-all"), show = p.$("vit-show");
+  await tick(p, "a", true); assert.equal(all.hidden, false); assert.equal(show.hidden, true);
+  await tick(p, "b", true); assert.equal(all.hidden, true); assert.equal(show.hidden, false);
+  show.onclick(); assert.equal(all.hidden, false); assert.equal(show.textContent, "Hide");
+  p.$("vit-prev").onclick(); assert.equal(all.hidden, false); assert.equal(show.hidden, true); p.$("vit-next").onclick(); assert.equal(all.hidden, false);
+  await tick(p, "b", false); assert.equal(all.hidden, false); await remove(p, "b"); assert.equal(all.hidden, false);
+  show.onclick(); assert.equal(all.hidden, true);
+});
 test("earlier days, and a fair count for the week", async () => {
   const taken = Object.fromEntries([1, 2, 4, 9].map(n => [`${key(n)}_a`, 1])), p = open({ [KEY]: { list: [{ id: "a", name: "Demo", from: key(20) }, { id: "n", name: "New", from: key(2) }], taken } });
   assert.match(p.$("vit-list").innerHTML, /Demo<small>Taken 3 of the last 7 days/); assert.match(p.$("vit-list").innerHTML, /New<small>Taken 0 of the last 2 days/);

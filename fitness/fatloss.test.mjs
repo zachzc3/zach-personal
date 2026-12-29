@@ -6,7 +6,7 @@ import vm from "node:vm";
 import { openPage, readText } from "../tests/fake-page.mjs";
 
 const at = f => readText(new URL(f, import.meta.url)), html = at("./trends.html");
-const scripts = ["../coach/health.js", "./places.js", "./fatloss.js", "./week.js"].map(at), trends = at("./trends.js").replace("    drawCharts({", "    void ({").replace("FitSync.onStatus", "FitSync.onStatus ??= () => {}; FitSync.onStatus");
+const scripts = ["../coach/health.js", "./places.js", "./marks.js", "./fatloss.js", "./week.js"].map(at), trends = at("./trends.js").replace("    drawCharts({", "    void ({").replace("FitSync.onStatus", "FitSync.onStatus ??= () => {}; FitSync.onStatus");
 const dayKey = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const ago = n => { const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() - n); return d; }, key = n => dayKey(ago(n)), today = key(0);
 const window = {}; vm.runInNewContext(`${at("../coach/health.js")}\n${at("./fatloss.js")}`, { window });

@@ -80,6 +80,10 @@ Runs, rides, stairs, sports and other cardio are kept on their day, from an Appl
 - Ranges over about 3 months leave out the single-day dots, and their tables show a row a month.
 - Body fat is the scale's estimate.
 
+### Marked days
+
+"Mark a day on the charts" adds a labelled line for something that explains a change, such as an injury or a trip. It shows on every Trends, Body and Food chart that covers the day, and between the two nights in Bedtime and sunrise. Up to 20 are kept with the body data as `events`, so they sync privately, go in the backup and aren't in this repo. `marks.js` draws them. The charts in Workouts don't show them yet.
+
 ### What helps you sleep
 
 Compares nights from the last 12 months by bedtime, workout or not, when the last workout ended, and weekend or weeknight.
@@ -148,6 +152,7 @@ Garmin's export has nights and steps that never reached Apple Health. It adds mi
 | `trends.html`, `trends.js` | Trends |
 | `sleep.js`, `habits.js` | Sleep shared by Today and Trends, and What helps you sleep with the bedtime goal |
 | `nights.js`, `places.js` | Bedtime and sunrise, and where each night was |
+| `marks.js` | Marked days on the charts |
 | `sync.js` | Splits, merges and syncs the data |
 | `bar.js` | The menu and sign-in on every page |
 | `vitamins.js` | The vitamin checklist on Today |

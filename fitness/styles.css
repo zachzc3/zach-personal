@@ -133,6 +133,9 @@ figure { margin: 0; }
 .plot { --trend: light-dark(#2b62c9, #6f9df0); }
 @media (max-width: 720px) { #charts { grid-template-columns: minmax(0, 1fr); } }
 
+#marks { margin-top: 20px; } #mark-add { padding-top: 0; border-top: 0; } #marks .fields { grid-template-columns: minmax(0, 200px) minmax(0, 360px); } #mark-note:not(:empty) { margin-top: 8px; }
+@media (max-width: 720px) { #marks .fields { grid-template-columns: minmax(0, 1fr); } }
+
 /* What helps you sleep */
 .helps { padding-top: 0; }
 .goal { display: flex; flex-wrap: wrap; align-items: end; gap: 10px 20px; margin-top: 14px; } .goal label { flex: 0 1 200px; } .goal p { flex: 1 1 260px; max-width: 62ch; padding-bottom: 10px; }
@@ -152,6 +155,7 @@ figure { margin: 0; }
 #nights { max-width: 900px; cursor: pointer; }
 #nights svg { display: block; } #nights [hidden] { display: none; }
 #nights text { fill: var(--soft); font-size: 12px; font-variant-numeric: tabular-nums; } #nights .date { fill: var(--ink); font-size: 13px; } #nights .time { fill: var(--ink); paint-order: stroke; stroke: var(--bg); stroke-width: 3px; stroke-linejoin: round; }
+#nights .mark line { stroke: var(--ink); stroke-width: 1.5; } #nights .mark text { fill: var(--ink); font-weight: 600; paint-order: stroke; stroke: var(--bg); stroke-width: 4px; }
 #nights .light { fill: var(--light); } #nights .g { stroke: var(--line); } #nights .mid { stroke: var(--steel); } #nights .bar { fill: var(--bed); }
 #nights .on { fill: var(--steel); opacity: .28; } #nights .halo { fill: none; stroke: var(--bg); stroke-width: 5; } #nights .sun { fill: none; stroke: var(--sun); stroke-width: 2.5; }
 .rows { margin: 12px 0 0; padding: 0; list-style: none; }

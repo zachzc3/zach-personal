@@ -46,6 +46,18 @@
       <div class="views" id="ranges" role="group" aria-label="How far back"><button type="button" data-range="month">Month</button><button type="button" data-range="3months">3 months</button><button type="button" data-range="year">Year</button><button type="button" data-range="all">All</button></div>
       <p class="fine" id="charts-key"></p>
       <div id="charts"></div>
+      <details id="marks"><summary>Mark a day on the charts</summary>
+        <p class="fine">For an injury, a trip or anything else that explains a change. It shows as a line on the Trends, Body and Food charts that cover that day.</p>
+        <form id="mark-add" autocomplete="off">
+          <div class="fields">
+            <label>Day<input id="mark-day" type="date" /></label>
+            <label>What happened<input id="mark-name" maxlength="40" /></label>
+          </div>
+          <button class="btn">Add line</button>
+          <p id="mark-note" role="status"></p>
+        </form>
+        <ul class="rows" id="mark-list"></ul>
+      </details>
     </section>
 
     <section class="helps" id="helps-section" aria-labelledby="helps-title" hidden>
@@ -109,6 +121,7 @@
   <script src="sync.js"></script>
   <script src="bar.js"></script>
   <script src="places.js"></script>
+  <script src="marks.js"></script>
   <script src="sleep.js"></script>
   <script src="fatloss.js"></script>
   <script src="week.js"></script>

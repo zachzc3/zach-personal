@@ -312,12 +312,13 @@
       return `<line x1="${pad.l}" y1="${y(v)}" x2="${W - pad.r}" y2="${y(v)}" stroke="var(--border)" />
         <text x="${pad.l - 6}" y="${y(v) + 4}" text-anchor="end" font-size="11" fill="var(--text-muted)">${fmt(v)}</text>`;
     }).join("");
-    const { marks, labels, points, rows, name } = draw({ pad, plotW, y });
+    const { marks, labels, points, rows, name, at } = draw({ pad, plotW, y });
+    const marked = window.FitMarks?.lines(state, { at, left: pad.l, right: W - pad.r, top: pad.t, bottom: pad.t + plotH, paper: "var(--panel)" }) || "";
     const text = labels.map(([x, label], i) =>
       `<text x="${x}" y="${H - 8}" text-anchor="${i === 0 ? "start" : i === labels.length - 1 ? "end" : "middle"}" font-size="11" fill="var(--text-muted)">${label}</text>`).join("");
     box.innerHTML = `
       <div class="plot">
-        <svg class="chart-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(name)}">${grid}${marks}${text}
+        <svg class="chart-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(name)}">${grid}${marks}${marked}${text}
           <line class="cross" y1="${pad.t}" y2="${pad.t + plotH}" stroke="var(--text-muted)" visibility="hidden" /></svg>
         <div class="tip hidden"></div>
       </div>
@@ -361,6 +362,7 @@
       // Leave a gap in the line where there were no weigh-ins for over two weeks
       const line = pts.map((p, i) => `${i && p.x - pts[i - 1].x <= 14 ? "L" : "M"}${x(p.x)} ${y(conv(p.avg))}`).join("");
       return {
+        at: key => { const i = range - 1 - H.daysBetween(key, end); return i >= 0 && i < range ? x(i) : null; },
         name: `Body weight in ${unit}, ${shortDate(pts[0].key)} to ${shortDate(pts.at(-1).key)}`,
         marks: pts.map(p => `<circle cx="${x(p.x)}" cy="${y(conv(p.kg))}" r="2.5" fill="var(--text-muted)" opacity="0.45" />`).join("") +
           `<path d="${line}" fill="none" stroke="var(--weight)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />`,
@@ -381,6 +383,7 @@
       const x = key => pad.l + (at(key) / (range - 1)) * plotW;
       const dots = rows.length <= 45;
       return {
+        at: key => (key >= first && key <= end ? x(key) : null),
         name: `${name}${unit ? ` in ${unit}` : ""}, ${shortDate(rows[0].key)} to ${shortDate(rows.at(-1).key)}`,
         marks: lines.map(l => {
           const path = rows.map((r, i) => `${i ? "L" : "M"}${x(r.key)} ${y(l.get(r))}`).join("");
@@ -435,6 +438,8 @@
       const base = y(0);
       const when = b => (weekly ? `${shortDate(b.first)} – ${shortDate(b.last)}` : shortDate(b.last));
       return {
+        // Within a week's bar, the line sits at its own day
+        at: key => { const i = bars.findIndex(b => key >= b.first && key <= b.last); return i < 0 ? null : pad.l + slot * (i + (H.daysBetween(bars[i].first, key) + 0.5) / (weekly ? 7 : 1)); },
         name: `${weekly ? "Weekly average" : "Daily"} steps`,
         marks: bars.map((b, i) => {
           if (b.value == null) return "";

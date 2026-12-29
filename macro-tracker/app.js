@@ -1830,6 +1830,13 @@
     }
   }
 
+  // Days marked on Fitness Trends, such as an injury. at(i) is where day i of the chart sits.
+  function markedDays(days, at, left, right, top, bottom) {
+    let coach = null;
+    try { coach = JSON.parse(localStorage.getItem("coach_v1")); } catch { /* no marks then */ }
+    return window.FitMarks?.lines(coach, { at: key => { const i = days.findIndex(d => d.key === key); return i < 0 ? null : at(i); }, left, right, top, bottom, paper: "var(--surface)" }) || "";
+  }
+
   function renderBarChartSvg(containerId, days, field, target, barColor, unit) {
     const box = document.getElementById(containerId);
     const W = Math.max(260, box.clientWidth || 520), H = 220;
@@ -1876,7 +1883,7 @@
         </g>`;
     }).join("");
 
-    box.innerHTML = `<svg class="chart-svg" viewBox="0 0 ${W} ${H}">${gridLines}${bars}${targetLine}</svg>`;
+    box.innerHTML = `<svg class="chart-svg" viewBox="0 0 ${W} ${H}">${gridLines}${bars}${targetLine}${markedDays(days, i => padL + i * (barW + barGap) + barW / 2, padL, W - padR, padT, padT + plotH)}</svg>`;
   }
 
   function renderWeightChartSvg(containerId, days, isImp, unit) {
@@ -1927,6 +1934,7 @@
         ${gridLines}
         <path d="${pathD}" fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" />
         ${dots}
+        ${markedDays(days, xScale, padL, W - padR, padT, padT + plotH)}
         ${xLabels}
       </svg>`;
   }

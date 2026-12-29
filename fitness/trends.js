@@ -210,17 +210,17 @@
     const from = RANGES[range] ? H.shift(d.today, 1 - RANGES[range]) : all.map(c => c.points[0].k).sort()[0];
     for (const b of $("ranges").children) b.setAttribute("aria-pressed", b.dataset.range === range);
     const dots = H.daysBetween(from, d.today) <= 100;
-    $("charts-key").textContent = `Lines are 7-day averages${dots ? ", and dots are single days" : ""}. A line breaks where more than 2 weeks are missing. Touch a chart to see a day.`;
+    $("charts-key").textContent = `Lines are 7-day averages${dots ? ", and dots are single days" : ""}. A line breaks where more than 2 weeks are missing. Touch a chart to see a day.${FitMarks.list(d.coach).filter(e => e.day >= from && e.day <= d.today).map(e => ` Marked: ${FitMarks.long(e.day)}, ${e.name}.`).join("")}`;
     // Same picture and same numbers means nothing to redraw, so a sync doesn't close a table or drop the day being read
-    const width = $("charts").clientWidth, stamp = JSON.stringify([range, width, d.today, all.map(c => c.points.map(p => [p.k, p.v]))]);
+    const width = $("charts").clientWidth, stamp = JSON.stringify([range, width, d.today, all.map(c => c.points.map(p => [p.k, p.v])), FitMarks.list(d.coach)]);
     if (stamp === drawn) return;
     const open = [...$("charts").querySelectorAll("details[open]")].map(x => x.dataset.id);
     drawn = stamp;
     $("charts").innerHTML = all.map(c => `<figure id="f-${c.id}"><figcaption><h3>${c.name}</h3><p class="read" role="status"></p></figcaption><div class="plot" tabindex="0" role="group" aria-label="${c.name} chart. Use the left and right arrow keys to read each day."></div><details data-id="${c.id}"${open.includes(c.id) ? " open" : ""}><summary>Show as a table</summary><table></table></details></figure>`).join("");
-    for (const c of all) drawChart(c, from, d.today, dots);
+    for (const c of all) drawChart(c, from, d.today, dots, d.coach);
   }
 
-  function drawChart(c, from, to, dots) {
+  function drawChart(c, from, to, dots, coach) {
     const fig = $(`f-${c.id}`), plot = fig.querySelector(".plot"), say = fig.querySelector(".read"), W = plot.clientWidth, HT = 200, L = 46, R = 10, T = 12, B = 24;
     const pts = c.points.filter(p => p.k >= from), line = pts.filter(p => p.avg != null), note = c.note ? ` <small>${c.note}</small>` : "";
     if (!pts.length) { plot.hidden = fig.querySelector("details").hidden = true; say.innerHTML = `Nothing in this time. The last one was ${longDate(c.points.at(-1).k)}.`; return; }
@@ -254,7 +254,7 @@
       if (!joined(line[i - 1]) && !joined(line[i + 1])) alone += `<circle class="end" cx="${f(x(p.k))}" cy="${f(y(p.avg))}" r="4"/>`;
     });
     const end = line.at(-1);
-    svg += `<path class="avg" d="${path}"/>${alone}${end ? `<circle class="end" cx="${f(x(end.k))}" cy="${f(y(end.avg))}" r="4.5"/>` : ""}<g class="pick" hidden><line y1="${T}" y2="${HT - B}"/><circle r="5"/></g>`;
+    svg += `<path class="avg" d="${path}"/>${alone}${end ? `<circle class="end" cx="${f(x(end.k))}" cy="${f(y(end.avg))}" r="4.5"/>` : ""}${FitMarks.lines(coach, { at: k => k >= from && k <= to ? x(k) : null, left: L, right: W - R, top: T, bottom: HT - B, paper: "var(--bg)" })}<g class="pick" hidden><line y1="${T}" y2="${HT - B}"/><circle r="5"/></g>`;
     plot.innerHTML = `<svg width="${W}" height="${HT}" viewBox="0 0 ${W} ${HT}" aria-hidden="true">${svg}</svg>`;
 
     const start = line[0], move = line.length > 1 ? end.avg - start.avg : 0, same = c.fmt(Math.abs(move)) === c.fmt(0);
@@ -300,6 +300,39 @@
   let wait;
   window.addEventListener("resize", () => { clearTimeout(wait); wait = setTimeout(render, 150); });
 
+  // ==================== MARKED DAYS ====================
+  function drawMarks(coach) {
+    $("mark-list").innerHTML = FitMarks.list(coach).reverse().map(e => `<li><span><strong>${esc(e.name)}</strong><small>${FitMarks.long(e.day)}</small></span><button type="button" class="link" data-day="${e.day}" data-name="${esc(e.name)}" aria-label="Remove ${esc(e.name)}, ${FitMarks.long(e.day)}">Remove</button></li>`).join("");
+  }
+  // edit gets the marked days and returns the new ones, or what's wrong as text
+  function changeMarks(edit, done) {
+    const say = t => { $("mark-note").textContent = t; };
+    let coach;
+    try { coach = JSON.parse(localStorage.getItem(BODY)) || { app: "coach" }; } catch { say("Your saved body data can't be read, so nothing was changed."); return false; }
+    const next = edit(FitMarks.list(coach));
+    if (typeof next === "string") { say(next); return false; }
+    if (next.length) coach.events = next; else delete coach.events;
+    try { localStorage.setItem(BODY, JSON.stringify(coach)); } catch { say("This browser is out of storage space, so nothing was saved."); return false; }
+    FitSync.changed();
+    render();
+    window.dispatchEvent(new Event("marked")); // Bedtime and sunrise draws itself
+    say(done);
+    return true;
+  }
+  $("mark-add").addEventListener("submit", e => {
+    e.preventDefault();
+    const day = $("mark-day").value, name = $("mark-name").value.replace(/\s+/g, " ").trim();
+    const ok = changeMarks(list => !FitMarks.real(day) ? "Pick the day first. Nothing was saved." : !name ? "Say what happened. Nothing was saved."
+      : name.length > FitMarks.LONG ? `Keep it to ${FitMarks.LONG} characters. Nothing was saved.`
+      : list.some(x => x.day === day && x.name === name) ? "That's already marked."
+      : list.length >= FitMarks.MOST ? `Up to ${FitMarks.MOST} days can be marked. Remove one first.` : [...list, { day, name }], "Added.");
+    if (ok) $("mark-day").value = $("mark-name").value = "";
+  });
+  $("mark-list").addEventListener("click", e => {
+    const { day, name } = e.target.dataset || {};
+    if (day) changeMarks(list => list.filter(x => !(x.day === day && x.name === name)), "Removed.");
+  });
+
   // ==================== PAGE ====================
   function render() {
     const food = read(FOOD) || {}, coach = read(BODY) || {}, list = read("workout-sessions"), sessions = Array.isArray(list) ? list : [];
@@ -315,6 +348,7 @@
       const k = H.shift(today, -i), e = eaten(food, k);
       return `<tr><th scope="row">${i ? asDate(k).toLocaleDateString(undefined, { weekday: "short" }) : "Today"}</th>${cell(e.cal && whole(e.cal))}${cell(e.pro && `${whole(e.pro)} g`)}${cell(steps[k] && whole(steps[k]))}${cell(k in trained ? `${trained[k]} set${trained[k] === 1 ? "" : "s"}` : lifted(coach.activity?.[k]) && "Lifted")}</tr>`;
     }).join("");
+    drawMarks(coach);
     drawCharts({ coach, acts: coach.activity || {}, allWeights, metric, today });
     $("nothing").hidden = !$("check-section").hidden || !$("charts-section").hidden;
   }

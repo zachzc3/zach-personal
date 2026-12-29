@@ -13,7 +13,7 @@
   const middle = list => { const s = [...list].sort((a, b) => a - b), i = s.length >> 1; return s.length % 2 ? s[i] : (s[i - 1] + s[i]) / 2; };
   const CITY = Object.fromEntries(P.CITIES.map(c => [c.n, c]));
 
-  let month = /(\d{4}-\d\d)$/.exec(location.hash)?.[1] || null, picked = null, rows = [], drawn = ""; // no month chosen means the newest one with a night in it
+  let month = /(\d{4}-\d\d)$/.exec(location.hash)?.[1] || null, picked = null, rows = [], tops = [], drawn = ""; // no month chosen means the newest one with a night in it
 
   function render() {
     const coach = read(), nights = FitSleep.nights(coach), today = dayKey(new Date()), have = Object.keys(nights).filter(k => k <= today).sort();
@@ -29,16 +29,20 @@
 
     const end = new Date(+m.slice(0, 4), +m.slice(5), 0).getDate();
     rows = Array.from({ length: end }, (_, i) => `${m}-${String(i + 1).padStart(2, "0")}`).filter(k => k <= today).reverse()
-      .map(k => { const place = P.of(coach.places, k); return { k, place, sun: place ? P.sunrise(place, k) : null, ...nights[k] }; });
+      .map(k => { const place = P.of(coach.places, k); return { k, place, sun: place ? P.sunrise(place, k) : null, ...nights[k], marks: FitMarks.list(coach).filter(e => e.day === k) }; });
     const width = $("nights").clientWidth, stamp = JSON.stringify([width, rows]);
     if (stamp !== drawn) { drawn = stamp; if (picked >= rows.length) picked = null; draw(width); }
     say();
   }
 
   function draw(W) {
-    const slept = rows.filter(r => r.asleep), RH = 26, T = 24, L = 50, PAD = 34, HT = T + rows.length * RH + 4;
+    const slept = rows.filter(r => r.asleep), RH = 26, T = 24, L = 50, PAD = 34, GAP = 20;
+    // A marked day gets its own strip, just above the night that ended that morning because newer nights are higher up
+    let down = T;
+    tops = rows.map(r => { down += r.marks.length * GAP; const at = down; down += RH; return at; });
+    const HT = down + 4;
     const lo = Math.floor(Math.min(-60, ...slept.map(r => r.from)) / 60), hi = Math.ceil(Math.max(540, ...slept.map(r => r.to), ...rows.filter(r => r.sun != null).map(r => r.sun)) / 60);
-    const x = m => L + PAD + (m - lo * 60) / ((hi - lo) * 60) * (W - L - 2 * PAD), f = n => n.toFixed(1), y = i => T + i * RH;
+    const x = m => L + PAD + (m - lo * 60) / ((hi - lo) * 60) * (W - L - 2 * PAD), f = n => n.toFixed(1), y = i => tops[i];
     const every = [1, 2, 3, 4, 6].find(n => (hi - lo) / n * 46 <= W - L - 2 * PAD + 20) || 6;
     let svg = "";
     rows.forEach((r, i) => { if (r.sun != null) svg += `<rect class="light" x="${f(x(r.sun))}" y="${y(i)}" width="${f(Math.max(0, W - x(r.sun)))}" height="${RH + 0.5}"/>`; });
@@ -53,9 +57,10 @@
     rows.forEach((r, i) => { if (r.sun == null) { on = false; return; } path += `${on ? "L" : "M"}${f(x(r.sun))} ${y(i)}V${y(i) + RH}`; on = true; });
     if (path) svg += `<path class="halo" d="${path}"/><path class="sun" d="${path}"/>`;
     rows.forEach((r, i) => { if (r.asleep) svg += `<text class="time" x="${f(x(r.from) - 5)}" y="${y(i) + 17.5}" text-anchor="end">${bare(r.from)}</text><text class="time" x="${f(x(r.to) + 5)}" y="${y(i) + 17.5}">${bare(r.to)}</text>`; });
+    rows.forEach((r, i) => r.marks.forEach((e, n) => { const at = y(i) - (r.marks.length - n) * GAP + GAP - 3; svg += `<g class="mark"><line x1="0" x2="${W}" y1="${at}" y2="${at}"/><text x="0" y="${at - 4}">${esc(`${short(e.day)}: ${e.name}`)}</text></g>`; }));
     $("nights").innerHTML = `<svg width="${W}" height="${HT}" viewBox="0 0 ${W} ${HT}" aria-hidden="true">${svg}</svg>`;
 
-    const pick = e => { const i = Math.floor((e.clientY - $("nights").getBoundingClientRect().top - T) / RH); picked = i >= 0 && i < rows.length ? i : null; say(); };
+    const pick = e => { const at = e.clientY - $("nights").getBoundingClientRect().top, i = tops.findIndex(t => at >= t && at < t + RH); picked = i >= 0 ? i : null; say(); };
     $("nights").onclick = pick;
     $("nights").onpointermove = e => { if (e.pointerType === "mouse") pick(e); };
     $("nights").onpointerleave = e => { if (e.pointerType === "mouse") { picked = null; say(); } };
@@ -75,7 +80,7 @@
     if (!on) return;
     on.toggleAttribute("hidden", !r);
     if (r) {
-      on.setAttribute("y", 24 + picked * 26);
+      on.setAttribute("y", tops[picked]);
       const gap = r.asleep && r.sun != null ? r.to - r.sun : 0;
       $("nights-note").innerHTML = `<strong>${show(r.k, { weekday: "short", month: "short", day: "numeric" })}${r.place ? `, ${esc(r.place.n)}` : ""}.</strong> ${r.asleep ? `Asleep at ${clock(r.from)}, up at ${clock(r.to)}, with ${span(r.asleep)} of sleep.` : "No sleep recorded."}${r.sun == null ? "" : ` Sunrise was at ${clock(r.sun)}${!r.asleep ? "" : Math.abs(gap) < 1 ? ", right as you woke up" : `, ${span(Math.abs(gap))} ${gap > 0 ? "before" : "after"} you woke up`}.`}`;
       return;
@@ -120,6 +125,7 @@
   };
 
   window.addEventListener("storage", e => { if (!e.key || e.key === BODY) render(); });
+  window.addEventListener("marked", render);
   window.addEventListener("pageshow", render);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) render(); });
   window.addEventListener("hashchange", () => { const m = /(\d{4}-\d\d)$/.exec(location.hash)?.[1]; if (m) { month = m; picked = null; render(); } });

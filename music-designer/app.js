@@ -307,7 +307,7 @@ $('render').addEventListener('click', renderWav);
 $('cancel').addEventListener('click', () => { cancelled = true; });
 $('save').addEventListener('click', saveFile);
 $('save').textContent = inClaude ? 'Save file (.zip)' : 'Save .wav';
-if (!inClaude && /\/zach-personal\//.test(location.pathname)) { const bk = document.createElement('a'); bk.href = '../'; bk.textContent = '← Zach Personal'; bk.style.color = 'var(--acc)'; document.querySelector('header').prepend(bk); }
+if (!inClaude && /\/zach-personal\//.test(location.pathname)) { const bk = document.createElement('a'); bk.href = '../'; bk.textContent = '← Zach’s Corner'; bk.style.color = 'var(--acc)'; document.querySelector('header').prepend(bk); }
 
 load();
 setMode($('mode').value || 'lofi', false);

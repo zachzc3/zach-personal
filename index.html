@@ -4,165 +4,187 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<title>Zach Personal</title>
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%235b4a9e'/><text x='16' y='22.5' font-family='Arial,sans-serif' font-size='18' font-weight='800' text-anchor='middle' fill='%23fff'>Zp</text></svg>">
+<title>Zach’s Corner</title>
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme:light)">
+<meta name="theme-color" content="#101216" media="(prefers-color-scheme:dark)">
+<meta name="apple-mobile-web-app-title" content="Zach’s Corner">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
-/* Same family as the public hub (zachzc3.github.io): element tiles up top, one band per section below. */
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#101216);--ink:light-dark(#121418,#eef0f4);--mute:light-dark(#5a6070,#a3a9b6);--line:light-dark(#e3e5ea,#262a33);--card:light-dark(#f6f7f9,#181b21);
---rambles:light-dark(#5b4a9e,#a593f0);--family:light-dark(#86602c,#dfb77c);--travel:light-dark(#2f5d9a,#7fa8dc);--movies:light-dark(#b8322a,#f0655c);--money:light-dark(#a3215c,#f08ab4);--fitness:light-dark(#0f7a6c,#3cc7b2);--youtube:light-dark(#c4262e,#f05a5f);--learning:light-dark(#17663a,#5fd98c)}
+/* Same family as the public hub (zachzc3.github.io): element tiles. Every site appears once: pinned in the Every day row, or in the list below it. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#101216);--ink:light-dark(#121418,#eef0f4);--mute:light-dark(#5a6070,#a3a9b6);--line:light-dark(#e3e5ea,#262a33);--card:light-dark(#f6f7f9,#181b21);--on:light-dark(#ffffff,#0c0e12);
+--rambles:light-dark(#5b4a9e,#a593f0);--family:light-dark(#86602c,#dfb77c);--travel:light-dark(#2f5d9a,#7fa8dc);--movies:light-dark(#4a5263,#aab4c6);--money:light-dark(#a3215c,#f08ab4);--fitness:light-dark(#0f7a6c,#3cc7b2);--youtube:light-dark(#c4262e,#f05a5f);--learning:light-dark(#17663a,#5fd98c)}
 *{box-sizing:border-box;min-width:0}
-html{scroll-padding-top:24px}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
-a{color:inherit}
-#q:focus-visible,a:focus-visible{outline:3px solid var(--rambles);outline-offset:2px}
-.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
-.wrap{max-width:1240px;margin:0 auto}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+a{color:inherit;text-decoration:none}
+:focus-visible{outline:3px solid var(--rambles);outline-offset:2px}
+.wrap{max-width:1240px;margin:0 auto;padding:clamp(24px,4vw,48px) max(4vw,16px)}
 .top{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:16px 32px}
 h1{font:800 clamp(34px,5vw,52px)/1.05 Archivo,system-ui,sans-serif;letter-spacing:-.02em;margin:0}
-.lede{margin:10px 0 0;color:var(--mute);max-width:60ch}
-.tools{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center}
-.quick{display:flex;gap:14px;font-size:14px;color:var(--mute)}
-.quick a{text-decoration:none;white-space:nowrap;min-height:36px;display:inline-flex;align-items:center}
-.quick a:hover{color:var(--ink);text-decoration:underline}
-#q{font:15px Inter,system-ui,sans-serif;padding:9px 14px;min-height:42px;width:min(240px,80vw);border:1.5px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
-.table{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:28px}
-.el{display:flex;flex-direction:column;justify-content:space-between;aspect-ratio:1/1;min-height:140px;padding:12px 14px;border-radius:12px;background:var(--c);color:#fff;text-decoration:none;transition:transform .15s ease,box-shadow .15s ease}
-.el:hover{transform:translateY(-3px);box-shadow:0 10px 20px -12px var(--c)}
-.el .n{font:600 12px Inter,sans-serif;opacity:.88;display:flex;justify-content:space-between;align-items:center;gap:6px}
-.el .badge{font-size:11px;font-weight:600;letter-spacing:.01em;opacity:.92;white-space:nowrap}
-.el .sym{font:800 clamp(40px,5vw,56px)/1 Archivo,sans-serif;letter-spacing:-.03em}
-.el .nm{font:600 14px/1.25 Inter,sans-serif}
-@media(prefers-color-scheme:dark){.el{color:#0c0e12}}
-.legend{display:flex;flex-wrap:wrap;gap:8px 20px;margin-top:16px;font-size:14px;color:var(--mute)}
-.legend a{display:inline-flex;align-items:center;gap:8px;text-decoration:none;min-height:32px}
-.legend a:hover{color:var(--ink)}
-.legend i{width:14px;height:14px;border-radius:4px;background:var(--c)}
-.legend .cnt{opacity:.75;font-size:13px}
-section.cat{border-top:1px solid var(--line)}
-.cat .wrap{display:grid;grid-template-columns:minmax(0,260px) minmax(0,1fr);gap:24px 48px}
-.cat h2{font:800 clamp(26px,3vw,34px)/1.05 Archivo,sans-serif;letter-spacing:-.02em;margin:0;color:var(--c)}
-.cat .count{margin:8px 0 0;color:var(--mute);font-size:15px}
-.top-link{display:inline-flex;align-items:center;margin-top:14px;font-size:13px;color:var(--mute);text-decoration:none}
-.top-link:hover{color:var(--ink)}
-.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px}
-.card{display:flex;flex-direction:column;gap:8px;padding:18px 18px 14px;border-radius:12px;background:var(--card);border:1px solid var(--line)}
-.card h3{margin:0;font:700 19px/1.2 Archivo,sans-serif}
-.card h3 a{display:flex;align-items:center;gap:10px;text-decoration:none}
-.card h3 a:hover{text-decoration:underline}
-.card h3 b{display:inline-grid;place-items:center;width:34px;height:34px;border-radius:8px;background:var(--c);color:var(--bg);font:800 15px Archivo,sans-serif;flex:none}
-.card p{margin:0;color:var(--mute);font-size:15px;flex:1}
-.links{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;font-size:14px;margin-top:4px}
-.go{font-weight:600;color:var(--c);text-decoration:none;min-height:36px;display:inline-flex;align-items:center}
-.go:hover{text-decoration:underline}
-.src{color:var(--mute);text-decoration:none}
-.src:hover{color:var(--ink);text-decoration:underline}
-.tag{margin-left:auto;color:var(--mute);font-size:13px;white-space:nowrap}
-.empty{display:none;color:var(--mute)}
+.lede{margin:8px 0 0;color:var(--mute);max-width:60ch}
+h2{font:700 20px/1.2 Archivo,system-ui,sans-serif;margin:32px 0 12px}
+h3{margin:0;font:700 18px/1.2 Archivo,system-ui,sans-serif}
+.find{position:relative;width:min(300px,100%)}
+#q{font:15px Inter,system-ui,sans-serif;padding:9px 40px 9px 14px;min-height:44px;width:100%;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+.find kbd{position:absolute;right:11px;top:11px;width:22px;height:22px;display:grid;place-items:center;border:1px solid var(--line);border-radius:5px;font:600 12px Inter,sans-serif;color:var(--mute);pointer-events:none}
+#q:focus~kbd,#q:not(:placeholder-shown)~kbd{display:none}
+/* One link covers the whole tile or card; the small links sit above it */
+.site{position:relative}
+.main::after{content:"";position:absolute;inset:0;border-radius:inherit}
+.main:focus-visible{outline:none}
+.site:has(.main:focus-visible){outline:3px solid var(--ink);outline-offset:2px}
+.links{display:flex;flex-wrap:wrap;align-items:center;gap:0 14px;font-size:14px}
+.links:empty{display:none}
+.links a{position:relative;z-index:1;min-height:36px;display:inline-flex;align-items:center}
+.links a:hover{text-decoration:underline}
+.pins{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.pin{display:flex;flex-direction:column;min-height:180px;padding:16px 18px 12px;border-radius:14px;background:var(--c);color:var(--on)}
+.pin .sym{font:800 clamp(40px,5vw,56px)/1 Archivo,sans-serif;letter-spacing:-.03em;margin-bottom:auto;padding-bottom:12px}
+.pin p{margin:4px 0 0;font-size:14px;line-height:1.35}
+.pin .live{font-weight:600}
+.bar{height:6px;border-radius:9px;margin-top:10px;background:color-mix(in srgb,var(--on) 30%,transparent);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--on)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px}
+.chips a{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 13px;border:1.5px solid var(--line);border-radius:99px;font-size:14px}
+.chips i{width:12px;height:12px;border-radius:4px;background:var(--c)}
+.chips a:hover{border-color:var(--mute)}
+.chips a[aria-current]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(340px,100%),1fr));gap:12px}
+.card{display:grid;grid-template-columns:72px minmax(0,1fr);gap:14px;padding:12px 14px 8px 12px;border-radius:14px;background:var(--card);border:1px solid var(--line)}
+.card .sym{display:grid;place-items:center;width:72px;height:72px;border-radius:11px;background:var(--c);color:var(--on);font:800 32px/1 Archivo,sans-serif;letter-spacing:-.03em}
+.card .body{display:flex;flex-direction:column}
+.cat{margin:0 0 2px;font-size:13px;font-weight:600;color:var(--c)}
+.card .d{margin:4px 0 0;color:var(--mute);font-size:14.5px;line-height:1.4}
+.card .links{margin-top:auto;color:var(--mute);min-height:36px}
+.pin,.card{transition:transform .15s ease,box-shadow .15s ease}
+.pin:hover,.card:hover{transform:translateY(-2px);box-shadow:0 10px 20px -12px var(--c)}
 .hide{display:none!important}
+#empty{color:var(--mute);margin-top:32px}
 footer{border-top:1px solid var(--line);color:var(--mute);font-size:14px}
-footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px}
-footer a{text-decoration:none}
+footer .wrap{display:flex;flex-wrap:wrap;gap:0 20px;padding-block:20px}
+footer a{min-height:40px;display:inline-flex;align-items:center}
 footer a:hover{color:var(--ink);text-decoration:underline}
-@media(max-width:720px){.cat .wrap{grid-template-columns:minmax(0,1fr)}.top-link{margin-top:10px}}
-@media(max-width:600px){.table{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.el{min-height:0;padding:10px}.el .nm{font-size:13px}.el .sym{font-size:34px}.top{display:block}.tools{margin-top:14px}#q{width:100%}}
-@media(max-width:380px){.table{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(prefers-reduced-motion:reduce){.el{transition:none}.el:hover{transform:none}}
+@media(max-width:860px){.pins{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.find{width:100%}.pins{gap:8px}.pin{min-height:150px;padding:12px 13px 8px}.links{gap:0 12px}.links a{min-height:40px}h2{margin-top:26px}}
+@media(prefers-reduced-motion:reduce){.pin,.card{transition:none}.pin:hover,.card:hover{transform:none}}
 /* iPhones zoom the page when a field under 16px gets focus */
-@media(pointer:coarse){input:not([type=checkbox],[type=radio],[type=range],[type=color],[type=file],[type=button],[type=submit]),select,textarea{font-size:16px!important}}
+@media(pointer:coarse){#q{font-size:16px}.find kbd{display:none}}
 </style>
 </head>
-<body id="top">
-<header class="band">
-  <div class="wrap top">
+<body>
+<main class="wrap">
+  <div class="top">
     <div>
-      <h1>Zach Personal</h1>
-      <p class="lede">My own corner: family history, travels, movies, rambles, money, training, the YouTube channel and learning Spanish. Tap a tile to open it.</p>
+      <h1>Zach’s Corner</h1>
+      <p class="lede">Family history, travels, movies, rambles, money, training, the YouTube channel and learning Spanish.</p>
     </div>
-    <div class="tools">
-      <nav class="quick" aria-label="Quick links">
-        <a href="https://zachzc3.github.io/" target="_blank" rel="noopener">Public hub ↗</a>
-        <a href="https://github.com/zachzc3" target="_blank" rel="noopener">GitHub ↗</a>
-      </nav>
-      <input id="q" type="search" placeholder="Filter links" aria-label="Filter links" autocomplete="off">
-    </div>
+    <div class="find"><input id="q" type="search" placeholder="Find a site" aria-label="Find a site. Enter opens the first match." autocomplete="off" enterkeyhint="go"><kbd aria-hidden="true">/</kbd></div>
   </div>
-  <div class="wrap">
-    <nav class="table" id="table" aria-label="All personal sites"></nav>
-    <div class="legend" id="legend"></div>
-  </div>
-</header>
-<main id="cats"></main>
-<p class="band empty" id="empty"><span class="wrap" style="display:block">No links match that filter.</span></p>
-<footer class="band">
-  <div class="wrap">
-    <span>Personal page. The public projects are at <a href="https://zachzc3.github.io/" target="_blank" rel="noopener">zachzc3.github.io ↗</a>.</span>
-    <a href="#top">↑ Back to top</a>
-  </div>
-</footer>
+  <nav class="chips" id="chips" aria-label="Show one category"></nav>
+  <section id="pinBox"><h2>Every day</h2><div class="pins" id="pins"></div></section>
+  <section id="restBox"><h2>Everything else</h2><div class="cards" id="cards"></div></section>
+  <p id="empty" class="hide" role="status">Nothing matches that.</p>
+</main>
+<footer><div class="wrap">
+  <a href="https://zachzc3.github.io/" target="_blank" rel="noopener">Public hub ↗</a>
+  <a href="https://github.com/zachzc3" target="_blank" rel="noopener">GitHub ↗</a>
+</div></footer>
 <script>
 {
 const U='https://zachzc3.github.io/',G='https://github.com/zachzc3/';
-const CATS=[
- {id:'family',name:'Family history',blurb:'A place for family records and stories.'},
- {id:'travel',name:'Travel',blurb:'Everywhere I’ve been, on maps and a calendar.'},
- {id:'movies',name:'Movies',blurb:'My personal movie ratings (Rewatchability & Quality) synced with Letterboxd.'},
- {id:'rambles',name:'Rambles',blurb:'My rambles, transcribed and sorted. These open only for me: the Drive files need my Google sign-in and the boards need my Claude sign-in.'},
- {id:'money',name:'Money',blurb:'Planning tools. My real numbers stay on my own devices.'},
- {id:'fitness',name:'Fitness',blurb:'Training at my gym and tracking macros.'},
- {id:'youtube',name:'YouTube',blurb:'Tools for making and checking videos.'},
- {id:'learning',name:'Learning',blurb:'Picking up Spanish from the things I already watch and do.'}
-];
+const CATS={family:'Family history',travel:'Travel',movies:'Movies',rambles:'Rambles',money:'Money',fitness:'Fitness',youtube:'YouTube',learning:'Learning'};
+
+/* Live lines for the pinned tiles. They only read what Daily Habits and Spanish saved in this browser, and never write.
+   Each returns {text, part (0 to 1)}, or null when there is nothing saved or it can't be read. */
+const read=key=>{try{return JSON.parse(localStorage.getItem(key))}catch{return null}};
+const dayKey=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+function habitsToday(){ // same rules as scheduled() and isDone() in habits/index.html
+  const s=read('habitTracker.v1'),now=new Date(),k=dayKey(now);
+  if(!s?.habits?.length)return null;
+  const today=s.habits.filter(h=>k>=h.created).map(h=>({id:h.id,...((h.past||[]).find(p=>k<=p.until)||{goal:h.goal,days:h.days})})).filter(h=>h.days.includes(now.getDay()));
+  if(!today.length)return {text:'Nothing scheduled today',part:0};
+  const done=today.filter(h=>(s.log?.[k]?.[h.id]||0)>=h.goal).length;
+  return {text:done===today.length?`All ${done} done today`:`${done} of ${today.length} done today`,part:done/today.length};
+}
+function spanishToday(){ // same rules as daily() in spanish/app.js
+  const d=read('sbt.daily');
+  if(!d)return null;
+  const now=new Date(),t=dayKey(now),y=dayKey(new Date(now.getFullYear(),now.getMonth(),now.getDate()-1));
+  const done=d.day===t?Math.min(Number(d.done)||0,10):0,streak=d.last===t||d.last===y?Number(d.streak)||0:0;
+  return {text:(done>=10?'Today’s 10 done':`${done} of 10 cards today`)+(streak?` · ${streak}-day streak`:''),part:done/10};
+}
+
+// Shown in this order. pin:true puts a site in the Every day row; status() may return a live line for its tile.
 const SITES=[
- {cat:'family',sym:'Ft',name:'Family Archive',href:'./family-tree/',local:true,tag:'Family tree',d:'Explore generations, places, timelines and original records. Historical edition covering people born before 1870 with recorded deaths before 1940.'},
- {cat:'travel',sym:'Ta',name:'Travel Atlas',repo:'travel-atlas',d:'Everywhere I’ve been since 2002 on world, region and county maps. Press play to replay every trip day by day on the map and a travel calendar, plus a bucket list and road-trip ideas.'},
- {cat:'movies',sym:'Mr',name:'Movie Ratings',repo:'zach-personal',path:'movies/',local:true,src:'zach-personal/tree/main/movies',extra:[{label:'Missing',href:'movies/#missing',local:true},{label:'Series',href:'movies/#series',local:true},{label:'Me vs. Crowd',href:'movies/#crowd',local:true},{label:'Letterboxd',href:'https://letterboxd.com/LiterallyZach/'}],d:'Every movie I’ve rated on Rewatchability and Movie Quality (1–10), with Letterboxd missing-ratings sync, chronological franchise series charts, Me vs. Letterboxd/IMDb comparisons, a 2D scatter map, 1–10 tiers, and Top 100 classics tracker.'},
- {cat:'rambles',sym:'Rf',name:'Rambles folder',href:'https://drive.google.com/drive/folders/1LY0iEJE8wD9a9mN6hVE5jX4C7AqRdSAj',badge:'Drive',tag:'Google Drive',d:'Everything in one place: the raw transcripts plus the summaries and ideas built from them.'},
- {cat:'rambles',sym:'Rs',name:'Ramble summaries',href:'https://docs.google.com/document/d/15gwAW2fxojzkEbecP-rIa8o6DpjryonBJXxFqq49IAU/edit',badge:'Doc',tag:'Google Doc',d:'A summary of each ramble.'},
- {cat:'rambles',sym:'Ra',name:'Ramble ideas & actions',href:'https://docs.google.com/spreadsheets/d/1_NkhrrcGrlAS3M5OFvWn_Pljr4MvmA17Xd0Ml-LvRkQ/edit',badge:'Sheet',tag:'Google Sheet',d:'The ideas and to-dos pulled out of the rambles, in one sheet.'},
- {cat:'rambles',sym:'Ri',name:'Ramble Idea Board',href:'https://claude.ai/artifact/77WzuSDVAX3SumjbMhebZd',badge:'Claude',tag:'Private Claude page',d:'My rambles turned into an idea board.'},
+ {pin:true,status:habitsToday,cat:'fitness',sym:'Ha',words:'heatmap',name:'Daily Habits',repo:'zach-personal',path:'habits/',local:true,src:'zach-personal/tree/main/habits',d:'Daily checklist with counters and streaks.'},
+ {pin:true,cat:'fitness',sym:'Fi',words:'macroscale setlog coach macros gym',name:'Fitness',repo:'zach-personal',path:'fitness/',local:true,src:'zach-personal/tree/main/fitness',extra:[{label:'Food',href:'macro-tracker/',local:true},{label:'Workouts',href:U+'SETLOG/Workout_Tracker.html'},{label:'Body',href:'coach/',local:true}],d:'Food, workouts and body numbers in one app.'},
+ {pin:true,status:spanishToday,cat:'learning',sym:'Es',name:'Spanish by Topic',repo:'zach-personal',path:'spanish/',local:true,src:'zach-personal/tree/main/spanish',d:'Picture cards with audio, verb charts and a daily 10-card review.'},
+ {pin:true,cat:'rambles',sym:'Ri',name:'Ramble Idea Board',href:'https://claude.ai/artifact/77WzuSDVAX3SumjbMhebZd',badge:'Claude',tag:'Private Claude page',d:'My rambles turned into an idea board.'},
+ {cat:'family',sym:'Ft',name:'Family Archive',href:'./family-tree/',local:true,d:'Generations, places, timelines and original records. Historical edition: born before 1870, died before 1940.'},
+ {cat:'travel',sym:'Ta',words:'maps trips calendar',name:'Travel Atlas',repo:'travel-atlas',d:'Everywhere I’ve been since 2002, with a day-by-day replay, a bucket list and road-trip ideas.'},
+ {cat:'movies',sym:'Mr',words:'series tiers scatter classics crowd',name:'Movie Ratings',repo:'zach-personal',path:'movies/',local:true,src:'zach-personal/tree/main/movies',extra:[{label:'Missing',href:'movies/#missing',local:true},{label:'Series',href:'movies/#series',local:true},{label:'Me vs. Crowd',href:'movies/#crowd',local:true},{label:'Letterboxd',href:'https://letterboxd.com/LiterallyZach/'}],d:'Every movie I’ve rated for Rewatchability and Quality, compared with Letterboxd and IMDb.'},
+ {cat:'rambles',sym:'Rf',name:'Rambles folder',href:'https://drive.google.com/drive/folders/1LY0iEJE8wD9a9mN6hVE5jX4C7AqRdSAj',badge:'Drive',tag:'Private · Google Drive',d:'The raw transcripts, plus the summaries and ideas built from them.'},
+ {cat:'rambles',sym:'Rs',name:'Ramble summaries',href:'https://docs.google.com/document/d/15gwAW2fxojzkEbecP-rIa8o6DpjryonBJXxFqq49IAU/edit',badge:'Doc',tag:'Private · Google Doc',d:'A summary of each ramble.'},
+ {cat:'rambles',sym:'Ra',name:'Ramble ideas & actions',href:'https://docs.google.com/spreadsheets/d/1_NkhrrcGrlAS3M5OFvWn_Pljr4MvmA17Xd0Ml-LvRkQ/edit',badge:'Sheet',tag:'Private · Google Sheet',d:'The ideas and to-dos pulled out of the rambles.'},
  {cat:'rambles',sym:'Rr',name:'Ramble Register',href:'https://claude.ai/artifact/R67MowCj966zciJZ3DWkuh',badge:'Claude',tag:'Private Claude page',d:'The running register of rambles.'},
- {cat:'money',sym:'Mt',name:'Money on the Table',repo:'zach-personal',path:'money/',local:true,src:'zach-personal/tree/main/money',d:'Find missed savings interest, 401(k) match, HSA and Roth IRA room, then see what closing the gaps could do for retirement. Numbers stay in the browser and can be loaded from a file.'},
- {cat:'fitness',sym:'Fi',name:'Fitness',repo:'zach-personal',path:'fitness/',local:true,src:'zach-personal/tree/main/fitness',extra:[{label:'Food',href:'macro-tracker/',local:true},{label:'Workouts',href:U+'SETLOG/Workout_Tracker.html'},{label:'Body',href:'coach/',local:true}],d:'Food, workouts and body numbers in one app: MacroScale, SETLOG and Coach under one menu, with a private sign-in that links my phone and computer.'},
- {cat:'fitness',sym:'Ha',name:'Daily Habits',repo:'zach-personal',path:'habits/',local:true,src:'zach-personal/tree/main/habits',d:'Daily habit checklist with counters, streaks, a 20-week heatmap and weekly stats. Entries stay in the browser.'},
- {cat:'youtube',sym:'Op',name:'Opponent Puzzle',repo:'zach-personal',path:'opponent-puzzle/',local:true,src:'zach-personal/tree/main/opponent-puzzle',d:'Name the college football team from the opponents it has played, beaten or lost to the most. Reveals one clue at a time in a 9:16 view made to screen-record.'},
- {cat:'youtube',sym:'Md',name:'Music Designer',repo:'zach-personal',path:'music-designer/',local:true,src:'zach-personal/tree/main/music-designer',d:'Original chill background music for trivia videos, synthesized in the browser: lo-fi, ambient or light jazz with mood, tempo, energy and texture sliders. Plays live and saves a WAV from 5 minutes to an hour, with music that can lock to your question timing, full episodes with rounds, breaks and a final question, optional voiceover dips, countdowns, answer reveals and chimes, and copyable cue times.'},
- {cat:'youtube',sym:'Sg',name:'Shorts Graphics',repo:'zach-personal',path:'post-formats/#shorts',local:true,src:'zach-personal/tree/main/post-formats',extra:[{label:'All layouts',href:'post-formats/',local:true}],d:'On-screen graphics for 9:16 hint Shorts: most-played opponents, most wins, most losses, clue builds, hook and answer frames. A tab on the Post Formats page: step through each frame, check the Shorts safe zones, and switch to a labelled template view.'},
- {cat:'youtube',sym:'Cs',name:'Channel Stats',repo:'channel-stats',src:'zachzc3.github.io/tree/main/channel-stats',extra:[{label:'YouTube Studio',href:'https://studio.youtube.com/'}],d:'Drop in a YouTube Studio export and compare video formats against hook, retention and subscriber benchmarks.'},
- {cat:'youtube',sym:'Tr',name:'Trivia Research',repo:'zach-personal',path:'research/',local:true,src:'zach-personal/tree/main/research',extra:[{label:'Post Formats',href:'post-formats/',local:true},{label:'Sports sims',href:U+'#sports'}],d:'Turns my sim sites\' data into trivia questions (champions, coaches, Hall of Famers, stadiums, #1 picks, MVPs, Heisman, title counts, name changes, venues, Monday night and Thanksgiving records, streaks) and exports them as CSV for my Post Queue.'},
- {cat:'youtube',sym:'Pf',name:'Post Formats',repo:'zach-personal',path:'post-formats/',local:true,src:'zach-personal/tree/main/post-formats',extra:[{label:'Shorts tab',href:'post-formats/#shorts',local:true}],d:'648 trivia post layouts (162 designs in 4 colour themes). Star the ones I like and copy the list to turn them into templates.'},
- {cat:'youtube',sym:'Sh',name:'Shorts Mode',repo:'shorts',src:'zachzc3.github.io/tree/main/shorts',extra:[{label:'NFL',href:U+'nfl-cross-era-sim/'},{label:'CFB',href:U+'cfb-cross-era-sim/'},{label:'NBA',href:U+'nba-cross-era-sim/'},{label:'MLB',href:U+'mlb-cross-era-sim/'}],d:'A vertical 9:16 view of the NFL, college football, NBA and MLB cross-era sims, made to screen-record into a YouTube Short.'},
- {cat:'learning',sym:'Es',name:'Spanish by Topic',repo:'zach-personal',path:'spanish/',local:true,src:'zach-personal/tree/main/spanish',d:'Visual Spanish by topic: 15 topics and about 510 picture cards with audio, tap-the-scene pictures, game-day broadcaster phrases, verb charts, a daily 10-card review with a streak and a say-it-back mic check.'}
+ {cat:'money',sym:'Mt',words:'retirement finance',name:'Money on the Table',repo:'zach-personal',path:'money/',local:true,src:'zach-personal/tree/main/money',d:'Find missed savings interest, 401(k) match, HSA and Roth IRA room. Numbers stay in the browser.'},
+ {cat:'youtube',sym:'Tr',words:'sports questions',name:'Trivia Research',repo:'zach-personal',path:'research/',local:true,src:'zach-personal/tree/main/research',extra:[{label:'Sports sims',href:U+'#sports'}],d:'Turns my sim sites\' data into trivia questions and exports them as CSV for my Post Queue.'},
+ {cat:'youtube',sym:'Pf',words:'shorts graphics templates',name:'Post Formats',repo:'zach-personal',path:'post-formats/',local:true,src:'zach-personal/tree/main/post-formats',extra:[{label:'Shorts graphics',href:'post-formats/#shorts',local:true}],d:'648 trivia post layouts to star and copy, plus on-screen graphics for 9:16 Shorts.'},
+ {cat:'youtube',sym:'Op',name:'Opponent Puzzle',repo:'zach-personal',path:'opponent-puzzle/',local:true,src:'zach-personal/tree/main/opponent-puzzle',d:'Name the college football team from its opponents, one clue at a time, in a 9:16 view.'},
+ {cat:'youtube',sym:'Sh',words:'nfl cfb nba mlb college football',name:'Shorts Mode',repo:'shorts',src:'zachzc3.github.io/tree/main/shorts',extra:[{label:'NFL',href:U+'nfl-cross-era-sim/'},{label:'CFB',href:U+'cfb-cross-era-sim/'},{label:'NBA',href:U+'nba-cross-era-sim/'},{label:'MLB',href:U+'mlb-cross-era-sim/'}],d:'A vertical 9:16 view of the cross-era sims, made to screen-record into a Short.'},
+ {cat:'youtube',sym:'Md',words:'audio voiceover countdown',name:'Music Designer',repo:'zach-personal',path:'music-designer/',local:true,src:'zach-personal/tree/main/music-designer',d:'Original lo-fi, ambient or jazz background music for trivia videos, saved as a WAV.'},
+ {cat:'youtube',sym:'Cs',name:'Channel Stats',repo:'channel-stats',src:'zachzc3.github.io/tree/main/channel-stats',extra:[{label:'YouTube Studio',href:'https://studio.youtube.com/'}],d:'Drop in a YouTube Studio export and compare formats on hook, retention and subscribers.'}
 ];
+const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const url=s=>s.href||(s.local?s.path||'./':U+s.repo+'/'+(s.path||''));
-const targetAttr=local=>local?'':' target="_blank" rel="noopener"';
-const arrow=local=>local?'→':'↗';
-const col=c=>`--c:var(--${c})`;
-let n=0;
-const ordered=CATS.flatMap(c=>SITES.filter(s=>s.cat===c.id));
-const keyOf=s=>[s.name,s.sym,s.cat,s.tag||'',s.d].join(' ').toLowerCase();
-document.getElementById('table').innerHTML=ordered.map(s=>`<a class="el" data-q="${esc(keyOf(s))}"${targetAttr(s.local)} style="${col(s.cat)}" href="${esc(url(s))}"><span class="n"><span>${++n}</span><span class="badge">${esc(s.badge||'')} ${arrow(s.local)}</span></span><span class="sym">${esc(s.sym)}</span><span class="nm">${esc(s.name)}</span></a>`).join('');
-document.getElementById('legend').innerHTML=CATS.map(c=>{const count=SITES.filter(s=>s.cat===c.id).length;return `<a href="#${c.id}" style="${col(c.id)}"><i></i>${esc(c.name)} <span class="cnt">(${count})</span></a>`}).join('');
-document.getElementById('cats').innerHTML=CATS.map(c=>{const ss=SITES.filter(s=>s.cat===c.id);return `<section class="cat band" id="${c.id}" style="${col(c.id)}"><div class="wrap"><div><h2>${esc(c.name)}</h2><p class="count">${esc(c.blurb)}</p><a class="top-link" href="#top">↑ Back to top</a></div><div class="cards">${ss.map(s=>{const u=esc(url(s)),ta=targetAttr(s.local),ar=arrow(s.local),extras=(s.extra||[]).map(x=>`<a class="src"${targetAttr(x.local)} href="${esc(x.href)}">${esc(x.label)} ${arrow(x.local)}</a>`).join('');return `<article class="card" data-q="${esc(keyOf(s))}"><h3><a${ta} href="${u}"><b>${esc(s.sym)}</b><span>${esc(s.name)}</span></a></h3><p>${esc(s.d)}</p><div class="links"><a class="go"${ta} href="${u}">Open ${ar}</a>${extras}${s.repo?`<a class="src" target="_blank" rel="noopener" href="${esc(G+(s.src||s.repo))}">Source</a>`:''}${s.tag?`<span class="tag">${esc(s.tag)}</span>`:''}</div></article>`}).join('')}</div></div></section>`}).join('');
-const q=document.getElementById('q'),empty=document.getElementById('empty');
-const applyFilter=()=>{
-  const term=q.value.trim().toLowerCase();
-  let shown=0;
-  document.querySelectorAll('#table .el').forEach(el=>{const ok=!term||el.dataset.q.includes(term);el.classList.toggle('hide',!ok);if(ok)shown++});
-  document.querySelectorAll('#cats section.cat').forEach(sec=>{
-    let secShown=0;
-    sec.querySelectorAll('.card').forEach(c=>{const ok=!term||c.dataset.q.includes(term);c.classList.toggle('hide',!ok);if(ok)secShown++});
-    sec.classList.toggle('hide',secShown===0);
-  });
-  empty.style.display=shown===0?'block':'none';
+const url=s=>s.href||(s.local?s.path:U+s.repo+'/');
+const out=local=>local?'':' target="_blank" rel="noopener"';
+const ar=local=>local?'':' ↗';
+const keyOf=s=>[s.name,CATS[s.cat],s.tag||'',s.d,s.words||'',...(s.extra||[]).map(x=>x.label)].join(' ').toLowerCase();
+const mainLink=s=>`<h3><a class="main" href="${esc(url(s))}"${out(s.local)}>${esc(s.name)}${ar(s.local)}</a></h3>`;
+const extras=s=>(s.extra||[]).map(x=>`<a href="${esc(x.href)}"${out(x.local)}>${esc(x.label)}${ar(x.local)}</a>`).join('');
+const attrs=s=>`data-cat="${s.cat}" data-q="${esc(keyOf(s))}" style="--c:var(--${s.cat})"`;
+const pin=s=>{
+  let live=null;try{live=s.status?.()}catch{}
+  return `<article class="site pin" ${attrs(s)}><span class="sym" aria-hidden="true">${esc(s.sym)}</span>${mainLink(s)}${live?`<p class="live">${esc(live.text)}</p><div class="bar"><i style="width:${Math.round(live.part*100)}%"></i></div>`:`<p>${esc(s.d)}</p>`}${s.extra?`<div class="links">${extras(s)}</div>`:''}</article>`;
 };
-q.addEventListener('input',applyFilter);
+const card=s=>`<article class="site card" ${attrs(s)}><span class="sym" aria-hidden="true">${esc(s.sym)}</span><div class="body"><p class="cat">${esc(CATS[s.cat])}</p>${mainLink(s)}<p class="d">${esc(s.d)}</p><div class="links">${extras(s)}${s.repo?`<a target="_blank" rel="noopener" href="${esc(G+(s.src||s.repo))}">Source ↗</a>`:''}${s.tag?`<span>${esc(s.tag)}</span>`:''}</div></div></article>`;
+$('cards').innerHTML=SITES.filter(s=>!s.pin).map(card).join('');
+$('chips').innerHTML=`<a href="#all">All</a>`+Object.entries(CATS).map(([id,name])=>`<a href="#${id}" style="--c:var(--${id})"><i></i>${esc(name)}</a>`).join('');
+
+const q=$('q');
+const apply=()=>{ // the address (#youtube) picks the category, so links and the back button work
+  const id=location.hash.slice(1),cat=Object.hasOwn(CATS,id)?id:'',term=q.value.trim().toLowerCase();
+  document.querySelectorAll('.site').forEach(el=>el.classList.toggle('hide',!((!cat||el.dataset.cat===cat)&&el.dataset.q.includes(term))));
+  for(const box of ['pinBox','restBox'])$(box).classList.toggle('hide',!$(box).querySelector('.site:not(.hide)'));
+  $('empty').classList.toggle('hide',!!document.querySelector('.site:not(.hide)'));
+  document.querySelectorAll('#chips a').forEach(a=>a.hash==='#'+(cat||'all')?a.setAttribute('aria-current','true'):a.removeAttribute('aria-current'));
+};
+const drawPins=()=>{
+  const html=SITES.filter(s=>s.pin).map(pin).join('');
+  if(html!==drawPins.last){$('pins').innerHTML=drawPins.last=html;apply()}
+};
+drawPins();apply();
+// Searching looks through everything, so it drops the chosen category
+q.addEventListener('input',()=>{if(q.value.trim()&&location.hash)history.replaceState(null,'',location.pathname+location.search);apply()});
+addEventListener('hashchange',()=>{q.value='';apply()});
+// Fresh numbers after using a site and coming back, or changing it in another tab
+addEventListener('pageshow',drawPins);
+addEventListener('storage',drawPins);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)drawPins()});
+q.addEventListener('keydown',e=>{
+  if(e.key==='Enter'&&!e.isComposing&&q.value.trim()){
+    const term=q.value.trim().toLowerCase(),hits=[...document.querySelectorAll('.site:not(.hide) .main')];
+    (hits.find(a=>a.textContent.toLowerCase().startsWith(term))||hits.find(a=>a.textContent.toLowerCase().includes(term))||hits[0])?.click();
+  }
+  if(e.key==='Escape'){q.value='';apply()}
+});
 document.addEventListener('keydown',e=>{
-  if(e.key==='/'&&document.activeElement!==q&&!/input|textarea|select/i.test(document.activeElement.tagName)){e.preventDefault();q.focus()}
-  if(e.key==='Escape'&&document.activeElement===q&&q.value){q.value='';applyFilter()}
+  if(e.key==='/'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&document.activeElement!==q){e.preventDefault();q.focus()}
 });
 }
 </script>
